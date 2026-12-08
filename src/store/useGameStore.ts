@@ -1,0 +1,577 @@
+import { create } from 'zustand';
+import { getGameMode, getPoolMode } from '../modes';
+import { BotTier, PlayKind, PlayerGroup, PoolVariant, TourId } from '../modes/types';
+import { useProgressionStore } from './useProgressionStore';
+
+export type ScreenId =
+  | 'splash'
+  | 'menu'
+  | 'mode_select'
+  | 'tours'
+  | 'loading'
+  | 'game'
+  | 'shop'
+  | 'stats'
+  | 'settings'
+  | 'results'
+  | 'wallet'
+  | 'simulator';
+
+export type TurnPhase =
+  | 'aiming'
+  | 'shooting'
+  | 'bot_thinking'
+  | 'ball_in_hand'
+  | 'push_out_decision'
+  | 'match_over';
+
+export interface MatchResultSummary {
+  won: boolean;
+  title: string;
+  subtitle: string;
+  stars: number;
+  coinsEarned: number;
+  baseCoins: number;
+  bonusCoins: number;
+  prizeCoins: number;
+  entryFeePaid: number;
+  floorTopUpCoins: number;
+  achievementCoins: number;
+  newlyUnlockedAchievements: string[];
+  isTour: boolean;
+  tourId: TourId;
+  stageId: string | null;
+  playKind: PlayKind;
+  poolVariant: PoolVariant;
+  botDifficulty: BotTier;
+  shotsTaken: number;
+}
+
+export interface RecentMatchItem {
+  id: string;
+  title: string;
+  subtitle: string;
+  won: boolean;
+  coins: number;
+  shots: number;
+}
+
+export interface GameSessionState {
+  screen: ScreenId;
+  history: ScreenId[];
+  paused: boolean;
+  exitConfirmOpen: boolean;
+  matchKey: number;
+  selectedMapTourId: TourId;
+  playKind: PlayKind;
+  poolVariant: PoolVariant;
+  tourId: TourId;
+  botDifficulty: BotTier;
+  botName: string;
+  activeStageId: string | null;
+  activeEntryFee: number;
+  playerNames: [string, string];
+  currentPlayer: 0 | 1;
+  playerGroups: [PlayerGroup, PlayerGroup];
+  isBreak: boolean;
+  turnPhase: TurnPhase;
+  shotsTaken: number;
+  userPocketedCount: number;
+  currentStreak: number;
+  maxStreak: number;
+  pocketedIds: number[];
+  statusMessage: string;
+  foulMessage: string | null;
+  kitchenOnly: boolean;
+  spinX: number;
+  spinY: number;
+  power: number;
+  rackScore: [number, number];
+  raceTo: number;
+  orderedIndex: number;
+  foulsCommitted: number;
+  consecutiveFouls: [number, number];
+  shotTimeLimitSec: number;
+  shotTimerRemainingSec: number;
+  calledPocketId: number | null;
+  pushOutAvailable: boolean;
+  isPushOutShot: boolean;
+  pushOutRespondPending: boolean;
+  resultSummary: MatchResultSummary | null;
+  recentMatches: RecentMatchItem[];
+
+  navigate: (screen: ScreenId) => void;
+  openTour: (tourId: TourId) => void;
+  setSelectedMapTourId: (tourId: TourId) => void;
+  goBack: () => void;
+  setPaused: (paused: boolean) => void;
+  setExitConfirmOpen: (open: boolean) => void;
+  startVsBot: (difficulty: BotTier, variant?: PoolVariant) => boolean;
+  startLocal2P: (variant?: PoolVariant) => void;
+  startPractice: (variant?: PoolVariant) => void;
+  startTourStage: (tourId: TourId, stageId: string) => void;
+  restartCurrentMatch: () => boolean;
+  setTurnPhase: (phase: TurnPhase) => void;
+  setSpin: (x: number, y: number) => void;
+  setPower: (p: number) => void;
+  setOrderedIndex: (idx: number) => void;
+  setShotTimerRemainingSec: (sec: number) => void;
+  setCalledPocketId: (pocketId: number | null) => void;
+  togglePushOutShot: () => void;
+  resolvePushOutDecision: (acceptTable: boolean) => void;
+  advanceBossRack: (rackWinner: 0 | 1, nextBreaker: 0 | 1, statusMessage: string) => void;
+  syncAfterShot: (payload: {
+    currentPlayer: 0 | 1;
+    playerGroups: [PlayerGroup, PlayerGroup];
+    isBreak: boolean;
+    turnPhase: TurnPhase;
+    shotsTaken: number;
+    userPocketedCount: number;
+    currentStreak: number;
+    maxStreak: number;
+    pocketedIds: number[];
+    statusMessage: string;
+    foulMessage: string | null;
+    kitchenOnly: boolean;
+    orderedIndex?: number;
+    foulsCommitted?: number;
+    consecutiveFouls?: [number, number];
+    shotTimerRemainingSec?: number;
+    calledPocketId?: number | null;
+    pushOutAvailable?: boolean;
+    isPushOutShot?: boolean;
+    pushOutRespondPending?: boolean;
+  }) => void;
+  setMatchResult: (summary: MatchResultSummary) => void;
+}
+
+const BOT_NAMES: Record<BotTier, string> = {
+  easy: 'Sam (Easy)',
+  medium: 'Marcus (Medium)',
+  hard: 'Viktor (Hard)',
+  pro: 'Sterling (Pro)',
+};
+
+function determineInitialBreaker(tourId: TourId, stageNum: number, isBoss: boolean): 0 | 1 {
+  const mode = getGameMode(tourId);
+  const st = mode.getStage(String(stageNum));
+  if (!st) return 0;
+  if (st.breakOwner === 'bot_on_boss' && isBoss) return 1;
+  return 0;
+}
+
+export const useGameStore = create<GameSessionState>((set, get) => ({
+  screen: 'splash',
+  history: [],
+  paused: false,
+  exitConfirmOpen: false,
+  matchKey: 1,
+  selectedMapTourId: 'eightBall',
+  playKind: 'vs_bot',
+  poolVariant: 'eightBall',
+  tourId: 'eightBall',
+  botDifficulty: 'medium',
+  botName: 'Marcus (Medium)',
+  activeStageId: null,
+  activeEntryFee: 0,
+  playerNames: ['You', 'Marcus'],
+  currentPlayer: 0,
+  playerGroups: [null, null],
+  isBreak: true,
+  turnPhase: 'aiming',
+  shotsTaken: 0,
+  userPocketedCount: 0,
+  currentStreak: 0,
+  maxStreak: 0,
+  pocketedIds: [],
+  statusMessage: 'Break Shot — Drag table to aim, pull slider to shoot',
+  foulMessage: null,
+  kitchenOnly: false,
+  spinX: 0,
+  spinY: 0,
+  power: 0,
+  rackScore: [0, 0],
+  raceTo: 1,
+  orderedIndex: 0,
+  foulsCommitted: 0,
+  consecutiveFouls: [0, 0],
+  shotTimeLimitSec: 35,
+  shotTimerRemainingSec: 35,
+  calledPocketId: null,
+  pushOutAvailable: false,
+  isPushOutShot: false,
+  pushOutRespondPending: false,
+  resultSummary: null,
+  recentMatches: [],
+
+  navigate: (screen) =>
+    set((s) => {
+      if (s.screen === screen) return s;
+      const shouldPushHistory = s.screen !== 'splash' && s.screen !== 'loading';
+      const nextHistory =
+        screen === 'menu'
+          ? []
+          : shouldPushHistory
+          ? [...s.history.filter((h) => h !== screen), s.screen].slice(-8)
+          : s.history;
+      return {
+        screen,
+        history: nextHistory,
+        paused: screen === 'game' ? s.paused : false,
+        exitConfirmOpen: false,
+      };
+    }),
+
+  openTour: (tourId) =>
+    set((s) => ({
+      selectedMapTourId: tourId,
+      screen: 'tours',
+      history:
+        s.screen !== 'tours' && s.screen !== 'splash' && s.screen !== 'loading'
+          ? [...s.history.filter((h) => h !== 'tours'), s.screen].slice(-8)
+          : s.history,
+      paused: false,
+      exitConfirmOpen: false,
+    })),
+
+  setSelectedMapTourId: (selectedMapTourId) => set({ selectedMapTourId }),
+
+  goBack: () =>
+    set((s) => {
+      if (s.screen === 'splash' || s.screen === 'loading') return s;
+      if (s.screen === 'game') {
+        return { paused: !s.paused };
+      }
+      if (s.screen === 'menu') {
+        return { exitConfirmOpen: !s.exitConfirmOpen };
+      }
+      const prev = s.history[s.history.length - 1] ?? 'menu';
+      return {
+        screen: prev === 'game' || prev === 'loading' ? 'menu' : prev,
+        history: s.history.slice(0, -1),
+        exitConfirmOpen: false,
+      };
+    }),
+
+  setPaused: (paused) => set({ paused }),
+  setExitConfirmOpen: (exitConfirmOpen) => set({ exitConfirmOpen }),
+
+  startVsBot: (difficulty, variant = 'eightBall') => {
+    const charge = useProgressionStore.getState().chargeMatchEntryFee(difficulty);
+    if (!charge.ok) {
+      return false;
+    }
+
+    const mode = getPoolMode(variant);
+    const shotLimit = mode.getQuickPlayShotTime(difficulty);
+
+    set((s) => ({
+      screen: 'loading',
+      history: [...s.history, s.screen === 'loading' ? 'mode_select' : s.screen].slice(-8),
+      paused: false,
+      exitConfirmOpen: false,
+      matchKey: s.matchKey + 1,
+      playKind: 'vs_bot',
+      poolVariant: variant,
+      tourId: variant,
+      botDifficulty: difficulty,
+      botName: BOT_NAMES[difficulty],
+      activeStageId: null,
+      activeEntryFee: charge.fee,
+      playerNames: ['You', BOT_NAMES[difficulty]],
+      currentPlayer: 0,
+      playerGroups: [null, null],
+      isBreak: true,
+      turnPhase: 'aiming',
+      shotsTaken: 0,
+      userPocketedCount: 0,
+      currentStreak: 0,
+      maxStreak: 0,
+      pocketedIds: [],
+      statusMessage: `${mode.shortLabel} Break — Aim and pull slider to shoot`,
+      foulMessage: null,
+      kitchenOnly: false,
+      spinX: 0,
+      spinY: 0,
+      power: 0,
+      rackScore: [0, 0],
+      raceTo: 1,
+      orderedIndex: 0,
+      foulsCommitted: 0,
+      consecutiveFouls: [0, 0],
+      shotTimeLimitSec: shotLimit,
+      shotTimerRemainingSec: shotLimit,
+      calledPocketId: null,
+      pushOutAvailable: false,
+      isPushOutShot: false,
+      pushOutRespondPending: false,
+      resultSummary: null,
+    }));
+    return true;
+  },
+
+  startLocal2P: (variant = 'eightBall') => {
+    const mode = getPoolMode(variant);
+    const shotLimit = mode.getQuickPlayShotTime('medium');
+    set((s) => ({
+      screen: 'loading',
+      history: [...s.history, s.screen === 'loading' ? 'mode_select' : s.screen].slice(-8),
+      paused: false,
+      exitConfirmOpen: false,
+      matchKey: s.matchKey + 1,
+      playKind: 'local_2p',
+      poolVariant: variant,
+      tourId: variant,
+      botDifficulty: 'medium',
+      botName: 'Player 2',
+      activeStageId: null,
+      activeEntryFee: 0,
+      playerNames: ['Player 1', 'Player 2'],
+      currentPlayer: 0,
+      playerGroups: [null, null],
+      isBreak: true,
+      turnPhase: 'aiming',
+      shotsTaken: 0,
+      userPocketedCount: 0,
+      currentStreak: 0,
+      maxStreak: 0,
+      pocketedIds: [],
+      statusMessage: `Player 1 ${mode.shortLabel} Break`,
+      foulMessage: null,
+      kitchenOnly: false,
+      spinX: 0,
+      spinY: 0,
+      power: 0,
+      rackScore: [0, 0],
+      raceTo: 1,
+      orderedIndex: 0,
+      foulsCommitted: 0,
+      consecutiveFouls: [0, 0],
+      shotTimeLimitSec: shotLimit,
+      shotTimerRemainingSec: shotLimit,
+      calledPocketId: null,
+      pushOutAvailable: false,
+      isPushOutShot: false,
+      pushOutRespondPending: false,
+      resultSummary: null,
+    }));
+  },
+
+  startPractice: (variant = 'eightBall') => {
+    const mode = getPoolMode(variant);
+    set((s) => ({
+      screen: 'loading',
+      history: [...s.history, s.screen === 'loading' ? 'menu' : s.screen].slice(-8),
+      paused: false,
+      exitConfirmOpen: false,
+      matchKey: s.matchKey + 1,
+      playKind: 'practice',
+      poolVariant: variant,
+      tourId: variant,
+      botDifficulty: 'medium',
+      botName: 'Practice',
+      activeStageId: null,
+      activeEntryFee: 0,
+      playerNames: ['Practice', 'Table'],
+      currentPlayer: 0,
+      playerGroups: [null, null],
+      isBreak: true,
+      turnPhase: 'aiming',
+      shotsTaken: 0,
+      userPocketedCount: 0,
+      currentStreak: 0,
+      maxStreak: 0,
+      pocketedIds: [],
+      statusMessage: `Free ${mode.shortLabel} Practice — Experiment with spin and angles`,
+      foulMessage: null,
+      kitchenOnly: false,
+      spinX: 0,
+      spinY: 0,
+      power: 0,
+      rackScore: [0, 0],
+      raceTo: 1,
+      orderedIndex: 0,
+      foulsCommitted: 0,
+      consecutiveFouls: [0, 0],
+      shotTimeLimitSec: 60,
+      shotTimerRemainingSec: 60,
+      calledPocketId: null,
+      pushOutAvailable: false,
+      isPushOutShot: false,
+      pushOutRespondPending: false,
+      resultSummary: null,
+    }));
+  },
+
+  startTourStage: (tourId, stageId) => {
+    const mode = getGameMode(tourId);
+    const stage = mode.getStage(stageId);
+    if (!stage) return;
+
+    const wc = stage.winCondition;
+    const isMatch = wc.type === 'match';
+    const isBreakShot = isMatch || wc.type === 'break_and_run';
+    const oppName = isMatch ? wc.botName : 'Challenge';
+    const diff = stage.botTier;
+    const raceTo = isMatch ? wc.raceTo : 1;
+    const initialBreaker: 0 | 1 =
+      isMatch ? determineInitialBreaker(tourId, stage.numericId, Boolean(wc.isBoss)) : 0;
+
+    set((s) => ({
+      screen: 'loading',
+      history: [...s.history, s.screen === 'loading' ? 'tours' : s.screen].slice(-8),
+      paused: false,
+      exitConfirmOpen: false,
+      matchKey: s.matchKey + 1,
+      selectedMapTourId: tourId,
+      playKind: 'tour',
+      poolVariant: tourId,
+      tourId,
+      botDifficulty: diff,
+      botName: oppName,
+      activeStageId: stage.id,
+      activeEntryFee: 0,
+      playerNames: ['You', oppName],
+      currentPlayer: initialBreaker,
+      playerGroups: [null, null],
+      isBreak: isBreakShot,
+      turnPhase: initialBreaker === 1 ? 'bot_thinking' : 'aiming',
+      shotsTaken: 0,
+      userPocketedCount: 0,
+      currentStreak: 0,
+      maxStreak: 0,
+      pocketedIds: [],
+      statusMessage:
+        initialBreaker === 1 ? `${oppName} breaks the rack` : stage.subtitle,
+      foulMessage: null,
+      kitchenOnly: false,
+      spinX: 0,
+      spinY: 0,
+      power: 0,
+      rackScore: [0, 0],
+      raceTo,
+      orderedIndex: 0,
+      foulsCommitted: 0,
+      consecutiveFouls: [0, 0],
+      shotTimeLimitSec: stage.shotTimeSec,
+      shotTimerRemainingSec: stage.shotTimeSec,
+      calledPocketId: null,
+      pushOutAvailable: false,
+      isPushOutShot: false,
+      pushOutRespondPending: false,
+      resultSummary: null,
+    }));
+  },
+
+  restartCurrentMatch: () => {
+    const s = get();
+    if (s.playKind === 'tour' && s.activeStageId) {
+      s.startTourStage(s.tourId, s.activeStageId);
+      return true;
+    } else if (s.playKind === 'local_2p') {
+      s.startLocal2P(s.poolVariant);
+      return true;
+    } else if (s.playKind === 'practice') {
+      s.startPractice(s.poolVariant);
+      return true;
+    } else {
+      return s.startVsBot(s.botDifficulty, s.poolVariant);
+    }
+  },
+
+  setTurnPhase: (phase) => set({ turnPhase: phase }),
+  setSpin: (spinX, spinY) => set({ spinX, spinY }),
+  setPower: (power) => set({ power }),
+  setOrderedIndex: (orderedIndex) => set({ orderedIndex }),
+  setShotTimerRemainingSec: (shotTimerRemainingSec) => set({ shotTimerRemainingSec }),
+  setCalledPocketId: (calledPocketId) => set({ calledPocketId }),
+  togglePushOutShot: () =>
+    set((s) => ({
+      isPushOutShot: s.pushOutAvailable ? !s.isPushOutShot : false,
+    })),
+
+  resolvePushOutDecision: (acceptTable) =>
+    set((s) => {
+      // Responder is currently s.currentPlayer. If they accept, they shoot now. If they pass back, original shooter shoots.
+      const responder = s.currentPlayer;
+      const pushPlayer: 0 | 1 = responder === 0 ? 1 : 0;
+      const nextShooter = acceptTable ? responder : pushPlayer;
+      const isBotNext =
+        nextShooter === 1 && (s.playKind === 'vs_bot' || s.playKind === 'tour');
+      return {
+        currentPlayer: nextShooter,
+        turnPhase: isBotNext ? 'bot_thinking' : 'aiming',
+        pushOutRespondPending: false,
+        pushOutAvailable: false,
+        isPushOutShot: false,
+        shotTimerRemainingSec: s.shotTimeLimitSec,
+        statusMessage: acceptTable
+          ? `${s.playerNames[nextShooter]} accepts push-out`
+          : `Passed back to ${s.playerNames[nextShooter]}`,
+      };
+    }),
+
+  advanceBossRack: (rackWinner, nextBreaker, statusMessage) =>
+    set((s) => {
+      const nextScore: [number, number] = [
+        s.rackScore[0] + (rackWinner === 0 ? 1 : 0),
+        s.rackScore[1] + (rackWinner === 1 ? 1 : 0),
+      ];
+      return {
+        rackScore: nextScore,
+        currentPlayer: nextBreaker,
+        playerGroups: [null, null],
+        isBreak: true,
+        turnPhase: nextBreaker === 1 ? 'bot_thinking' : 'aiming',
+        pocketedIds: [],
+        foulMessage: null,
+        kitchenOnly: false,
+        spinX: 0,
+        spinY: 0,
+        consecutiveFouls: [0, 0],
+        shotTimerRemainingSec: s.shotTimeLimitSec,
+        calledPocketId: null,
+        pushOutAvailable: false,
+        isPushOutShot: false,
+        pushOutRespondPending: false,
+        statusMessage,
+      };
+    }),
+
+  syncAfterShot: (payload) =>
+    set((s) => ({
+      ...payload,
+      orderedIndex: payload.orderedIndex ?? s.orderedIndex,
+      foulsCommitted: payload.foulsCommitted ?? s.foulsCommitted,
+      consecutiveFouls: payload.consecutiveFouls ?? s.consecutiveFouls,
+      shotTimerRemainingSec: payload.shotTimerRemainingSec ?? s.shotTimeLimitSec,
+      calledPocketId: payload.calledPocketId !== undefined ? payload.calledPocketId : null,
+      pushOutAvailable: payload.pushOutAvailable ?? false,
+      isPushOutShot: payload.isPushOutShot ?? false,
+      pushOutRespondPending: payload.pushOutRespondPending ?? false,
+    })),
+
+  setMatchResult: (summary) =>
+    set((s) => {
+      const mode = getGameMode(summary.tourId);
+      const label =
+        summary.isTour && summary.stageId
+          ? `${mode.shortLabel} · ${mode.getStage(summary.stageId)?.title ?? 'Stage'}`
+          : `${s.playerNames[0]} vs ${s.playerNames[1]}`;
+      const entry: RecentMatchItem = {
+        id: `${Date.now()}`,
+        title: label,
+        subtitle: summary.won ? 'Victory' : 'Defeat',
+        won: summary.won,
+        coins: summary.coinsEarned,
+        shots: summary.shotsTaken,
+      };
+      return {
+        resultSummary: summary,
+        turnPhase: 'match_over',
+        paused: false,
+        screen: 'results',
+        recentMatches: [entry, ...s.recentMatches].slice(0, 8),
+      };
+    }),
+}));

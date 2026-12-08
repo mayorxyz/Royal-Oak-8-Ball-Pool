@@ -1,0 +1,90 @@
+import React, { useEffect, useRef } from 'react';
+import { BallSetSkin, CueSkin, TableClothSkin } from '../../data/skins';
+import type { WorldTableSkin } from '../../data/worldTables';
+import { drawBallSetRow } from '../../render/balls';
+import { drawCueSideProfile } from '../../render/cue';
+import { drawMiniTablePreview } from '../../render/table';
+import { getSafeDpr } from '../../render/textures';
+
+interface CanvasBoxProps {
+  logicalWidth: number;
+  logicalHeight: number;
+  draw: (ctx: CanvasRenderingContext2D, width: number, height: number, dpr: number) => void;
+  deps: unknown[];
+  className?: string;
+}
+
+const CanvasPreviewBox: React.FC<CanvasBoxProps> = ({
+  logicalWidth,
+  logicalHeight,
+  draw,
+  deps,
+  className = '',
+}) => {
+  const canvasRef = useRef<HTMLCanvasElement | null>(null);
+
+  useEffect(() => {
+    const canvas = canvasRef.current;
+    if (!canvas) return;
+    const dpr = getSafeDpr();
+    canvas.width = Math.round(logicalWidth * dpr);
+    canvas.height = Math.round(logicalHeight * dpr);
+    const ctx = canvas.getContext('2d');
+    if (!ctx) return;
+
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    ctx.clearRect(0, 0, logicalWidth, logicalHeight);
+    draw(ctx, logicalWidth, logicalHeight, dpr);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [logicalWidth, logicalHeight, ...deps]);
+
+  return (
+    <canvas
+      ref={canvasRef}
+      style={{ aspectRatio: `${logicalWidth} / ${logicalHeight}` }}
+      className={`w-full block ${className}`}
+    />
+  );
+};
+
+export const CuePreviewCanvas: React.FC<{
+  cue: CueSkin;
+  heightClass?: string;
+}> = ({ cue, heightClass = '' }) => (
+  <div className={`px-3 py-2.5 rounded-[12px] bg-[#F4F4F6] ${heightClass}`}>
+    <CanvasPreviewBox
+      logicalWidth={360}
+      logicalHeight={34}
+      deps={[cue.id]}
+      draw={(ctx, w, h, dpr) => drawCueSideProfile(ctx, cue, 0, 0, w, h, dpr)}
+    />
+  </div>
+);
+
+export const TablePreviewCanvas: React.FC<{
+  table: TableClothSkin | WorldTableSkin;
+  compact?: boolean;
+}> = ({ table, compact = false }) => (
+  <div className="rounded-[12px] overflow-hidden bg-[#F4F4F6]">
+    <CanvasPreviewBox
+      logicalWidth={compact ? 200 : 340}
+      logicalHeight={compact ? 114 : 186}
+      deps={[table.id, compact]}
+      draw={(ctx, w, h, dpr) => drawMiniTablePreview(ctx, table, 0, 0, w, h, dpr)}
+    />
+  </div>
+);
+
+export const BallSetPreviewCanvas: React.FC<{
+  ballSet: BallSetSkin;
+  tall?: boolean;
+}> = ({ ballSet, tall = false }) => (
+  <div className="px-2 py-2.5 rounded-[12px] bg-[#F4F4F6]">
+    <CanvasPreviewBox
+      logicalWidth={360}
+      logicalHeight={tall ? 54 : 44}
+      deps={[ballSet.id, tall]}
+      draw={(ctx, w, h, dpr) => drawBallSetRow(ctx, ballSet, 0, 0, w, h, dpr)}
+    />
+  </div>
+);

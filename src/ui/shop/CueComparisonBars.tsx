@@ -1,0 +1,67 @@
+import React from 'react';
+import { CueSkin } from '../../data/skins';
+
+interface CueComparisonBarsProps {
+  cue: CueSkin;
+  equippedCue: CueSkin;
+}
+
+interface StatSpec {
+  label: string;
+  value: number;
+  equippedValue: number;
+  max: number;
+}
+
+export const CueComparisonBars: React.FC<CueComparisonBarsProps> = ({ cue, equippedCue }) => {
+  const isSame = cue.id === equippedCue.id;
+  const stats: StatSpec[] = [
+    { label: 'Aim guide', value: cue.aimLength, equippedValue: equippedCue.aimLength, max: 1.7 },
+    { label: 'Power', value: cue.power, equippedValue: equippedCue.power, max: 1.25 },
+    { label: 'Spin', value: cue.spin, equippedValue: equippedCue.spin, max: 1.45 },
+  ];
+
+  return (
+    <div className="space-y-2">
+      {stats.map((s) => {
+        const pct = Math.min(100, Math.max(10, (s.value / s.max) * 100));
+        const eqPct = Math.min(100, Math.max(10, (s.equippedValue / s.max) * 100));
+        const deltaPct = Math.round((s.value - s.equippedValue) * 100);
+
+        return (
+          <div key={s.label} className="flex items-center gap-2.5 text-[12px]">
+            <span className="w-18 text-[#8A8A8E] shrink-0">{s.label}</span>
+
+            <div className="relative flex-1 h-2 rounded-full bg-[#F4F4F6] overflow-hidden">
+              {!isSame && (
+                <div
+                  className="absolute inset-y-0 left-0 bg-[#D9D9DD] rounded-full"
+                  style={{ width: `${eqPct}%` }}
+                />
+              )}
+              <div
+                className="relative h-full bg-[#F05A1A] rounded-full transition-all duration-200"
+                style={{ width: `${pct}%` }}
+              />
+            </div>
+
+            <div className="w-20 text-right font-num flex items-center justify-end gap-1.5 shrink-0">
+              <span className="font-semibold text-[#111111]">
+                {Math.round(s.value * 100)}%
+              </span>
+              {!isSame && deltaPct !== 0 && (
+                <span
+                  className={`text-[11px] font-semibold ${
+                    deltaPct > 0 ? 'text-[#F05A1A]' : 'text-[#8A8A8E]'
+                  }`}
+                >
+                  {deltaPct > 0 ? `+${deltaPct}` : deltaPct}
+                </span>
+              )}
+            </div>
+          </div>
+        );
+      })}
+    </div>
+  );
+};

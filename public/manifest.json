@@ -1,0 +1,17 @@
+{
+  "name": "Royal Oak 8-Ball Pool",
+  "short_name": "Royal Oak",
+  "description": "Realistic 2D top-down 8-ball pool with 120Hz physics, cue spin, career worlds, bot AI, and local pass-and-play.",
+  "start_url": "/",
+  "display": "fullscreen",
+  "orientation": "landscape",
+  "background_color": "#F2F2F4",
+  "theme_color": "#F2F2F4",
+  "icons": [
+    {
+      "src": "/favicon.ico",
+      "sizes": "64x64 32x32 24x24 16x16",
+      "type": "image/x-icon"
+    }
+  ]
+}

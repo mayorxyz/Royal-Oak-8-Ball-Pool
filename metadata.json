@@ -1,0 +1,6 @@
+{
+  "name": "Royal Oak 8-Ball Pool",
+  "description": "Production-ready 2D top-down 8-ball pool game with 120Hz physics, spin control, career worlds, AI opponents, and realistic felt & walnut table rendering.",
+  "requestFramePermissions": [],
+  "majorCapabilities": []
+}

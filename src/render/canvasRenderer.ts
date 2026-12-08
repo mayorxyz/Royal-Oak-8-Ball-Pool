@@ -1,0 +1,182 @@
+import {
+  BALL_RADIUS,
+  HEAD_STRING_X,
+  OUTER_HEIGHT,
+  OUTER_WIDTH,
+  RAIL_THICKNESS,
+  TABLE_HEIGHT,
+} from '../core/constants';
+import { POCKETS } from '../core/pockets';
+import { Ball } from '../core/types';
+import { BallSetSkin, CueSkin, TableClothSkin } from '../data/skins';
+import type { WorldTableSkin } from '../data/worldTables';
+import { drawBall } from './balls';
+import { drawCueStick } from './cue';
+import { drawAimGuidelines } from './guideRenderer';
+import { drawTableSurface } from './table';
+
+export interface RenderTableState {
+  balls: Ball[];
+  tableSkin: TableClothSkin | WorldTableSkin;
+  ballSkin: BallSetSkin;
+  cueSkin: CueSkin;
+  targetBallId?: number | null;
+  legalTargetIds?: number[] | null;
+  showPocketCallRings?: boolean;
+  calledPocketId?: number | null;
+  firstContactOnly?: boolean;
+  isAiming: boolean;
+  showCueAndGuide: boolean;
+  aimAngle: number;
+  pullBackPower: number;
+  strikeAnimOffset: number;
+  spinX: number;
+  spinY: number;
+  maxGuideDistance: number;
+  deflectionLength: number;
+  isBreak: boolean;
+  ballInHand: boolean;
+  kitchenOnly: boolean;
+  ballInHandValid: boolean;
+}
+
+export function renderPoolTable(
+  ctx: CanvasRenderingContext2D,
+  width: number,
+  height: number,
+  state: RenderTableState
+): { scale: number; offsetX: number; offsetY: number } {
+  ctx.clearRect(0, 0, width, height);
+
+  const pad = 8;
+  const availW = Math.max(100, width - pad * 2);
+  const availH = Math.max(100, height - pad * 2);
+  const scale = Math.min(availW / OUTER_WIDTH, availH / OUTER_HEIGHT);
+
+  const drawW = OUTER_WIDTH * scale;
+  const drawH = OUTER_HEIGHT * scale;
+  const offsetX = (width - drawW) * 0.5;
+  const offsetY = (height - drawH) * 0.5;
+
+  ctx.save();
+  ctx.translate(offsetX, offsetY);
+  ctx.scale(scale, scale);
+  ctx.translate(RAIL_THICKNESS, RAIL_THICKNESS);
+
+  // 1. Table felt, rails, pockets
+  drawTableSurface(ctx, state.tableSkin);
+
+  // 2. Pocket calling highlights (when call-pocket rules apply)
+  if (state.showPocketCallRings) {
+    for (const p of POCKETS) {
+      const isCalled = state.calledPocketId === p.id;
+      ctx.save();
+      ctx.beginPath();
+      ctx.arc(p.x, p.y, p.visualRadius + (isCalled ? 8 : 5), 0, Math.PI * 2);
+      if (isCalled) {
+        ctx.fillStyle = 'rgba(240, 90, 26, 0.24)';
+        ctx.fill();
+        ctx.strokeStyle = '#F05A1A';
+        ctx.lineWidth = 3.2;
+      } else {
+        ctx.strokeStyle = 'rgba(255, 255, 255, 0.28)';
+        ctx.lineWidth = 1.6;
+        ctx.setLineDash([4, 4]);
+      }
+      ctx.stroke();
+      ctx.restore();
+    }
+  }
+
+  // 3. Ball-in-hand kitchen zone hint
+  if (state.ballInHand) {
+    ctx.save();
+    if (state.kitchenOnly) {
+      ctx.fillStyle = 'rgba(255, 255, 255, 0.06)';
+      ctx.fillRect(0, 0, HEAD_STRING_X, TABLE_HEIGHT);
+      ctx.strokeStyle = 'rgba(255, 255, 255, 0.32)';
+      ctx.setLineDash([6, 6]);
+      ctx.lineWidth = 1.5;
+      ctx.beginPath();
+      ctx.moveTo(HEAD_STRING_X, 0);
+      ctx.lineTo(HEAD_STRING_X, TABLE_HEIGHT);
+      ctx.stroke();
+      ctx.setLineDash([]);
+    }
+    ctx.restore();
+  }
+
+  // 4. Sinking balls & active balls
+  for (const b of state.balls) {
+    if (b.sinking) {
+      drawBall(ctx, b, state.ballSkin, false);
+    }
+  }
+  for (const b of state.balls) {
+    if (!b.pocketed && !b.sinking) {
+      drawBall(ctx, b, state.ballSkin, false);
+    }
+  }
+
+  // 5. Highlight target ball (pot-in-order / 9-ball lowest)
+  if (state.targetBallId != null) {
+    const targetBall = state.balls.find(
+      (b) => b.id === state.targetBallId && !b.pocketed && !b.sinking
+    );
+    if (targetBall) {
+      ctx.save();
+      ctx.beginPath();
+      ctx.arc(targetBall.x, targetBall.y, BALL_RADIUS + 5.5, 0, Math.PI * 2);
+      ctx.strokeStyle = 'rgba(240, 90, 26, 0.92)';
+      ctx.lineWidth = 2.2;
+      ctx.stroke();
+      ctx.restore();
+    }
+  }
+
+  // 6. Cue ball-in-hand placement ring
+  const cueBall = state.balls.find((b) => b.id === 0);
+  if (state.ballInHand && cueBall && !cueBall.pocketed) {
+    ctx.save();
+    ctx.beginPath();
+    ctx.arc(cueBall.x, cueBall.y, BALL_RADIUS + 7, 0, Math.PI * 2);
+    ctx.strokeStyle = state.ballInHandValid
+      ? 'rgba(250, 204, 21, 0.85)'
+      : 'rgba(239, 68, 68, 0.9)';
+    ctx.lineWidth = 2.2;
+    ctx.setLineDash([5, 4]);
+    ctx.stroke();
+    ctx.restore();
+  }
+
+  // 7. Aiming guidelines + cue stick
+  if (state.showCueAndGuide && cueBall && !cueBall.pocketed && !cueBall.sinking) {
+    if (state.maxGuideDistance > 0) {
+      drawAimGuidelines(
+        ctx,
+        cueBall,
+        state.balls,
+        state.aimAngle,
+        state.spinY,
+        state.maxGuideDistance,
+        state.deflectionLength,
+        state.legalTargetIds ?? null,
+        state.isBreak,
+        Boolean(state.firstContactOnly)
+      );
+    }
+
+    drawCueStick(
+      ctx,
+      cueBall,
+      state.aimAngle,
+      state.pullBackPower,
+      state.strikeAnimOffset,
+      state.cueSkin
+    );
+  }
+
+  ctx.restore();
+
+  return { scale, offsetX, offsetY };
+}
