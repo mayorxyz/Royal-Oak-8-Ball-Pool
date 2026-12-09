@@ -78,10 +78,17 @@ export function getSortedChampionshipTables(): TableClothSkin[] {
 export function getChampionships(): ChampionshipDef[] {
   const cfg = MODES_CONFIG.championships;
   const tables = getSortedChampionshipTables();
+  const reservedNames = new Set(Object.values(cfg.tableChampionshipNames));
+  const fallbackPool = cfg.names.filter((n) => !reservedNames.has(n));
+  let fallbackIdx = 0;
 
   return tables.map((tableSkin, zeroIdx) => {
     const index = zeroIdx + 1;
-    const name = cfg.names[zeroIdx] ?? `${tableSkin.name} Championship`;
+    const mappedName = cfg.tableChampionshipNames[tableSkin.id];
+    const name =
+      mappedName ??
+      fallbackPool[fallbackIdx++] ??
+      `${tableSkin.name} Championship`;
     const gameType =
       cfg.gameTypeOverrides[tableSkin.id] ??
       cfg.gameTypeOverrides[String(index)] ??

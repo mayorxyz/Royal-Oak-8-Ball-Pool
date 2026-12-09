@@ -3,9 +3,10 @@
 
 export type PatternId =
   | 'scales' | 'snake' | 'croc' | 'braid' | 'greekKey' | 'deco' | 'damascus' | 'marble'
-  | 'chevron' | 'rug' | 'tartan' | 'quilt' | 'galaxy' | 'lava' | 'rune';
+  | 'chevron' | 'rug' | 'tartan' | 'quilt' | 'galaxy' | 'lava' | 'rune'
+  | 'brushedSteel' | 'herringbone' | 'frost' | 'circuit' | 'filigree';
 
-export type CarvingKind = 'vine' | 'celtic' | 'greekKey' | 'rope' | 'dragonScale';
+export type CarvingKind = 'vine' | 'celtic' | 'greekKey' | 'rope' | 'dragonScale' | 'riveted' | 'circuit';
 
 export interface PatternSpec {
   id: PatternId;
@@ -427,6 +428,206 @@ function rope(c: Ctx, w: number, h: number, s: number, acc: string, ink: ReturnT
   ink(() => { c.moveTo(0, h * 0.92); c.lineTo(w, h * 0.92); }, h * 0.05, acc);
 }
 
+// colors: [baseSteel, darkBand, borderAccent, highlight]. Anisotropic brushed steel with chamfered tournament frame.
+function brushedSteel(c: Ctx, w: number, h: number, s: number, cols: string[], seed: number) {
+  const base = rgb(cols[0]), dark = rgb(cols[1] ?? cols[0]), hi = rgb(cols[3] ?? cols[2] ?? '#cbd5e1');
+  const r = rng(seed);
+  field(c, w, h, (x, y) => {
+    const streak = fbm(x / (95 * s), y / (3.2 * s), seed, 3);
+    const cross = fbm(x / (24 * s), y / (24 * s), seed + 13, 2);
+    const t = Math.max(0, Math.min(1, streak * 0.72 + cross * 0.28));
+    return t < 0.5 ? mixRgb(dark, base, t * 2) : mixRgb(base, hi, (t - 0.5) * 1.1);
+  });
+
+  // Subtle metallic hairline scratches & octagonal tournament pinstripe frame
+  c.save();
+  for (let i = 0; i < (w * h) / 900; i++) {
+    c.strokeStyle = r() > 0.5 ? 'rgba(255,255,255,0.08)' : 'rgba(0,0,0,0.12)';
+    c.lineWidth = 0.8;
+    const x = r() * w, y = r() * h, len = (24 + r() * 64) * s;
+    c.beginPath(); c.moveTo(x, y); c.lineTo(x + len, y + (r() - 0.5) * 3); c.stroke();
+  }
+  const acc = cols[2] ?? '#94a3b8';
+  const m = Math.min(w, h) * 0.08, ch = m * 1.1;
+  c.strokeStyle = acc; c.lineWidth = 2; c.globalAlpha = 0.65;
+  c.beginPath();
+  c.moveTo(m + ch, m); c.lineTo(w - m - ch, m); c.lineTo(w - m, m + ch);
+  c.lineTo(w - m, h - m - ch); c.lineTo(w - m - ch, h - m); c.lineTo(m + ch, h - m);
+  c.lineTo(m, h - m - ch); c.lineTo(m, m + ch); c.closePath(); c.stroke();
+  c.globalAlpha = 0.35; c.lineWidth = 1;
+  c.strokeRect(m * 1.35, m * 1.35, w - m * 2.7, h - m * 2.7);
+  c.restore();
+}
+
+// colors: [base, darkTwill, lightTwill, trimLine]. Classic tailored herringbone weave with double border frame.
+function herringbone(c: Ctx, w: number, h: number, s: number, cols: string[]) {
+  const [base, dark, light, accent] = [cols[0], cols[1] ?? cols[0], cols[2] ?? cols[0], cols[3] ?? '#d4af37'];
+  c.fillStyle = base; c.fillRect(0, 0, w, h);
+  const colW = 14 * s, rowH = 10 * s;
+  c.lineWidth = 1.6 * s;
+  for (let cx = 0; cx < w + colW; cx += colW) {
+    const flip = Math.round(cx / colW) % 2 === 0;
+    for (let y = -rowH; y < h + rowH; y += rowH) {
+      c.strokeStyle = flip ? dark : light;
+      c.globalAlpha = 0.42;
+      c.beginPath();
+      if (flip) { c.moveTo(cx, y); c.lineTo(cx + colW, y + rowH); }
+      else { c.moveTo(cx, y + rowH); c.lineTo(cx + colW, y); }
+      c.stroke();
+    }
+  }
+  c.globalAlpha = 0.72;
+  const m = Math.min(w, h) * 0.085;
+  c.strokeStyle = accent; c.lineWidth = 2.2; c.strokeRect(m, m, w - m * 2, h - m * 2);
+  c.globalAlpha = 0.38; c.lineWidth = 1; c.strokeRect(m * 1.4, m * 1.4, w - m * 2.8, h - m * 2.8);
+  for (const [dx, dy] of [[m, m], [w - m, m], [m, h - m], [w - m, h - m]]) {
+    c.globalAlpha = 0.8; c.fillStyle = accent; diamond(c, dx, dy, 6 * s, 6 * s); c.fill();
+  }
+  c.globalAlpha = 1;
+}
+
+// colors: [deepIce, glacierMid, frostHighlight]. Crystalline Arctic frost shards & glacial veining.
+function frost(c: Ctx, w: number, h: number, s: number, cols: string[], seed: number) {
+  const deep = rgb(cols[0]), mid = rgb(cols[1] ?? cols[0]), hi = rgb(cols[2] ?? '#e0f2fe');
+  const r = rng(seed + 19);
+  field(c, w, h, (x, y) => {
+    const baseN = fbm(x / (105 * s), y / (105 * s), seed, 4);
+    const vein = Math.pow(1 - Math.abs(2 * fbm(x / (68 * s), y / (68 * s), seed + 7, 4) - 1), 7);
+    return mixRgb(mixRgb(deep, mid, baseN), hi, Math.min(1, vein * 0.95));
+  });
+  c.save();
+  for (let k = 0; k < 44; k++) {
+    const cx = r() * w, cy = r() * h, rad = (14 + r() * 24) * s;
+    c.strokeStyle = cols[2] ?? '#e0f2fe';
+    c.globalAlpha = 0.16 + r() * 0.2;
+    c.lineWidth = 1;
+    for (let a = 0; a < 6; a++) {
+      const ang = (a * Math.PI) / 3 + r() * 0.08;
+      const ex = cx + Math.cos(ang) * rad, ey = cy + Math.sin(ang) * rad;
+      c.beginPath(); c.moveTo(cx, cy); c.lineTo(ex, ey); c.stroke();
+      const bx = cx + Math.cos(ang) * rad * 0.55, by = cy + Math.sin(ang) * rad * 0.55;
+      c.beginPath();
+      c.moveTo(bx, by); c.lineTo(bx + Math.cos(ang + 0.65) * rad * 0.28, by + Math.sin(ang + 0.65) * rad * 0.28);
+      c.moveTo(bx, by); c.lineTo(bx + Math.cos(ang - 0.65) * rad * 0.28, by + Math.sin(ang - 0.65) * rad * 0.28);
+      c.stroke();
+    }
+  }
+  c.restore();
+}
+
+// colors: [base, traceLine, nodeGlow]. Precision chamfered tournament circuit traces.
+function circuit(c: Ctx, w: number, h: number, s: number, cols: string[], seed: number) {
+  const [base, trace, glow] = [cols[0], cols[1] ?? '#94a3b8', cols[2] ?? '#7dd3fc'];
+  const r = rng(seed + 31);
+  c.fillStyle = base; c.fillRect(0, 0, w, h);
+  const g = 28 * s;
+  c.save();
+  // Faint tech grid
+  c.strokeStyle = trace; c.globalAlpha = 0.14; c.lineWidth = 0.8;
+  for (let x = 0; x < w; x += g) { c.beginPath(); c.moveTo(x, 0); c.lineTo(x, h); c.stroke(); }
+  for (let y = 0; y < h; y += g) { c.beginPath(); c.moveTo(0, y); c.lineTo(w, y); c.stroke(); }
+
+  // Corner & rail circuit bus lines leaving center crisp
+  const m = Math.min(w, h) * 0.09;
+  c.globalAlpha = 0.55; c.strokeStyle = trace; c.lineWidth = 1.6;
+  for (let lane = 0; lane < 3; lane++) {
+    const off = m * (0.65 + lane * 0.35);
+    c.strokeRect(off, off, w - off * 2, h - off * 2);
+  }
+  for (let k = 0; k < 28; k++) {
+    const horiz = r() > 0.5;
+    const x0 = Math.round((r() * w) / g) * g, y0 = Math.round((r() * h) / g) * g;
+    const distFromCenter = Math.hypot((x0 - w * 0.5) / w, (y0 - h * 0.5) / h);
+    const alpha = distFromCenter < 0.24 ? 0.22 : 0.68;
+    const seg = (2 + Math.floor(r() * 4)) * g;
+    const d45 = g * (r() > 0.5 ? 1 : -1);
+    const x1 = horiz ? x0 + seg : x0 + d45;
+    const y1 = horiz ? y0 : y0 + seg;
+    const x2 = x1 + (horiz ? g : 0);
+    const y2 = y1 + (horiz ? d45 : g);
+    c.globalAlpha = alpha; c.strokeStyle = r() > 0.65 ? glow : trace; c.lineWidth = 1.7;
+    c.beginPath(); c.moveTo(x0, y0); c.lineTo(x1, y1); c.lineTo(x2, y2); c.stroke();
+    c.fillStyle = glow;
+    c.beginPath(); c.arc(x0, y0, 2.4 * s, 0, 6.28); c.arc(x2, y2, 2.4 * s, 0, 6.28); c.fill();
+  }
+  c.restore();
+}
+
+// colors: [feltBase, darkTone, accentGold, highlight]. Ornate championship filigree border & crest frame.
+function filigree(c: Ctx, w: number, h: number, s: number, cols: string[]) {
+  const [base, dark, acc, hi] = [cols[0], cols[1] ?? shade(cols[0], -0.35), cols[2] ?? '#d4af37', cols[3] ?? '#fde68a'];
+  c.fillStyle = base; c.fillRect(0, 0, w, h);
+  c.save();
+  // Subtle quilted diamond undertone across field
+  const sp = 36 * s;
+  c.strokeStyle = dark; c.globalAlpha = 0.35; c.lineWidth = 1.2;
+  for (let y = -sp; y < h + sp; y += sp) {
+    for (let x = -sp; x < w + sp; x += sp) {
+      const px = x + ((Math.round(y / sp) % 2) * sp) / 2;
+      diamond(c, px, y, sp * 0.45, sp * 0.45); c.stroke();
+    }
+  }
+
+  // Ornate double gilded frame + corner filigree rosettes
+  const m = Math.min(w, h) * 0.085;
+  c.globalAlpha = 0.78; c.strokeStyle = acc; c.lineWidth = 2.4;
+  c.strokeRect(m, m, w - m * 2, h - m * 2);
+  c.globalAlpha = 0.45; c.lineWidth = 1.1; c.strokeStyle = hi;
+  c.strokeRect(m * 1.45, m * 1.45, w - m * 2.9, h - m * 2.9);
+
+  const cornerRosette = (cx: number, cy: number, sx: number, sy: number) => {
+    c.save(); c.translate(cx, cy); c.scale(sx, sy);
+    c.strokeStyle = acc; c.lineWidth = 2; c.globalAlpha = 0.82;
+    c.beginPath(); c.arc(0, 0, m * 0.52, 0, Math.PI * 0.5); c.stroke();
+    c.beginPath(); c.moveTo(0, 0); c.quadraticCurveTo(m * 0.65, m * 0.15, m * 0.9, m * 0.9);
+    c.quadraticCurveTo(m * 0.15, m * 0.65, 0, 0); c.stroke();
+    c.fillStyle = hi; diamond(c, m * 0.34, m * 0.34, 4 * s, 4 * s); c.fill();
+    c.restore();
+  };
+  cornerRosette(m, m, 1, 1);
+  cornerRosette(w - m, m, -1, 1);
+  cornerRosette(m, h - m, 1, -1);
+  cornerRosette(w - m, h - m, -1, -1);
+
+  // Subtle central halo framing centerLogo
+  c.globalAlpha = 0.35; c.strokeStyle = acc; c.lineWidth = 1.8;
+  c.beginPath(); c.ellipse(w * 0.5, h * 0.5, Math.min(w * 0.2, h * 0.36), Math.min(h * 0.25, w * 0.14), 0, 0, 6.28); c.stroke();
+  c.restore();
+}
+
+function riveted(c: Ctx, w: number, h: number, s: number, acc: string, wood: string, ink: ReturnType<typeof inker>) {
+  ink(() => { c.moveTo(0, h * 0.16); c.lineTo(w, h * 0.16); }, h * 0.05, acc);
+  ink(() => { c.moveTo(0, h * 0.84); c.lineTo(w, h * 0.84); }, h * 0.05, acc);
+  // Recessed center plate
+  c.fillStyle = shade(wood, -0.22);
+  c.fillRect(0, h * 0.24, w, h * 0.52);
+  const step = 48 * s;
+  for (let x = step * 0.5; x < w; x += step) {
+    for (const ry of [h * 0.32, h * 0.68]) {
+      const g = c.createRadialGradient(x - 1, ry - 1, 0.5, x, ry, h * 0.085);
+      g.addColorStop(0, shade(acc, 0.45));
+      g.addColorStop(0.65, acc);
+      g.addColorStop(1, shade(acc, -0.55));
+      c.fillStyle = g;
+      c.beginPath(); c.arc(x, ry, h * 0.075, 0, 6.28); c.fill();
+    }
+  }
+}
+
+function railCircuit(c: Ctx, w: number, h: number, s: number, acc: string, ink: ReturnType<typeof inker>) {
+  const per = 96 * s;
+  ink(() => { c.moveTo(0, h * 0.14); c.lineTo(w, h * 0.14); }, h * 0.04, acc);
+  ink(() => { c.moveTo(0, h * 0.86); c.lineTo(w, h * 0.86); }, h * 0.04, acc);
+  for (let x = 0; x < w + per; x += per) {
+    ink(() => {
+      c.moveTo(x, h * 0.34); c.lineTo(x + per * 0.35, h * 0.34);
+      c.lineTo(x + per * 0.52, h * 0.66); c.lineTo(x + per * 0.88, h * 0.66);
+    }, h * 0.06, acc);
+    ink(() => { c.arc(x + per * 0.35, h * 0.34, h * 0.045, 0, 6.28); }, h * 0.03, acc);
+    ink(() => { c.arc(x + per * 0.88, h * 0.66, h * 0.045, 0, 6.28); }, h * 0.03, acc);
+  }
+}
+
 export function paintPattern(c: Ctx, w: number, h: number, spec: PatternSpec) {
   const s = spec.scale ?? 1, seed = spec.seed ?? 7, cols = spec.colors, r = rng(seed);
   switch (spec.id) {
@@ -445,6 +646,11 @@ export function paintPattern(c: Ctx, w: number, h: number, spec: PatternSpec) {
     case 'tartan': return tartan(c, w, h, s, cols);
     case 'quilt': return quilt(c, w, h, s, cols);
     case 'rune': return rune(c, w, h, s, cols, r);
+    case 'brushedSteel': return brushedSteel(c, w, h, s, cols, seed);
+    case 'herringbone': return herringbone(c, w, h, s, cols);
+    case 'frost': return frost(c, w, h, s, cols, seed);
+    case 'circuit': return circuit(c, w, h, s, cols, seed);
+    case 'filigree': return filigree(c, w, h, s, cols);
   }
 }
 
@@ -460,6 +666,8 @@ export function paintCarving(c: Ctx, w: number, h: number, spec: CarvingSpec) {
     case 'celtic': c.save(); braid(c, w, h, s, [spec.wood, acc, shade(acc, -0.1)], true); return c.restore();
     case 'greekKey': c.save(); greekKey(c, w, h, s, [spec.wood, acc], true); return c.restore();
     case 'dragonScale': return scales(c, w, h, s * 0.8, [shade(spec.wood, 0.05), shade(spec.wood, 0.18), acc]);
+    case 'riveted': return riveted(c, w, h, s, acc, spec.wood, ink);
+    case 'circuit': return railCircuit(c, w, h, s, acc, ink);
   }
 }
 

@@ -49,9 +49,28 @@ assert.equal(
 );
 
 assert.equal(champs[0].name, 'Steel Ball Championship');
-assert.equal(champs[1].name, 'Bronze Open');
-assert.equal(champs[2].name, 'Silver Classic');
-assert.equal(champs[3].name, 'Gold Masters');
+assert.equal(champs[0].tableSkinId, 'table_steel_ball');
+
+const expectedPairs: Array<[string, string]> = [
+  ['Steel Ball Championship', 'table_steel_ball'],
+  ['Bronze Open', 'table_bronze_open'],
+  ['Silver Classic', 'table_silver_classic'],
+  ['Gold Masters', 'table_gold_masters'],
+  ['Platinum Circuit', 'table_platinum_circuit'],
+  ['Obsidian Invitational', 'table_obsidian_invitational'],
+  ['Emerald Cup', 'table_emerald_cup'],
+  ['Crimson Crown', 'table_crimson_crown'],
+  ['Arctic Trophy', 'table_arctic_trophy'],
+  ['Shadow Slate Masters', 'table_shadow_slate'],
+];
+
+for (const [champName, tableId] of expectedPairs) {
+  const found = champs.find((c) => c.name === champName);
+  assert.ok(found, `Missing championship "${champName}"`);
+  assert.equal(found.tableSkinId, tableId, `Expected "${champName}" to use "${tableId}"`);
+  assert.ok(found.tableSkin.feltPattern, `Expected "${tableId}" to have feltPattern`);
+  assert.ok(found.tableSkin.railCarving, `Expected "${tableId}" to have railCarving`);
+}
 
 const rarityOrder = MODES_CONFIG.championships.rarityOrder;
 for (let i = 1; i < champs.length; i++) {

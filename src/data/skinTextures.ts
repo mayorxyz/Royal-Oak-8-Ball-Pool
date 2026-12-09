@@ -118,6 +118,16 @@ export const TABLE_TEXTURES: Record<string, TableTexture> = {
   table_camel: table({ nap: 0.65, weaveDensity: 30, railGloss: 0.6, diamond: 'brass', diamondColor: '#e2c07d' }),
   table_crimson: table({ nap: 0.55, railGrain: 0.6, railGloss: 0.5, pocketRim: '#3b2514' }),
   table_grand_final: table({ nap: 0.4, lightPool: 0.75, lightRadius: 0.85, railGloss: 0.8, diamond: 'brass', diamondColor: '#e0b23a', shadowStrength: 0.55 }),
+  table_steel_ball: table({ nap: 0.25, weaveDensity: 46, centerWear: 0.04, lightPool: 0.72, railGrain: 0.25, railGloss: 0.85, diamond: 'pearl', diamondColor: '#f8fafc', pocketRim: '#334155' }),
+  table_bronze_open: table({ nap: 0.5, railGloss: 0.68, diamond: 'brass', diamondColor: '#e59a54', pocketRim: '#4d2b16' }),
+  table_silver_classic: table({ nap: 0.35, lightPool: 0.66, railGloss: 0.82, diamond: 'pearl', diamondColor: '#f1f5f9', pocketRim: '#3f4b59' }),
+  table_arctic_trophy: table({ nap: 0.25, railGrain: 0.25, lightPool: 0.78, railGloss: 0.88, diamond: 'pearl', diamondColor: '#e0f2fe', pocketRim: '#334155' }),
+  table_gold_masters: table({ nap: 0.32, lightPool: 0.8, railGloss: 0.9, diamond: 'brass', diamondColor: '#facc15', pocketRim: '#6e4e14', shadowStrength: 0.5 }),
+  table_crimson_crown: table({ nap: 0.46, lightPool: 0.7, railGloss: 0.84, diamond: 'brass', diamondColor: '#f3d06b', pocketRim: '#4a1c14' }),
+  table_shadow_slate: table({ nap: 0.28, centerWear: 0.04, lightPool: 0.62, railGloss: 0.58, diamond: 'brass', diamondColor: '#d98a54', pocketRim: '#1e242b' }),
+  table_emerald_cup: table({ nap: 0.34, lightPool: 0.78, lightRadius: 0.85, railGloss: 0.88, diamond: 'brass', diamondColor: '#f5cf64', pocketRim: '#5c3c18', shadowStrength: 0.52 }),
+  table_platinum_circuit: table({ nap: 0.22, lightPool: 0.82, lightRadius: 0.85, railGloss: 0.92, diamond: 'pearl', diamondColor: '#bae6fd', pocketRim: '#334155', shadowStrength: 0.52 }),
+  table_obsidian_invitational: table({ nap: 0.24, lightPool: 0.85, lightRadius: 0.86, railGloss: 0.95, diamond: 'brass', diamondColor: '#fbbf24', pocketRim: '#1f1a16', shadowStrength: 0.55 }),
 };
 
 const BALL_BY_FINISH: Record<'gloss' | 'matte' | 'pearl' | 'metallic', BallTexture> = {

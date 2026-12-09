@@ -805,7 +805,7 @@ export function getFullTableSprite(
     ctx.font = '600 44px Inter, system-ui, sans-serif';
     ctx.textAlign = 'center';
     ctx.textBaseline = 'middle';
-    ctx.fillText(skin.centerLogo, TABLE_WIDTH * 0.5, TABLE_HEIGHT * 0.5);
+    ctx.fillText(skin.centerLogo, TABLE_WIDTH * 0.5, TABLE_HEIGHT * 0.5, TABLE_WIDTH * 0.44);
     ctx.restore();
   }
   ctx.restore();
@@ -1107,7 +1107,7 @@ export function getMiniTableSprite(
     ctx.font = `600 ${Math.max(10, Math.round(feltH * 0.15))}px Inter, system-ui, sans-serif`;
     ctx.textAlign = 'center';
     ctx.textBaseline = 'middle';
-    ctx.fillText(skin.centerLogo, w * 0.5, h * 0.5 + 0.5);
+    ctx.fillText(skin.centerLogo, w * 0.5, h * 0.5 + 0.5, feltW * 0.62);
   }
   ctx.restore();
 

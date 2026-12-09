@@ -476,7 +476,7 @@ const RAW_TABLE_SKINS: RawTableSkin[] = [
     name: 'Tournament Emerald',
     description: 'Traditional worsted wool billiard cloth framed in oiled walnut.',
     rarity: 'common',
-    tierRank: 1,
+    tierRank: 2,
     felt: '#145a3a',
     wood: '#5e341c',
     trim: '#b8924a',

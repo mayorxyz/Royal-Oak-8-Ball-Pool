@@ -49,6 +49,19 @@ export const MODES_CONFIG = {
       'Celestial Pro Finals',
     ] as readonly string[],
 
+    tableChampionshipNames: {
+      table_steel_ball: 'Steel Ball Championship',
+      table_bronze_open: 'Bronze Open',
+      table_silver_classic: 'Silver Classic',
+      table_gold_masters: 'Gold Masters',
+      table_platinum_circuit: 'Platinum Circuit',
+      table_obsidian_invitational: 'Obsidian Invitational',
+      table_emerald_cup: 'Emerald Cup',
+      table_crimson_crown: 'Crimson Crown',
+      table_arctic_trophy: 'Arctic Trophy',
+      table_shadow_slate: 'Shadow Slate Masters',
+    } as Record<string, string>,
+
     defaultGameType: 'eightBall' as ChampionshipGameType,
     /** Optional per-table-id or 1-based index overrides, e.g. { table_arctic: 'nineBall' } */
     gameTypeOverrides: {} as Record<string, ChampionshipGameType>,
