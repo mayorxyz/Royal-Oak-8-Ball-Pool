@@ -108,7 +108,7 @@ export function getNineBallRuleSet(stageNumber: number): RuleSet {
     };
   }
 
-  const bossRaceTo = s === 100 ? 7 : s >= 90 ? 5 : 3;
+  const bossRaceTo = 3;
   return {
     level: 6,
     levelName: 'L6 · Masters Rules',

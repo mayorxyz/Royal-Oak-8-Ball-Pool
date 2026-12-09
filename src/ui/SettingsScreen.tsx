@@ -6,10 +6,12 @@ import {
   Coins,
   Gift,
   LineChart,
+  Lock,
   ShieldCheck,
   Sparkles,
   Trash2,
   Trophy,
+  Unlock,
   Volume2,
   VolumeX,
 } from 'lucide-react';
@@ -312,6 +314,60 @@ export const SettingsScreen: React.FC = () => {
                   <ChevronRight className="w-4 h-4 text-[#8A8A8E] shrink-0" strokeWidth={1.75} />
                 </button>
               )}
+            </Card>
+
+            {/* Developer Unlock All Levels / Skins */}
+            <Card padding="none" className="divide-y divide-[#ECECEE]">
+              <div className="p-3.5 flex items-center justify-between gap-3">
+                <div className="min-w-0">
+                  <div className="text-[14px] font-semibold text-[#111111]">
+                    Developer · unlock everything
+                  </div>
+                  <div className="text-[11px] text-[#8A8A8E]">
+                    {prog.isDevAllUnlocked()
+                      ? 'All stages cleared (3★) and all skins owned · testing only'
+                      : 'Unlock all levels, stars, and skins for testing'}
+                  </div>
+                </div>
+                <Chip variant={prog.isDevAllUnlocked() ? 'accent' : 'neutral'}>
+                  {prog.isDevAllUnlocked() ? 'Unlocked' : 'Locked'}
+                </Chip>
+              </div>
+
+              <div className="p-3.5 flex items-center gap-2">
+                <button
+                  type="button"
+                  disabled={prog.isDevAllUnlocked()}
+                  onClick={() => {
+                    soundEngine.playUiTap();
+                    prog.unlockAllDev();
+                  }}
+                  className={`press-feedback flex-1 min-h-[38px] px-3.5 rounded-full text-[12px] font-semibold inline-flex items-center justify-center gap-1.5 ${
+                    prog.isDevAllUnlocked()
+                      ? 'bg-[#F4F4F6] text-[#8A8A8E] cursor-default'
+                      : 'bg-[#F05A1A] text-white cursor-pointer'
+                  }`}
+                >
+                  <Unlock className="w-3.5 h-3.5" strokeWidth={1.75} />
+                  Unlock all
+                </button>
+                <button
+                  type="button"
+                  disabled={!prog.isDevAllUnlocked()}
+                  onClick={() => {
+                    soundEngine.playUiTap();
+                    prog.lockAllDev();
+                  }}
+                  className={`press-feedback flex-1 min-h-[38px] px-3.5 rounded-full text-[12px] font-semibold inline-flex items-center justify-center gap-1.5 ${
+                    prog.isDevAllUnlocked()
+                      ? 'bg-[#111111] text-white cursor-pointer'
+                      : 'bg-[#F4F4F6] text-[#8A8A8E] cursor-default'
+                  }`}
+                >
+                  <Lock className="w-3.5 h-3.5" strokeWidth={1.75} />
+                  Lock again
+                </button>
+              </div>
             </Card>
 
             {/* Reset Save */}

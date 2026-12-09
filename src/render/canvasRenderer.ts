@@ -38,6 +38,7 @@ export interface RenderTableState {
   ballInHand: boolean;
   kitchenOnly: boolean;
   ballInHandValid: boolean;
+  dpr?: number;
 }
 
 export function renderPoolTable(
@@ -64,7 +65,7 @@ export function renderPoolTable(
   ctx.translate(RAIL_THICKNESS, RAIL_THICKNESS);
 
   // 1. Table felt, rails, pockets
-  drawTableSurface(ctx, state.tableSkin);
+  drawTableSurface(ctx, state.tableSkin, state.dpr);
 
   // 2. Pocket calling highlights (when call-pocket rules apply)
   if (state.showPocketCallRings) {
@@ -109,12 +110,12 @@ export function renderPoolTable(
   // 4. Sinking balls & active balls
   for (const b of state.balls) {
     if (b.sinking) {
-      drawBall(ctx, b, state.ballSkin, false);
+      drawBall(ctx, b, state.ballSkin, false, state.dpr);
     }
   }
   for (const b of state.balls) {
     if (!b.pocketed && !b.sinking) {
-      drawBall(ctx, b, state.ballSkin, false);
+      drawBall(ctx, b, state.ballSkin, false, state.dpr);
     }
   }
 
@@ -172,7 +173,8 @@ export function renderPoolTable(
       state.aimAngle,
       state.pullBackPower,
       state.strikeAnimOffset,
-      state.cueSkin
+      state.cueSkin,
+      state.dpr
     );
   }
 

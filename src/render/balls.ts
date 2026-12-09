@@ -12,7 +12,8 @@ export function drawBall(
   ctx: CanvasRenderingContext2D,
   ball: Ball,
   skin: BallSetSkin,
-  isTargetHighlight = false
+  isTargetHighlight = false,
+  dpr?: number
 ): void {
   if (ball.pocketed) return;
 
@@ -41,8 +42,8 @@ export function drawBall(
     ctx.stroke();
   }
 
-  const face = getBallFaceSprite(skin, ball.id, BALL_RADIUS);
-  const lighting = getBallLightingSprite(skin, BALL_RADIUS);
+  const face = getBallFaceSprite(skin, ball.id, BALL_RADIUS, dpr);
+  const lighting = getBallLightingSprite(skin, BALL_RADIUS, dpr);
 
   // Rotating face sprite (cue dot, stripe band, number badge)
   ctx.save();

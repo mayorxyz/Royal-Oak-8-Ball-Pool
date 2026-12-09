@@ -41,19 +41,22 @@ export function hashString(value: string): number {
 
 export function getSafeDpr(dpr?: number): number {
   const raw = dpr ?? (typeof window !== 'undefined' ? window.devicePixelRatio || 1 : 1);
-  return Math.max(1, Math.min(2, raw));
+  return Math.max(1, Math.min(3, raw));
 }
 
-function createCanvas(logicalW: number, logicalH: number, dpr: number): {
-  canvas: HTMLCanvasElement;
-  ctx: CanvasRenderingContext2D;
-} {
+function createCanvas(
+  logicalW: number,
+  logicalH: number,
+  dpr: number,
+  supersample = 2
+): { canvas: HTMLCanvasElement; ctx: CanvasRenderingContext2D; scale: number } {
+  const scale = dpr * supersample;
   const canvas = document.createElement('canvas');
-  canvas.width = Math.max(1, Math.round(logicalW * dpr));
-  canvas.height = Math.max(1, Math.round(logicalH * dpr));
+  canvas.width = Math.max(1, Math.round(logicalW * scale));
+  canvas.height = Math.max(1, Math.round(logicalH * scale));
   const ctx = canvas.getContext('2d')!;
-  ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-  return { canvas, ctx };
+  ctx.setTransform(scale, 0, 0, scale, 0, 0);
+  return { canvas, ctx, scale };
 }
 
 // ============================================================================
@@ -865,6 +868,11 @@ export function getBallFaceSprite(
         : 'Inter, system-ui, sans-serif';
     ctx.font = `700 ${Math.max(7, Math.round(radius * 0.56))}px ${fontFamily}`;
     ctx.textAlign = 'center';
+    ctx.font =
+      '700 ' +
+      Math.round(radius * 0.9) +
+      'px ' +
+      (skin.numberFont === 'mono' ? 'monospace' : 'sans-serif');
     ctx.textBaseline = 'middle';
     ctx.fillText(String(ballId), cx, cy + 0.5);
   } else if (skin.cueBallMark === 'red-dot') {

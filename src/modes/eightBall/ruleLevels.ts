@@ -103,7 +103,7 @@ export function getEightBallRuleSet(stageNumber: number): RuleSet {
     };
   }
 
-  const bossRaceTo = s === 100 ? 5 : 3;
+  const bossRaceTo = 3;
   return {
     level: 6,
     levelName: 'L6 · Tournament Rules',

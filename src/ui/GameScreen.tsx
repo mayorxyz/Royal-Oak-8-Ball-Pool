@@ -1041,7 +1041,7 @@ export const GameScreen: React.FC = () => {
       const rect = container.getBoundingClientRect();
       width = Math.max(200, rect.width);
       height = Math.max(150, rect.height);
-      const dpr = Math.min(window.devicePixelRatio || 1, 2);
+      const dpr = Math.min(window.devicePixelRatio || 1, 3);
       canvas.width = Math.round(width * dpr);
       canvas.height = Math.round(height * dpr);
       canvas.style.width = `${width}px`;
@@ -1144,7 +1144,7 @@ export const GameScreen: React.FC = () => {
 
       const ctx = canvas.getContext('2d');
       if (ctx) {
-        const dpr = Math.min(window.devicePixelRatio || 1, 2);
+        const dpr = Math.min(window.devicePixelRatio || 1, 3);
         ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
 
         const curTs = turnStateRef.current;
@@ -1161,14 +1161,9 @@ export const GameScreen: React.FC = () => {
             baseGuide = 880 * gm * userProCap;
             baseDeflect = 115 * gm * userProCap;
           } else {
-            const isProGuide =
-              prog.settings.guideDifficulty === 'pro' ||
-              (curTs.playKind === 'vs_bot' && game.botDifficulty === 'pro');
-            const isHardGuide =
-              curTs.playKind === 'vs_bot' && game.botDifficulty === 'hard';
-
-            baseGuide = isProGuide ? 320 : isHardGuide ? 520 : 880;
-            baseDeflect = isProGuide ? 42 : isHardGuide ? 76 : 115;
+            const isProGuide = prog.settings.guideDifficulty === 'pro';
+            baseGuide = isProGuide ? 320 : 880;
+            baseDeflect = isProGuide ? 42 : 115;
           }
 
           maxGuideDistance = baseGuide * cueSkin.aimLength;
@@ -1250,6 +1245,7 @@ export const GameScreen: React.FC = () => {
           ballInHand: curTs.turnPhase === 'ball_in_hand',
           kitchenOnly: curTs.kitchenOnly,
           ballInHandValid: ballInHandValidRef.current,
+          dpr,
         });
 
         transformRef.current = tr;

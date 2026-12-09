@@ -36,11 +36,11 @@ export const NINE_BALL_CONFIG = {
   snookerUnlockStage: 70,
   botThinkMs: { min: 1000, max: 2400 },
 
-  // Aim guide progression
+  // Aim guide — full assist on every stage of every world
   guideMaxMultiplier: 1.0,
-  guideMinMultiplier: 0.5,
-  firstContactOnlyFromStage: 80,
-  guideOffOnBossFromStage: 90,
+  guideMinMultiplier: 1.0,
+  firstContactOnlyFromStage: 999,
+  guideOffOnBossFromStage: 999,
 
   // Break ownership
   playerBreakMaxStage: 40,

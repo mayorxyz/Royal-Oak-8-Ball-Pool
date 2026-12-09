@@ -59,6 +59,17 @@ export interface SeenRuleLevelsMap {
   nineBall: number[];
 }
 
+interface DevUnlockBackup {
+  ownedCueIds: string[];
+  ownedTableIds: string[];
+  ownedBallSetIds: string[];
+  equippedCueId: string;
+  equippedTableId: string;
+  equippedBallSetId: string;
+  tours: ToursProgressMap;
+  unlockedAchievements: string[];
+}
+
 interface NonWalletPersistedData {
   ownedCueIds: string[];
   ownedTableIds: string[];
@@ -72,6 +83,7 @@ interface NonWalletPersistedData {
   unlockedAchievements: string[];
   settings: PlayerSettings;
   debugEconomy: boolean;
+  devUnlockBackup: DevUnlockBackup | null;
 }
 
 interface RawSaveShape extends Partial<NonWalletPersistedData> {
@@ -129,6 +141,7 @@ function getDefaultNonWalletData(): NonWalletPersistedData {
       autoCallPocket: true,
     },
     debugEconomy: false,
+    devUnlockBackup: null,
   };
 }
 
@@ -166,6 +179,30 @@ function normalizeTourProgressMap(
     };
   }
   return out;
+}
+
+function normalizeDevUnlockBackup(
+  raw: DevUnlockBackup | undefined | null
+): DevUnlockBackup | null {
+  if (!raw || typeof raw !== 'object') return null;
+  const validCueIds = new Set(CUE_SKINS.map((c) => c.id));
+  const validTableIds = new Set(TABLE_SKINS.map((t) => t.id));
+  const validBallIds = new Set(BALL_SET_SKINS.map((b) => b.id));
+  return {
+    ownedCueIds: (raw.ownedCueIds ?? []).filter((id) => validCueIds.has(id)),
+    ownedTableIds: (raw.ownedTableIds ?? []).filter((id) => validTableIds.has(id)),
+    ownedBallSetIds: (raw.ownedBallSetIds ?? []).filter((id) => validBallIds.has(id)),
+    equippedCueId: raw.equippedCueId,
+    equippedTableId: raw.equippedTableId,
+    equippedBallSetId: raw.equippedBallSetId,
+    tours: {
+      eightBall: normalizeTourProgressMap('eightBall', raw.tours?.eightBall),
+      nineBall: normalizeTourProgressMap('nineBall', raw.tours?.nineBall),
+    },
+    unlockedAchievements: Array.isArray(raw.unlockedAchievements)
+      ? raw.unlockedAchievements.filter((id) => typeof id === 'string')
+      : [],
+  };
 }
 
 function loadFromStorage(): NonWalletPersistedData {
@@ -256,6 +293,7 @@ function loadFromStorage(): NonWalletPersistedData {
       stats: { ...defaults.stats, ...(parsed.stats ?? {}) },
       settings: { ...defaults.settings, ...(parsed.settings ?? {}) },
       debugEconomy: Boolean(parsed.debugEconomy),
+      devUnlockBackup: normalizeDevUnlockBackup(parsed.devUnlockBackup),
     };
   } catch {
     return defaults;
@@ -291,8 +329,9 @@ function computeWorldClearCount(
     .filter((s) => progress[s.id]?.completed).length;
 }
 
-function isNineBallUnlockedFromTours(tours: ToursProgressMap): boolean {
-  return Boolean(tours.eightBall['10']?.completed);
+function isNineBallUnlockedFromTours(_tours: ToursProgressMap): boolean {
+  // 9-Ball Tour is available from the start; no 8-Ball completion required.
+  return true;
 }
 
 function computeWorldUnlockStatus(
@@ -390,6 +429,9 @@ export interface ProgressionStore extends NonWalletPersistedData, WalletMirrorSt
   updateSettings: (partial: Partial<PlayerSettings>) => void;
   toggleMute: () => void;
   toggleDebugEconomy: () => void;
+  isDevAllUnlocked: () => boolean;
+  unlockAllDev: () => void;
+  lockAllDev: () => void;
   refreshWallet: () => void;
   resetSave: () => void;
 }
@@ -453,6 +495,7 @@ function extractNonWallet(s: NonWalletPersistedData): NonWalletPersistedData {
     unlockedAchievements: s.unlockedAchievements,
     settings: s.settings,
     debugEconomy: s.debugEconomy,
+    devUnlockBackup: s.devUnlockBackup,
   };
 }
 
@@ -792,6 +835,67 @@ export const useProgressionStore = create<ProgressionStore>((set, get) => ({
   toggleDebugEconomy: () => {
     const state = get();
     const next = { ...extractNonWallet(state), debugEconomy: !state.debugEconomy };
+    saveToStorage(next);
+    set(next);
+  },
+
+  isDevAllUnlocked: () => get().devUnlockBackup !== null,
+
+  unlockAllDev: () => {
+    const state = get();
+    const backup: DevUnlockBackup = {
+      ownedCueIds: state.ownedCueIds,
+      ownedTableIds: state.ownedTableIds,
+      ownedBallSetIds: state.ownedBallSetIds,
+      equippedCueId: state.equippedCueId,
+      equippedTableId: state.equippedTableId,
+      equippedBallSetId: state.equippedBallSetId,
+      tours: state.tours,
+      unlockedAchievements: state.unlockedAchievements,
+    };
+
+    const fullTours: ToursProgressMap = {
+      eightBall: {},
+      nineBall: {},
+    };
+    (['eightBall', 'nineBall'] as const).forEach((tourId) => {
+      for (const stage of getGameMode(tourId).stages) {
+        fullTours[tourId][stage.id] = { completed: true, stars: 3 };
+      }
+    });
+
+    const next: NonWalletPersistedData = {
+      ...extractNonWallet(state),
+      ownedCueIds: CUE_SKINS.map((c) => c.id),
+      ownedTableIds: TABLE_SKINS.map((t) => t.id),
+      ownedBallSetIds: BALL_SET_SKINS.map((b) => b.id),
+      tours: fullTours,
+      devUnlockBackup: state.devUnlockBackup ?? backup,
+    };
+    saveToStorage(next);
+    set(next);
+  },
+
+  lockAllDev: () => {
+    const state = get();
+    if (!state.devUnlockBackup) return;
+    const b = state.devUnlockBackup;
+    const next: NonWalletPersistedData = {
+      ...extractNonWallet(state),
+      ownedCueIds: Array.from(new Set([...b.ownedCueIds, ...getDefaultNonWalletData().ownedCueIds])),
+      ownedTableIds: Array.from(
+        new Set([...b.ownedTableIds, ...getDefaultNonWalletData().ownedTableIds])
+      ),
+      ownedBallSetIds: Array.from(
+        new Set([...b.ownedBallSetIds, ...getDefaultNonWalletData().ownedBallSetIds])
+      ),
+      equippedCueId: b.equippedCueId,
+      equippedTableId: b.equippedTableId,
+      equippedBallSetId: b.equippedBallSetId,
+      tours: b.tours,
+      unlockedAchievements: b.unlockedAchievements,
+      devUnlockBackup: null,
+    };
     saveToStorage(next);
     set(next);
   },

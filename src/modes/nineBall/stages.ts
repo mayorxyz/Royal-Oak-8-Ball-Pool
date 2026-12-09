@@ -378,6 +378,75 @@ function matchCondition(numericId: number, botName: string, isBoss = false): Sta
   };
 }
 
+const MATCH_TITLE_POOL = [
+  'Table Duel',
+  'Club Match',
+  'Challenge Match',
+  'Ranked Match',
+  'Showcase Match',
+  'Round Match',
+  'Pro Match',
+  'Title Match',
+  'Main Event',
+  'Grand Match',
+];
+
+const FALLBACK_BOT_POOL = [
+  'Alex',
+  'Jordan',
+  'Taylor',
+  'Casey',
+  'Morgan',
+  'Riley',
+  'Jamie',
+  'Avery',
+  'Quinn',
+  'Rowan',
+  'Skyler',
+  'Dakota',
+];
+
+const DRILL_TITLE_PATTERN =
+  /(run[- ]?out|bank|combo|safety|clear|sequence|rotation|break\s*&\s*run|break\s+and\s+run|lineup|cluster|rail|cushion|carom|kick|drill|test|precision|control|zero-foul|push-out|ball-in-hand|order)/i;
+
+// Every tour stage is a standard 9-ball match. Legacy drill stages are converted
+// into full matches and their custom racks are removed so the standard rack is used.
+function toProperMatchStage(stage: RawStageDef): RawStageDef {
+  const isBoss = stage.stageNumber === 10;
+  const worldDef = getNineBallWorld(stage.world);
+  const wc = stage.winCondition;
+  const colonName = stage.title.includes(':')
+    ? stage.title.split(':').slice(1).join(':').trim()
+    : '';
+
+  if (wc.type === 'match') {
+    if (!DRILL_TITLE_PATTERN.test(stage.title) || isBoss) return stage;
+    const botName = wc.botName;
+    return {
+      ...stage,
+      title: `${MATCH_TITLE_POOL[(stage.numericId - 1) % MATCH_TITLE_POOL.length]}: ${botName}`,
+      subtitle: `Defeat ${botName} in a standard 9-ball match on ${worldDef.name} cloth.`,
+    };
+  }
+
+  const botName =
+    colonName || FALLBACK_BOT_POOL[(stage.numericId - 1) % FALLBACK_BOT_POOL.length];
+  const matchWc = matchCondition(stage.numericId, botName, isBoss);
+  const raceTo = matchWc.type === 'match' ? matchWc.raceTo : 1;
+  const { customBalls: _customBalls, cueBallStart: _cueBallStart, ...rest } = stage;
+
+  return {
+    ...rest,
+    title: isBoss
+      ? stage.title
+      : `${MATCH_TITLE_POOL[(stage.numericId - 1) % MATCH_TITLE_POOL.length]}: ${botName}`,
+    subtitle: isBoss
+      ? `Race to ${raceTo} racks against ${botName} on ${worldDef.name} cloth.`
+      : `Defeat ${botName} in a standard 9-ball match on ${worldDef.name} cloth.`,
+    winCondition: matchWc,
+  };
+}
+
 function buildAllNineBallStages(): RawStageDef[] {
   const out: RawStageDef[] = [];
   for (let world = 1; world <= 10; world++) {
@@ -513,7 +582,7 @@ function buildAllNineBallStages(): RawStageDef[] {
   return out;
 }
 
-const RAW_NINE_BALL_STAGES = buildAllNineBallStages();
+const RAW_NINE_BALL_STAGES = buildAllNineBallStages().map(toProperMatchStage);
 
 export const NINE_BALL_STAGES: StageDef[] = RAW_NINE_BALL_STAGES.map((s) => {
   const out = { ...s } as StageDef;

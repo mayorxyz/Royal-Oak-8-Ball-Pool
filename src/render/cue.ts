@@ -44,7 +44,8 @@ export function drawCueStick(
   angle: number,
   pullBackRatio: number,
   strikeAnimOffset: number,
-  skin: CueSkin
+  skin: CueSkin,
+  dpr?: number
 ): void {
   if (cueBall.pocketed || cueBall.sinking) return;
 
@@ -62,7 +63,7 @@ export function drawCueStick(
   const spriteX = -offset - drawW + tipFromRight;
   const spriteY = -drawH * 0.5;
 
-  const sprite = getCueSprite(skin);
+  const sprite = getCueSprite(skin, dpr);
 
   ctx.save();
   ctx.translate(cueBall.x, cueBall.y);
