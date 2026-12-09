@@ -449,6 +449,8 @@ function makeTable(cfg: {
   vignette?: number;
   clothWeave?: number;
   railSightColor?: string;
+  feltPattern?: PatternSpec;
+  railCarving?: CarvingSpec;
 }): RawTableSkin {
   return {
     id: cfg.id,
@@ -467,6 +469,8 @@ function makeTable(cfg: {
     vignette: clamp01(cfg.vignette ?? 0.2),
     clothWeave: clamp01(cfg.clothWeave ?? 0.35),
     railSightColor: cfg.railSightColor ?? lightenHex(cfg.trim, 0.25),
+    feltPattern: cfg.feltPattern,
+    railCarving: cfg.railCarving,
   };
 }
 
@@ -474,7 +478,7 @@ const RAW_TABLE_SKINS: RawTableSkin[] = [
   makeTable({
     id: 'table_emerald',
     name: 'Tournament Emerald',
-    description: 'Traditional worsted wool billiard cloth framed in oiled walnut.',
+    description: 'Traditional worsted wool billiard cloth with brass corner inlays and fluted walnut rails.',
     rarity: 'common',
     tierRank: 2,
     felt: '#145a3a',
@@ -484,11 +488,13 @@ const RAW_TABLE_SKINS: RawTableSkin[] = [
     feltNoise: 0.06,
     vignette: 0.18,
     clothWeave: 0.32,
+    feltPattern: { id: 'baizeBorder', colors: ['#145a3a', '#0f472e', '#d4b46e', '#1c704a'], scale: 1.0, opacity: 0.55 },
+    railCarving: { kind: 'fluted', wood: '#5e341c', accent: '#c9a45a' },
   }),
   makeTable({
     id: 'table_navy',
     name: 'Championship Navy',
-    description: 'High-contrast tournament slate-blue cloth with dark mahogany rails.',
+    description: 'High-contrast tournament slate-blue cloth with silver perimeter striping and Greek key mahogany rails.',
     rarity: 'rare',
     tierRank: 1,
     felt: '#193a5e',
@@ -498,11 +504,13 @@ const RAW_TABLE_SKINS: RawTableSkin[] = [
     feltNoise: 0.05,
     vignette: 0.2,
     clothWeave: 0.3,
+    feltPattern: { id: 'baizeBorder', colors: ['#193a5e', '#112a46', '#cbd5e1', '#265382'], scale: 1.1, opacity: 0.55 },
+    railCarving: { kind: 'greekKey', wood: '#4a2618', accent: '#cbd5e1' },
   }),
   makeTable({
     id: 'table_burgundy',
     name: 'Parlor Burgundy',
-    description: 'Classic club claret baize paired with burnished cherry wood and net pockets.',
+    description: 'Classic club claret jacquard damask baize with marquetry-inlaid cherry wood rails and net pockets.',
     rarity: 'rare',
     tierRank: 2,
     felt: '#691c27',
@@ -512,11 +520,13 @@ const RAW_TABLE_SKINS: RawTableSkin[] = [
     feltNoise: 0.08,
     vignette: 0.24,
     clothWeave: 0.45,
+    feltPattern: { id: 'parlorDamask', colors: ['#691c27', '#4a111a', '#d4af37', '#822634'], scale: 1.0, opacity: 0.55 },
+    railCarving: { kind: 'inlaidBand', wood: '#612e1d', accent: '#d4af37' },
   }),
   makeTable({
     id: 'table_arctic',
     name: 'Arctic Frost',
-    description: 'Cool glacier-blue cloth framed in pale ash rails with brushed silver trim.',
+    description: 'Cool glacier-blue frosted crystal cloth framed in rope-carved pale ash rails with silver trim.',
     rarity: 'rare',
     tierRank: 3,
     felt: '#6aa4c4',
@@ -526,11 +536,13 @@ const RAW_TABLE_SKINS: RawTableSkin[] = [
     feltNoise: 0.05,
     vignette: 0.16,
     clothWeave: 0.28,
+    feltPattern: { id: 'frost', colors: ['#528dad', '#8bc2de', '#f0f9ff'], scale: 1.0, seed: 11, opacity: 0.48 },
+    railCarving: { kind: 'rope', wood: '#dac9a8', accent: '#6290ad' },
   }),
   makeTable({
     id: 'table_plum',
     name: 'Velvet Plum',
-    description: 'Deep aubergine baize paired with dark ebonized rails and gold hardware.',
+    description: 'Deep aubergine damask baize paired with vine-carved ebonized rails and gold hardware.',
     rarity: 'rare',
     tierRank: 4,
     felt: '#492256',
@@ -540,11 +552,13 @@ const RAW_TABLE_SKINS: RawTableSkin[] = [
     feltNoise: 0.08,
     vignette: 0.26,
     clothWeave: 0.45,
+    feltPattern: { id: 'parlorDamask', colors: ['#492256', '#31143b', '#d4af37', '#673378'], scale: 1.2, opacity: 0.55 },
+    railCarving: { kind: 'vine', wood: '#1c1412', accent: '#d4af37' },
   }),
   makeTable({
     id: 'table_charcoal',
     name: 'Obsidian Slate',
-    description: 'Low-glare charcoal tournament worsted cloth with smoked oak trim.',
+    description: 'Low-glare Damascus charcoal worsted cloth with riveted smoked oak rails.',
     rarity: 'epic',
     tierRank: 1,
     felt: '#27303a',
@@ -554,11 +568,13 @@ const RAW_TABLE_SKINS: RawTableSkin[] = [
     feltNoise: 0.05,
     vignette: 0.24,
     clothWeave: 0.3,
+    feltPattern: { id: 'damascus', colors: ['#1d242c', '#2b3540', '#3d4a59', '#232b34'], scale: 1.25, seed: 17, opacity: 0.52 },
+    railCarving: { kind: 'riveted', wood: '#40352e', accent: '#94a3b8' },
   }),
   makeTable({
     id: 'table_camel',
     name: 'Camel Cashmere',
-    description: 'Warm sand-toned championship baize with dark espresso walnut rails.',
+    description: 'Warm sand-toned basketweave cashmere baize framed in fluted espresso walnut rails.',
     rarity: 'epic',
     tierRank: 2,
     felt: '#7e6443',
@@ -568,11 +584,13 @@ const RAW_TABLE_SKINS: RawTableSkin[] = [
     feltNoise: 0.07,
     vignette: 0.2,
     clothWeave: 0.4,
+    feltPattern: { id: 'cashmereWeave', colors: ['#7e6443', '#634d31', '#967954', '#e2c07d'], scale: 1.1, opacity: 0.55 },
+    railCarving: { kind: 'fluted', wood: '#3d2518', accent: '#e2c07d' },
   }),
   makeTable({
     id: 'table_crimson',
     name: 'Club Crimson',
-    description: 'Rich scarlet cloth with warm teakwood rails and woven cord pocket nets.',
+    description: 'Rich scarlet herringbone cloth with inlaid teakwood rails and woven cord pocket nets.',
     rarity: 'epic',
     tierRank: 3,
     felt: '#9f202a',
@@ -582,11 +600,13 @@ const RAW_TABLE_SKINS: RawTableSkin[] = [
     feltNoise: 0.07,
     vignette: 0.22,
     clothWeave: 0.38,
+    feltPattern: { id: 'herringbone', colors: ['#9f202a', '#78151d', '#b82e39', '#eed8ae'], scale: 1.05, opacity: 0.52 },
+    railCarving: { kind: 'inlaidBand', wood: '#b37138', accent: '#eed8ae' },
   }),
   makeTable({
     id: 'table_grand_final',
     name: 'Grand Final',
-    description: 'Signature deep teal championship cloth emblazoned with the Mayor Cup emblem.',
+    description: 'Signature deep teal championship cloth with arena medallion framing and Celtic gold-carved rails.',
     rarity: 'legendary',
     tierRank: 1,
     felt: '#0e6666',
@@ -597,6 +617,8 @@ const RAW_TABLE_SKINS: RawTableSkin[] = [
     feltNoise: 0.04,
     vignette: 0.22,
     clothWeave: 0.28,
+    feltPattern: { id: 'grandMedallion', colors: ['#0e6666', '#084747', '#e0b23a', '#5eead4'], scale: 1.0, opacity: 0.58 },
+    railCarving: { kind: 'celtic', wood: '#4c2b18', accent: '#e0b23a' },
   }),
   ...DESIGNED_TABLES,
 ];

@@ -68,8 +68,11 @@ for (const [champName, tableId] of expectedPairs) {
   const found = champs.find((c) => c.name === champName);
   assert.ok(found, `Missing championship "${champName}"`);
   assert.equal(found.tableSkinId, tableId, `Expected "${champName}" to use "${tableId}"`);
-  assert.ok(found.tableSkin.feltPattern, `Expected "${tableId}" to have feltPattern`);
-  assert.ok(found.tableSkin.railCarving, `Expected "${tableId}" to have railCarving`);
+}
+
+for (const ch of champs) {
+  assert.ok(ch.tableSkin.feltPattern, `Expected "${ch.tableSkinId}" to have feltPattern`);
+  assert.ok(ch.tableSkin.railCarving, `Expected "${ch.tableSkinId}" to have railCarving`);
 }
 
 const rarityOrder = MODES_CONFIG.championships.rarityOrder;

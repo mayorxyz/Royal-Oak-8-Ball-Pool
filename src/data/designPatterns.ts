@@ -4,9 +4,10 @@
 export type PatternId =
   | 'scales' | 'snake' | 'croc' | 'braid' | 'greekKey' | 'deco' | 'damascus' | 'marble'
   | 'chevron' | 'rug' | 'tartan' | 'quilt' | 'galaxy' | 'lava' | 'rune'
-  | 'brushedSteel' | 'herringbone' | 'frost' | 'circuit' | 'filigree';
+  | 'brushedSteel' | 'herringbone' | 'frost' | 'circuit' | 'filigree'
+  | 'baizeBorder' | 'parlorDamask' | 'cashmereWeave' | 'grandMedallion';
 
-export type CarvingKind = 'vine' | 'celtic' | 'greekKey' | 'rope' | 'dragonScale' | 'riveted' | 'circuit';
+export type CarvingKind = 'vine' | 'celtic' | 'greekKey' | 'rope' | 'dragonScale' | 'riveted' | 'circuit' | 'fluted' | 'inlaidBand';
 
 export interface PatternSpec {
   id: PatternId;
@@ -628,6 +629,154 @@ function railCircuit(c: Ctx, w: number, h: number, s: number, acc: string, ink: 
   }
 }
 
+// colors: [base, darkStripe, accentTrim, lightTone]. Classic tournament baize with corner brackets & tailored border.
+function baizeBorder(c: Ctx, w: number, h: number, s: number, cols: string[]) {
+  const [base, dark, acc, light] = [cols[0], cols[1] ?? shade(cols[0], -0.25), cols[2] ?? '#d4af37', cols[3] ?? shade(cols[0], 0.15)];
+  c.fillStyle = base; c.fillRect(0, 0, w, h);
+  c.save();
+  // Subtle directional worsted nap sheen bands
+  const band = 18 * s;
+  for (let x = 0; x < w; x += band * 2) {
+    c.fillStyle = dark; c.globalAlpha = 0.14; c.fillRect(x, 0, band, h);
+    c.fillStyle = light; c.globalAlpha = 0.08; c.fillRect(x + band, 0, band, h);
+  }
+  const m = Math.min(w, h) * 0.078;
+  // Double championship pinstripe border
+  c.globalAlpha = 0.72; c.strokeStyle = acc; c.lineWidth = 2.2;
+  c.strokeRect(m, m, w - m * 2, h - m * 2);
+  c.globalAlpha = 0.36; c.lineWidth = 1;
+  c.strokeRect(m * 1.4, m * 1.4, w - m * 2.8, h - m * 2.8);
+  // Corner L-brackets & center circle sight
+  const arm = m * 0.9;
+  c.globalAlpha = 0.88; c.strokeStyle = acc; c.lineWidth = 2.6;
+  for (const [cx, cy, sx, sy] of [[m * 1.4, m * 1.4, 1, 1], [w - m * 1.4, m * 1.4, -1, 1], [m * 1.4, h - m * 1.4, 1, -1], [w - m * 1.4, h - m * 1.4, -1, -1]]) {
+    c.beginPath();
+    c.moveTo(cx, cy + sy * arm); c.lineTo(cx, cy); c.lineTo(cx + sx * arm, cy);
+    c.stroke();
+    c.fillStyle = acc; diamond(c, cx + sx * 6 * s, cy + sy * 6 * s, 3.6 * s, 3.6 * s); c.fill();
+  }
+  c.globalAlpha = 0.25; c.lineWidth = 1.5;
+  c.beginPath(); c.arc(w * 0.5, h * 0.5, Math.min(w, h) * 0.16, 0, 6.28); c.stroke();
+  c.restore();
+}
+
+// colors: [base, darkMotif, goldTrim, lightMotif]. Woven Victorian parlor jacquard damask.
+function parlorDamask(c: Ctx, w: number, h: number, s: number, cols: string[]) {
+  const [base, dark, acc, light] = [cols[0], cols[1] ?? shade(cols[0], -0.3), cols[2] ?? '#d4af37', cols[3] ?? shade(cols[0], 0.2)];
+  c.fillStyle = base; c.fillRect(0, 0, w, h);
+  c.save();
+  const sp = 42 * s;
+  for (let row = -1; row * sp * 0.5 < h + sp; row++) {
+    const y = row * sp * 0.5;
+    for (let i = -1; i * sp < w + sp; i++) {
+      const cx = i * sp + (row % 2 ? sp * 0.5 : 0);
+      c.globalAlpha = 0.28;
+      c.fillStyle = (i + row) % 2 ? dark : light;
+      diamond(c, cx, y, sp * 0.34, sp * 0.42); c.fill();
+      c.globalAlpha = 0.32;
+      c.strokeStyle = acc; c.lineWidth = 0.9;
+      diamond(c, cx, y, sp * 0.2, sp * 0.25); c.stroke();
+      c.fillStyle = acc; c.globalAlpha = 0.28;
+      c.beginPath(); c.arc(cx, y, 1.8 * s, 0, 6.28); c.fill();
+    }
+  }
+  const m = Math.min(w, h) * 0.085;
+  c.globalAlpha = 0.72; c.strokeStyle = acc; c.lineWidth = 2;
+  c.strokeRect(m, m, w - m * 2, h - m * 2);
+  c.restore();
+}
+
+// colors: [base, darkTwill, lightTwill, trimGold]. Tactile woven cashmere basketweave twill.
+function cashmereWeave(c: Ctx, w: number, h: number, s: number, cols: string[]) {
+  const [base, dark, light, acc] = [cols[0], cols[1] ?? shade(cols[0], -0.22), cols[2] ?? shade(cols[0], 0.16), cols[3] ?? '#e2c07d'];
+  c.fillStyle = base; c.fillRect(0, 0, w, h);
+  c.save();
+  const cell = 14 * s;
+  for (let y = 0; y < h; y += cell) {
+    for (let x = 0; x < w; x += cell) {
+      const alt = (Math.floor(x / cell) + Math.floor(y / cell)) % 2 === 0;
+      c.fillStyle = alt ? dark : light;
+      c.globalAlpha = 0.22;
+      c.fillRect(x + 1, y + 1, cell - 2, cell - 2);
+      c.strokeStyle = alt ? light : dark;
+      c.globalAlpha = 0.28; c.lineWidth = 1;
+      for (let t = 2; t < cell; t += 3.5) {
+        c.beginPath();
+        if (alt) { c.moveTo(x + 1, y + t); c.lineTo(x + cell - 1, y + t); }
+        else { c.moveTo(x + t, y + 1); c.lineTo(x + t, y + cell - 1); }
+        c.stroke();
+      }
+    }
+  }
+  const m = Math.min(w, h) * 0.08;
+  c.globalAlpha = 0.75; c.strokeStyle = acc; c.lineWidth = 2;
+  c.strokeRect(m, m, w - m * 2, h - m * 2);
+  c.globalAlpha = 0.4; c.lineWidth = 1;
+  c.strokeRect(m * 1.45, m * 1.45, w - m * 2.9, h - m * 2.9);
+  c.restore();
+}
+
+// colors: [baseTeal, deepTeal, goldAccent, brightTeal]. Championship center medallion + sunburst border.
+function grandMedallion(c: Ctx, w: number, h: number, s: number, cols: string[]) {
+  const [base, deep, gold, hi] = [cols[0], cols[1] ?? shade(cols[0], -0.35), cols[2] ?? '#e0b23a', cols[3] ?? shade(cols[0], 0.25)];
+  c.fillStyle = base; c.fillRect(0, 0, w, h);
+  c.save();
+  const cx = w * 0.5, cy = h * 0.5;
+  // Subtle arena sunburst rays behind center medallion
+  for (let i = 0; i < 24; i++) {
+    const a0 = (i / 24) * Math.PI * 2;
+    const a1 = ((i + 0.5) / 24) * Math.PI * 2;
+    c.fillStyle = i % 2 === 0 ? deep : hi;
+    c.globalAlpha = 0.12;
+    c.beginPath(); c.moveTo(cx, cy);
+    c.arc(cx, cy, Math.max(w, h) * 0.7, a0, a1); c.closePath(); c.fill();
+  }
+  // Ornate border & corner diamond medallions
+  const m = Math.min(w, h) * 0.082;
+  c.globalAlpha = 0.8; c.strokeStyle = gold; c.lineWidth = 2.6;
+  c.strokeRect(m, m, w - m * 2, h - m * 2);
+  c.globalAlpha = 0.45; c.lineWidth = 1.2;
+  c.strokeRect(m * 1.45, m * 1.45, w - m * 2.9, h - m * 2.9);
+  for (const [qx, qy] of [[m, m], [w - m, m], [m, h - m], [w - m, h - m]]) {
+    c.globalAlpha = 0.85; c.fillStyle = deep; diamond(c, qx, qy, 12 * s, 12 * s); c.fill();
+    c.strokeStyle = gold; c.lineWidth = 1.6; c.stroke();
+    c.fillStyle = gold; diamond(c, qx, qy, 5 * s, 5 * s); c.fill();
+  }
+  // Center championship emblem ring framing centerLogo
+  const rx = Math.min(w * 0.22, h * 0.42), ry = Math.min(h * 0.28, w * 0.16);
+  c.globalAlpha = 0.55; c.strokeStyle = gold; c.lineWidth = 2.4;
+  c.beginPath(); c.ellipse(cx, cy, rx, ry, 0, 0, 6.28); c.stroke();
+  c.globalAlpha = 0.3; c.lineWidth = 1.2;
+  c.beginPath(); c.ellipse(cx, cy, rx * 1.12, ry * 1.14, 0, 0, 6.28); c.stroke();
+  c.restore();
+}
+
+function fluted(c: Ctx, w: number, h: number, s: number, acc: string, wood: string, ink: ReturnType<typeof inker>) {
+  for (const ry of [h * 0.22, h * 0.42, h * 0.58, h * 0.78]) {
+    ink(() => { c.moveTo(0, ry); c.lineTo(w, ry); }, h * 0.05, shade(wood, 0.14));
+  }
+  // Brass/silver trim bars & end-cap diamonds
+  ink(() => { c.moveTo(0, h * 0.1); c.lineTo(w, h * 0.1); }, h * 0.035, acc);
+  ink(() => { c.moveTo(0, h * 0.9); c.lineTo(w, h * 0.9); }, h * 0.035, acc);
+  const step = 180 * s;
+  for (let x = step * 0.5; x < w; x += step) {
+    c.fillStyle = acc;
+    diamond(c, x, h * 0.5, h * 0.12, h * 0.12); c.fill();
+  }
+}
+
+function inlaidBand(c: Ctx, w: number, h: number, s: number, acc: string, ink: ReturnType<typeof inker>) {
+  ink(() => { c.moveTo(0, h * 0.22); c.lineTo(w, h * 0.22); }, h * 0.055, acc);
+  ink(() => { c.moveTo(0, h * 0.78); c.lineTo(w, h * 0.78); }, h * 0.055, acc);
+  const step = 120 * s;
+  for (let x = step * 0.5; x < w; x += step) {
+    ink(() => {
+      c.moveTo(x - h * 0.2, h * 0.5); c.lineTo(x, h * 0.34);
+      c.lineTo(x + h * 0.2, h * 0.5); c.lineTo(x, h * 0.66); c.closePath();
+    }, h * 0.035, acc);
+  }
+}
+
 export function paintPattern(c: Ctx, w: number, h: number, spec: PatternSpec) {
   const s = spec.scale ?? 1, seed = spec.seed ?? 7, cols = spec.colors, r = rng(seed);
   switch (spec.id) {
@@ -651,6 +800,10 @@ export function paintPattern(c: Ctx, w: number, h: number, spec: PatternSpec) {
     case 'frost': return frost(c, w, h, s, cols, seed);
     case 'circuit': return circuit(c, w, h, s, cols, seed);
     case 'filigree': return filigree(c, w, h, s, cols);
+    case 'baizeBorder': return baizeBorder(c, w, h, s, cols);
+    case 'parlorDamask': return parlorDamask(c, w, h, s, cols);
+    case 'cashmereWeave': return cashmereWeave(c, w, h, s, cols);
+    case 'grandMedallion': return grandMedallion(c, w, h, s, cols);
   }
 }
 
@@ -668,6 +821,8 @@ export function paintCarving(c: Ctx, w: number, h: number, spec: CarvingSpec) {
     case 'dragonScale': return scales(c, w, h, s * 0.8, [shade(spec.wood, 0.05), shade(spec.wood, 0.18), acc]);
     case 'riveted': return riveted(c, w, h, s, acc, spec.wood, ink);
     case 'circuit': return railCircuit(c, w, h, s, acc, ink);
+    case 'fluted': return fluted(c, w, h, s, acc, spec.wood, ink);
+    case 'inlaidBand': return inlaidBand(c, w, h, s, acc, ink);
   }
 }
 
