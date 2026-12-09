@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { ArrowRight, Award, Coins, Home, RotateCcw, Star } from 'lucide-react';
+import { ArrowRight, Award, Coins, Home, RotateCcw, Star, Trophy } from 'lucide-react';
 import { soundEngine } from '../audio/soundEngine';
 import { ACHIEVEMENTS } from '../data/achievements';
 import { entryFee, isTierUnlocked } from '../economy/formulas';
@@ -11,8 +11,14 @@ import { Button, Card, Chip, TopBar } from './components';
 import { NewRuleModal } from './tours';
 
 export const ResultsScreen: React.FC = () => {
-  const { resultSummary, restartCurrentMatch, startTourStage, openTour, navigate } =
-    useGameStore();
+  const {
+    resultSummary,
+    restartCurrentMatch,
+    startTourStage,
+    startChallenge,
+    openTour,
+    navigate,
+  } = useGameStore();
   const coinsAfter = useProgressionStore((s) => s.coins);
   const prog = useProgressionStore();
   const [pendingRuleStage, setPendingRuleStage] = useState<StageDef | null>(null);
@@ -40,6 +46,8 @@ export const ResultsScreen: React.FC = () => {
   }
 
   const isVsBot = resultSummary.playKind === 'vs_bot';
+  const isChampionship = resultSummary.playKind === 'championship';
+  const isChallenge = resultSummary.playKind === 'challenge';
   const replayFee = isVsBot ? entryFee(resultSummary.botDifficulty) : 0;
   const canReplayVsBot =
     !isVsBot ||
@@ -48,8 +56,25 @@ export const ResultsScreen: React.FC = () => {
   const handleExit = () => {
     soundEngine.playUiTap();
     if (resultSummary.isTour) openTour(resultSummary.tourId);
+    else if (isChampionship) navigate('championships');
+    else if (isChallenge) navigate('challenges');
     else navigate('menu');
   };
+
+  const champPct =
+    isChampionship && resultSummary.championshipStarsTarget
+      ? Math.max(
+          0,
+          Math.min(
+            100,
+            Math.round(
+              ((resultSummary.championshipStarsAfter ?? 0) /
+                resultSummary.championshipStarsTarget) *
+                100
+            )
+          )
+        )
+      : 0;
 
   return (
     <div className="h-dvh w-screen bg-[#F2F2F4] flex flex-col safe-area-landscape gap-2.5 overflow-hidden">
@@ -70,9 +95,15 @@ export const ResultsScreen: React.FC = () => {
             <div className="space-y-2">
               <div className="flex items-center justify-between">
                 <Chip variant={resultSummary.won ? 'accent' : 'neutral'}>
-                  {resultSummary.won ? 'Complete' : 'Frame ended'}
+                  {isChampionship
+                    ? resultSummary.championshipName ?? 'Championship'
+                    : isChallenge
+                    ? `Challenge Lv.${resultSummary.challengeLevel ?? 1}`
+                    : resultSummary.won
+                    ? 'Complete'
+                    : 'Frame ended'}
                 </Chip>
-                {resultSummary.isTour && (
+                {(resultSummary.isTour || isChampionship) && (
                   <div className="flex items-center gap-1">
                     {[1, 2, 3].map((n) => (
                       <Star
@@ -95,6 +126,34 @@ export const ResultsScreen: React.FC = () => {
               <p className="text-[13px] text-[#8A8A8E] leading-snug">
                 {resultSummary.subtitle}
               </p>
+
+              {isChampionship && resultSummary.championshipStarsTarget !== undefined && (
+                <div className="rounded-[14px] bg-[#F4F4F6] p-2.5 space-y-1.5">
+                  <div className="flex items-center justify-between text-[11px]">
+                    <span className="text-[#8A8A8E]">
+                      {resultSummary.antiFarmCapped
+                        ? 'Unlock bar complete · Coins only'
+                        : `Championship stars (+${resultSummary.championshipStarsAdded ?? 0})`}
+                    </span>
+                    <span className="font-num font-semibold text-[#111111]">
+                      {resultSummary.championshipStarsAfter ?? 0}/
+                      {resultSummary.championshipStarsTarget}
+                    </span>
+                  </div>
+                  <div className="h-1.5 w-full rounded-full bg-white overflow-hidden">
+                    <div
+                      className="h-full rounded-full bg-[#F05A1A] transition-all"
+                      style={{ width: `${champPct}%` }}
+                    />
+                  </div>
+                  {resultSummary.unlockedChampionshipName && (
+                    <div className="text-[11px] font-semibold text-[#F05A1A] inline-flex items-center gap-1 pt-0.5">
+                      <Trophy className="w-3.5 h-3.5" strokeWidth={2} />
+                      Unlocked {resultSummary.unlockedChampionshipName}!
+                    </div>
+                  )}
+                </div>
+              )}
             </div>
 
             <div className="p-3.5 h-compact:p-2.5 rounded-[16px] bg-[#F4F4F6] flex items-center justify-between gap-2">
@@ -217,10 +276,28 @@ export const ResultsScreen: React.FC = () => {
               onClick={handleExit}
               className="min-h-[46px] h-compact:min-h-[44px]"
             >
-              {resultSummary.isTour ? 'Tours' : 'Home'}
+              {resultSummary.isTour
+                ? 'Tours'
+                : isChampionship
+                ? 'Championships'
+                : isChallenge
+                ? 'Challenges'
+                : 'Home'}
             </Button>
 
-            {nextStage ? (
+            {isChallenge && resultSummary.won && resultSummary.nextChallengeLevel ? (
+              <Button
+                variant="primary"
+                icon={<ArrowRight className="w-4 h-4" strokeWidth={1.75} />}
+                onClick={() => {
+                  soundEngine.playUiTap();
+                  startChallenge(resultSummary.nextChallengeLevel!);
+                }}
+                className="min-h-[46px] h-compact:min-h-[44px]"
+              >
+                Next level ({resultSummary.nextChallengeLevel})
+              </Button>
+            ) : nextStage ? (
               <Button
                 variant="primary"
                 icon={<ArrowRight className="w-4 h-4" strokeWidth={1.75} />}
@@ -247,7 +324,11 @@ export const ResultsScreen: React.FC = () => {
                 }}
                 className="min-h-[46px] h-compact:min-h-[44px]"
               >
-                {isVsBot ? `Replay · ${replayFee}` : 'Replay'}
+                {isVsBot
+                  ? `Replay · ${replayFee}`
+                  : isChallenge
+                  ? 'Retry level'
+                  : 'Replay'}
               </Button>
             ) : (
               <Button

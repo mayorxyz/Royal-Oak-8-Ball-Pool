@@ -23,6 +23,8 @@ export interface RenderTableState {
   cueSkin: CueSkin;
   targetBallId?: number | null;
   legalTargetIds?: number[] | null;
+  forbiddenBallIds?: number[] | null;
+  challengeTargetZone?: { x: number; y: number; radius: number } | null;
   showPocketCallRings?: boolean;
   calledPocketId?: number | null;
   firstContactOnly?: boolean;
@@ -67,6 +69,28 @@ export function renderPoolTable(
 
   // 1. Table felt, rails, pockets
   drawTableSurface(ctx, state.tableSkin, state.dpr);
+
+  // 1.5 Challenge cue target zone (position play)
+  if (state.challengeTargetZone) {
+    const z = state.challengeTargetZone;
+    ctx.save();
+    ctx.beginPath();
+    ctx.arc(z.x, z.y, z.radius, 0, Math.PI * 2);
+    ctx.fillStyle = 'rgba(240, 90, 26, 0.16)';
+    ctx.fill();
+    ctx.lineWidth = 2.4;
+    ctx.strokeStyle = 'rgba(240, 90, 26, 0.9)';
+    ctx.setLineDash([7, 5]);
+    ctx.stroke();
+    ctx.setLineDash([]);
+
+    ctx.font = '700 10px Inter, system-ui, sans-serif';
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.fillStyle = 'rgba(255, 255, 255, 0.92)';
+    ctx.fillText('CUE ZONE', z.x, z.y);
+    ctx.restore();
+  }
 
   // 2. Pocket calling highlights (when call-pocket rules apply)
   if (state.showPocketCallRings) {
@@ -132,6 +156,22 @@ export function renderPoolTable(
       ctx.arc(targetBall.x, targetBall.y, BALL_RADIUS + 5.5, 0, Math.PI * 2);
       ctx.strokeStyle = 'rgba(240, 90, 26, 0.92)';
       ctx.lineWidth = 2.2;
+      ctx.stroke();
+      ctx.restore();
+    }
+  }
+
+  // 5.5 Forbidden ball rings (Challenge avoid_forbidden)
+  if (state.forbiddenBallIds && state.forbiddenBallIds.length > 0) {
+    for (const fId of state.forbiddenBallIds) {
+      const fb = state.balls.find((b) => b.id === fId && !b.pocketed && !b.sinking);
+      if (!fb) continue;
+      ctx.save();
+      ctx.beginPath();
+      ctx.arc(fb.x, fb.y, BALL_RADIUS + 6, 0, Math.PI * 2);
+      ctx.strokeStyle = 'rgba(239, 68, 68, 0.95)';
+      ctx.lineWidth = 2.4;
+      ctx.setLineDash([4, 3]);
       ctx.stroke();
       ctx.restore();
     }

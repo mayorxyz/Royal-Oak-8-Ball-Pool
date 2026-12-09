@@ -4,7 +4,13 @@ import type { WorldTableSkin } from '../data/worldTables';
 export type TourId = 'eightBall' | 'nineBall';
 export type PoolVariant = 'eightBall' | 'nineBall';
 export type BotTier = 'easy' | 'medium' | 'hard' | 'pro';
-export type PlayKind = 'tour' | 'vs_bot' | 'local_2p' | 'practice';
+export type PlayKind =
+  | 'tour'
+  | 'vs_bot'
+  | 'local_2p'
+  | 'practice'
+  | 'championship'
+  | 'challenge';
 
 export type PlayerGroup = 'solid' | 'stripe' | null;
 

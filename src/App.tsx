@@ -1,6 +1,8 @@
 import { useEffect, useRef, useState } from 'react';
 import { useGameStore } from './store/useGameStore';
 import { TourMapScreen } from './ui/TourMapScreen';
+import { ChampionshipScreen } from './ui/ChampionshipScreen';
+import { ChallengesScreen } from './ui/ChallengesScreen';
 import { GameScreen } from './ui/GameScreen';
 import { MainMenu } from './ui/MainMenu';
 import { MatchLoadingScreen } from './ui/MatchLoadingScreen';
@@ -98,6 +100,10 @@ export default function App() {
         return <ModeSelectScreen />;
       case 'tours':
         return <TourMapScreen />;
+      case 'championships':
+        return <ChampionshipScreen />;
+      case 'challenges':
+        return <ChallengesScreen />;
       case 'loading':
         return <MatchLoadingScreen />;
       case 'game':

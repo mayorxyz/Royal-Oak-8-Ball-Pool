@@ -9,6 +9,8 @@ import {
   Play,
   ShoppingBag,
   Star,
+  Target,
+  Trophy,
 } from 'lucide-react';
 import { soundEngine } from '../audio/soundEngine';
 import { dailyLoginReward } from '../economy/formulas';
@@ -248,8 +250,8 @@ export const MainMenu: React.FC = () => {
             </Card>
           )}
 
-          {/* 4 Quick-Action Tiles */}
-          <div className="grid grid-cols-4 gap-2 shrink-0">
+          {/* Quick-Action Tiles */}
+          <div className="grid grid-cols-6 gap-2 shrink-0">
             {(
               [
                 {
@@ -261,6 +263,16 @@ export const MainMenu: React.FC = () => {
                   label: 'Tours',
                   icon: Map,
                   onClick: () => openTour('eightBall'),
+                },
+                {
+                  label: 'Champs',
+                  icon: Trophy,
+                  onClick: () => navigate('championships'),
+                },
+                {
+                  label: 'Challenges',
+                  icon: Target,
+                  onClick: () => navigate('challenges'),
                 },
                 {
                   label: 'Shop',
@@ -283,10 +295,10 @@ export const MainMenu: React.FC = () => {
                     soundEngine.playUiTap();
                     tile.onClick();
                   }}
-                  className="press-feedback bg-white border border-[#ECECEE] rounded-[16px] min-h-[64px] h-compact:min-h-[54px] px-2 py-2 flex flex-col items-center justify-center gap-1 shadow-soft cursor-pointer"
+                  className="press-feedback bg-white border border-[#ECECEE] rounded-[16px] min-h-[64px] h-compact:min-h-[54px] px-1.5 py-2 flex flex-col items-center justify-center gap-1 shadow-soft cursor-pointer"
                 >
-                  <Icon className="w-5 h-5 text-[#111111]" strokeWidth={1.75} />
-                  <span className="text-[12px] font-medium text-[#111111] whitespace-nowrap">
+                  <Icon className="w-4 h-4 text-[#111111]" strokeWidth={1.75} />
+                  <span className="text-[11px] font-medium text-[#111111] whitespace-nowrap truncate max-w-full">
                     {tile.label}
                   </span>
                 </button>

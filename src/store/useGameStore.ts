@@ -1,5 +1,8 @@
 import { create } from 'zustand';
 import { getGameMode, getPoolMode } from '../modes';
+import { generateChallenge } from '../modes/challenges';
+import { getChampionshipById, getChampionships } from '../modes/championships';
+import { MODES_CONFIG } from '../modes/modesConfig';
 import { BotTier, PlayKind, PlayerGroup, PoolVariant, TourId } from '../modes/types';
 import { useProgressionStore } from './useProgressionStore';
 
@@ -8,6 +11,8 @@ export type ScreenId =
   | 'menu'
   | 'mode_select'
   | 'tours'
+  | 'championships'
+  | 'challenges'
   | 'loading'
   | 'game'
   | 'shop'
@@ -45,6 +50,16 @@ export interface MatchResultSummary {
   poolVariant: PoolVariant;
   botDifficulty: BotTier;
   shotsTaken: number;
+  championshipId?: string | null;
+  championshipName?: string;
+  championshipStarsAdded?: number;
+  championshipStarsAfter?: number;
+  championshipStarsTarget?: number;
+  unlockedChampionshipName?: string | null;
+  antiFarmCapped?: boolean;
+  challengeLevel?: number;
+  challengeTitle?: string;
+  nextChallengeLevel?: number;
 }
 
 export interface RecentMatchItem {
@@ -69,6 +84,8 @@ export interface GameSessionState {
   botDifficulty: BotTier;
   botName: string;
   activeStageId: string | null;
+  activeChampionshipId: string | null;
+  activeChallengeLevel: number;
   activeEntryFee: number;
   playerNames: [string, string];
   currentPlayer: 0 | 1;
@@ -110,6 +127,8 @@ export interface GameSessionState {
   startLocal2P: (variant?: PoolVariant) => void;
   startPractice: (variant?: PoolVariant) => void;
   startTourStage: (tourId: TourId, stageId: string) => void;
+  startChampionship: (champId: string) => void;
+  startChallenge: (level: number) => void;
   restartCurrentMatch: () => boolean;
   setTurnPhase: (phase: TurnPhase) => void;
   setSpin: (x: number, y: number) => void;
@@ -173,6 +192,8 @@ export const useGameStore = create<GameSessionState>((set, get) => ({
   botDifficulty: 'medium',
   botName: 'Marcus (Medium)',
   activeStageId: null,
+  activeChampionshipId: null,
+  activeChallengeLevel: 1,
   activeEntryFee: 0,
   playerNames: ['You', 'Marcus'],
   currentPlayer: 0,
@@ -463,9 +484,115 @@ export const useGameStore = create<GameSessionState>((set, get) => ({
     }));
   },
 
+  startChampionship: (champId) => {
+    const champs = getChampionships();
+    const champ = getChampionshipById(champId) ?? champs[0];
+    if (!champ) return;
+    const oppName = `${champ.name} AI`;
+    set((s) => ({
+      screen: 'loading',
+      history: [...s.history, s.screen === 'loading' ? 'championships' : s.screen].slice(-8),
+      paused: false,
+      exitConfirmOpen: false,
+      matchKey: s.matchKey + 1,
+      playKind: 'championship',
+      poolVariant: champ.gameType,
+      tourId: champ.gameType,
+      botDifficulty: 'medium',
+      botName: oppName,
+      activeStageId: null,
+      activeChampionshipId: champ.id,
+      activeEntryFee: 0,
+      playerNames: ['You', 'Opponent'],
+      currentPlayer: 0,
+      playerGroups: [null, null],
+      isBreak: true,
+      turnPhase: 'aiming',
+      shotsTaken: 0,
+      userPocketedCount: 0,
+      currentStreak: 0,
+      maxStreak: 0,
+      pocketedIds: [],
+      statusMessage: `${champ.name} · Break to open the table`,
+      foulMessage: null,
+      kitchenOnly: false,
+      spinX: 0,
+      spinY: 0,
+      power: 0,
+      rackScore: [0, 0],
+      raceTo: 1,
+      orderedIndex: 0,
+      foulsCommitted: 0,
+      consecutiveFouls: [0, 0],
+      shotTimeLimitSec: champ.shotTimeSec,
+      shotTimerRemainingSec: champ.shotTimeSec,
+      calledPocketId: null,
+      pushOutAvailable: false,
+      isPushOutShot: false,
+      pushOutRespondPending: false,
+      resultSummary: null,
+    }));
+  },
+
+  startChallenge: (level) => {
+    const safeLevel = Math.max(1, Math.floor(level));
+    const ch = generateChallenge(safeLevel);
+    const shotLimit = ch.timeLimitSec ?? MODES_CONFIG.challenges.shotClockPerShotSec;
+    set((s) => ({
+      screen: 'loading',
+      history: [...s.history, s.screen === 'loading' ? 'challenges' : s.screen].slice(-8),
+      paused: false,
+      exitConfirmOpen: false,
+      matchKey: s.matchKey + 1,
+      playKind: 'challenge',
+      poolVariant: 'eightBall',
+      tourId: 'eightBall',
+      botDifficulty: 'medium',
+      botName: 'Challenge',
+      activeStageId: null,
+      activeChampionshipId: null,
+      activeChallengeLevel: safeLevel,
+      activeEntryFee: 0,
+      playerNames: ['You', `Level ${safeLevel}`],
+      currentPlayer: 0,
+      playerGroups: [null, null],
+      isBreak: false,
+      turnPhase: 'aiming',
+      shotsTaken: 0,
+      userPocketedCount: 0,
+      currentStreak: 0,
+      maxStreak: 0,
+      pocketedIds: [],
+      statusMessage: ch.goalText,
+      foulMessage: null,
+      kitchenOnly: false,
+      spinX: 0,
+      spinY: 0,
+      power: 0,
+      rackScore: [0, 0],
+      raceTo: 1,
+      orderedIndex: 0,
+      foulsCommitted: 0,
+      consecutiveFouls: [0, 0],
+      shotTimeLimitSec: shotLimit,
+      shotTimerRemainingSec: shotLimit,
+      calledPocketId: null,
+      pushOutAvailable: false,
+      isPushOutShot: false,
+      pushOutRespondPending: false,
+      resultSummary: null,
+    }));
+  },
+
   restartCurrentMatch: () => {
     const s = get();
-    if (s.playKind === 'tour' && s.activeStageId) {
+    if (s.playKind === 'championship' && s.activeChampionshipId) {
+      s.startChampionship(s.activeChampionshipId);
+      return true;
+    } else if (s.playKind === 'challenge') {
+      s.startChallenge(s.activeChallengeLevel);
+      return true;
+    } else if (s.playKind === 'tour' && s.activeStageId) {
       s.startTourStage(s.tourId, s.activeStageId);
       return true;
     } else if (s.playKind === 'local_2p') {
@@ -555,7 +682,11 @@ export const useGameStore = create<GameSessionState>((set, get) => ({
     set((s) => {
       const mode = getGameMode(summary.tourId);
       const label =
-        summary.isTour && summary.stageId
+        summary.playKind === 'championship' && summary.championshipName
+          ? summary.championshipName
+          : summary.playKind === 'challenge' && summary.challengeLevel
+          ? `Challenge Lv.${summary.challengeLevel} · ${summary.challengeTitle ?? ''}`
+          : summary.isTour && summary.stageId
           ? `${mode.shortLabel} · ${mode.getStage(summary.stageId)?.title ?? 'Stage'}`
           : `${s.playerNames[0]} vs ${s.playerNames[1]}`;
       const entry: RecentMatchItem = {

@@ -36,6 +36,25 @@ import { getWorldTableSkin } from '../data/worldTables';
 import { ECONOMY_CONFIG } from '../economy/config';
 import { entryFee, isTierUnlocked } from '../economy/formulas';
 import { getGameMode, getPoolMode } from '../modes';
+import {
+  type ChallengeRuntimeState,
+  createChallengeInitialRuntime,
+  evaluateChallengeShot,
+  generateChallenge,
+} from '../modes/challenges';
+import {
+  championshipBotPlaceCueBall,
+  computeChampionshipBotShot,
+  computeChampionshipDifficulty,
+  computeChampionshipStars,
+  countOpponentRemainingBalls,
+  getChampionshipById,
+  mapDifficultyToAIProfile,
+} from '../modes/championships';
+import {
+  type RulesEngineAdapter,
+  createRulesEngineAdapter,
+} from '../modes/rulesEngineAdapter';
 import { PlayerGroup } from '../modes/types';
 import { renderPoolTable } from '../render/canvasRenderer';
 import { useGameStore } from '../store/useGameStore';
@@ -134,12 +153,30 @@ export const GameScreen: React.FC = () => {
     [game.playKind, game.activeStageId, mode]
   );
 
+  const championship = useMemo(
+    () =>
+      game.playKind === 'championship' && game.activeChampionshipId
+        ? getChampionshipById(game.activeChampionshipId)
+        : undefined,
+    [game.playKind, game.activeChampionshipId]
+  );
+
+  const challenge = useMemo(
+    () =>
+      game.playKind === 'challenge'
+        ? generateChallenge(game.activeChallengeLevel)
+        : undefined,
+    [game.playKind, game.activeChallengeLevel]
+  );
+
   const ruleSet = useMemo(
     () => (stage ? stage.ruleSet : mode.getQuickPlayRuleSet()),
     [stage, mode]
   );
 
-  const tableSkin = stage
+  const tableSkin = championship
+    ? championship.tableSkin
+    : stage
     ? getWorldTableSkin(stage.tableSkinId)
     : getTableSkin(prog.equippedTableId);
   const ballSkin = getBallSetSkin(prog.equippedBallSetId);
@@ -150,6 +187,10 @@ export const GameScreen: React.FC = () => {
 
   const ballsRef = useRef<Ball[]>([]);
   const telemetryRef = useRef<ShotTelemetry>(createEmptyTelemetry());
+  const championshipAdapterRef = useRef<RulesEngineAdapter | null>(null);
+  const championshipDifficultyRef = useRef<number>(0.1);
+  const challengeRuntimeRef = useRef<ChallengeRuntimeState>(createChallengeInitialRuntime());
+  const lastFiredSpinRef = useRef<{ x: number; y: number }>({ x: 0, y: 0 });
   const aimAngleRef = useRef<number>(0);
   const pullBackRef = useRef<number>(0);
   const strikeAnimRef = useRef<number>(0);
@@ -249,11 +290,27 @@ export const GameScreen: React.FC = () => {
     if (pushOutTimerRef.current) window.clearTimeout(pushOutTimerRef.current);
     if (resultTimerRef.current) window.clearTimeout(resultTimerRef.current);
 
-    const initialBalls = stage
+    const initialBalls = challenge
+      ? challenge.balls.map((b) => ({ ...b }))
+      : stage
       ? mode.createStageRack(stage)
       : mode.createQuickPlayRack();
     ballsRef.current = initialBalls;
     telemetryRef.current = createEmptyTelemetry();
+    challengeRuntimeRef.current = createChallengeInitialRuntime();
+    lastFiredSpinRef.current = { x: 0, y: 0 };
+
+    if (championship) {
+      championshipAdapterRef.current = createRulesEngineAdapter(championship.gameType, 0);
+      const rec = useProgressionStore.getState().getChampionshipRecord(championship.id);
+      championshipDifficultyRef.current = computeChampionshipDifficulty(
+        championship.index,
+        rec.matchesPlayed
+      );
+    } else {
+      championshipAdapterRef.current = null;
+    }
+
     pullBackRef.current = 0;
     strikeAnimRef.current = 0;
     bankDoneInStageRef.current = false;
@@ -281,22 +338,22 @@ export const GameScreen: React.FC = () => {
       if (pushOutTimerRef.current) window.clearTimeout(pushOutTimerRef.current);
       if (resultTimerRef.current) window.clearTimeout(resultTimerRef.current);
     };
-  }, [game.matchKey, stage, mode, setPaused, pointCueTowardRack]);
+  }, [game.matchKey, stage, championship, challenge, mode, setPaused, pointCueTowardRack]);
 
   // Reset shot clock smoothly whenever a push-out decision passes the turn
   useEffect(() => {
-    if (!game.pushOutRespondPending && game.turnPhase === 'aiming') {
+    if (!game.pushOutRespondPending && game.turnPhase === 'aiming' && !challenge?.timeLimitSec) {
       shotRemainingRef.current = game.shotTimeLimitSec;
       lastShownTimerSecRef.current = Math.ceil(game.shotTimeLimitSec);
       lastTickedSecRef.current = null;
       timeoutLockRef.current = false;
     }
-  }, [game.pushOutRespondPending, game.turnPhase, game.shotTimeLimitSec]);
+  }, [game.pushOutRespondPending, game.turnPhase, game.shotTimeLimitSec, challenge]);
 
   const isBotTurn = useCallback(
     (player: 0 | 1) => {
       if (player !== 1) return false;
-      if (game.playKind === 'vs_bot') return true;
+      if (game.playKind === 'vs_bot' || game.playKind === 'championship') return true;
       if (game.playKind === 'tour' && stage?.winCondition.type === 'match') {
         return true;
       }
@@ -308,13 +365,16 @@ export const GameScreen: React.FC = () => {
   const needsPocketCall =
     !isBotTurn(game.currentPlayer) &&
     game.playKind !== 'practice' &&
-    mode.requiresPocketCall(
-      ballsRef.current,
-      game.playerGroups[game.currentPlayer],
-      game.isBreak,
-      ruleSet,
-      stage?.winCondition
-    );
+    game.playKind !== 'challenge' &&
+    (championship
+      ? !game.isBreak && championship.gameType === 'eightBall'
+      : mode.requiresPocketCall(
+          ballsRef.current,
+          game.playerGroups[game.currentPlayer],
+          game.isBreak,
+          ruleSet,
+          stage?.winCondition
+        ));
 
   const computeNextBreaker = useCallback(
     (nextRackScore: [number, number]): 0 | 1 => {
@@ -375,6 +435,17 @@ export const GameScreen: React.FC = () => {
           foulsCommitted: params.foulsCommitted,
           avgShotRatioUsed,
         });
+      } else if (store.playKind === 'championship' && championship) {
+        const oppRemaining = countOpponentRemainingBalls(
+          ballsRef.current,
+          params.assignedGroups[1],
+          championship.gameType
+        );
+        stars = computeChampionshipStars({
+          won: userWon,
+          playerFouls: params.foulsCommitted,
+          opponentRemainingBalls: oppRemaining,
+        });
       } else if (store.playKind === 'vs_bot') {
         stars = userWon ? 3 : 0;
       }
@@ -383,8 +454,50 @@ export const GameScreen: React.FC = () => {
       const breakAndRun =
         userWon && !userCommittedFoulRef.current && !opponentTookTurnRef.current;
 
+      let champResultMeta: {
+        starsAdded: number;
+        starsAfter: number;
+        starsTarget: number;
+        antiFarmCapped: boolean;
+        unlockedChampionshipName: string | null;
+      } | null = null;
+
+      let challengeNextLevel: number | undefined;
+
       const outcome =
-        store.playKind === 'vs_bot'
+        store.playKind === 'championship' && championship
+          ? (() => {
+              const res = progStore.recordChampionshipOutcome({
+                championshipId: championship.id,
+                won: userWon,
+                starsEarned: stars,
+                difficulty: championshipDifficultyRef.current,
+                ballsPocketedByUser: params.userPocketedCount,
+                maxStreakInMatch: params.maxStreak,
+                cleanClearance,
+                breakAndRun,
+              });
+              champResultMeta = {
+                starsAdded: res.starsAdded,
+                starsAfter: res.starsAfter,
+                starsTarget: res.starsTarget,
+                antiFarmCapped: res.antiFarmCapped,
+                unlockedChampionshipName: res.unlockedChampionshipName,
+              };
+              return res;
+            })()
+          : store.playKind === 'challenge' && challenge
+          ? (() => {
+              const res = progStore.recordChallengeOutcome({
+                level: challenge.level,
+                won: userWon,
+                ballsPocketedByUser: params.userPocketedCount,
+                maxStreakInMatch: params.maxStreak,
+              });
+              challengeNextLevel = res.nextLevel;
+              return res;
+            })()
+          : store.playKind === 'vs_bot'
           ? progStore.recordVsBotOutcome({
               tier: store.botDifficulty,
               won: userWon,
@@ -418,6 +531,10 @@ export const GameScreen: React.FC = () => {
       const title =
         store.playKind === 'local_2p'
           ? `${store.playerNames[params.winner]} wins`
+          : store.playKind === 'challenge'
+          ? userWon
+            ? `Level ${challenge?.level ?? 1} cleared`
+            : `Level ${challenge?.level ?? 1} failed`
           : userWon
           ? 'Match won'
           : 'Match lost';
@@ -461,10 +578,20 @@ export const GameScreen: React.FC = () => {
           poolVariant: store.poolVariant,
           botDifficulty: store.botDifficulty,
           shotsTaken: params.shotsTaken,
+          championshipId: championship?.id,
+          championshipName: championship?.name,
+          championshipStarsAdded: champResultMeta?.starsAdded,
+          championshipStarsAfter: champResultMeta?.starsAfter,
+          championshipStarsTarget: champResultMeta?.starsTarget,
+          unlockedChampionshipName: champResultMeta?.unlockedChampionshipName,
+          antiFarmCapped: champResultMeta?.antiFarmCapped,
+          challengeLevel: challenge?.level,
+          challengeTitle: challenge?.title,
+          nextChallengeLevel: challengeNextLevel,
         });
       }, 650);
     },
-    [mode, stage]
+    [mode, stage, championship, challenge]
   );
 
   const fireShot = useCallback(
@@ -484,13 +611,17 @@ export const GameScreen: React.FC = () => {
         shotRatioAccumRef.current += ratioUsed;
         shotRatioCountRef.current += 1;
 
-        const requiresCall = mode.requiresPocketCall(
-          ballsRef.current,
-          ts.playerGroups[ts.currentPlayer],
-          ts.isBreak,
-          ruleSet,
-          stage?.winCondition
-        );
+        const requiresCall =
+          ts.playKind !== 'challenge' &&
+          (championship
+            ? !ts.isBreak && championship.gameType === 'eightBall'
+            : mode.requiresPocketCall(
+                ballsRef.current,
+                ts.playerGroups[ts.currentPlayer],
+                ts.isBreak,
+                ruleSet,
+                stage?.winCondition
+              ));
         if (requiresCall && store.calledPocketId === null && progStore.settings.autoCallPocket) {
           const cue = ballsRef.current.find((b) => b.id === 0);
           if (cue) {
@@ -512,6 +643,7 @@ export const GameScreen: React.FC = () => {
         }
       }
 
+      lastFiredSpinRef.current = { x: sx, y: sy };
       telemetryRef.current = createEmptyTelemetry();
       strikeAnimRef.current = 1;
 
@@ -531,10 +663,10 @@ export const GameScreen: React.FC = () => {
       turnStateRef.current.turnPhase = 'shooting';
       store.setTurnPhase('shooting');
     },
-    [cueSkin.power, cueSkin.spin, isBotTurn, mode, ruleSet, stage]
+    [cueSkin.power, cueSkin.spin, isBotTurn, mode, ruleSet, stage, championship]
   );
 
-  // Bot turn orchestration (1000-2400ms think delay; bot never times out)
+  // Bot turn orchestration (think delay calibrated to mode; bot never times out)
   useEffect(() => {
     if (paused) return;
     if (game.turnPhase !== 'bot_thinking') return;
@@ -544,7 +676,14 @@ export const GameScreen: React.FC = () => {
 
     const cue = currentBalls.find((b) => b.id === 0);
     if (cue && (cue.pocketed || game.foulMessage)) {
-      const pos = mode.botPlaceCueBall(currentBalls, botGroup, game.kitchenOnly);
+      const pos = championship
+        ? championshipBotPlaceCueBall(
+            currentBalls,
+            championship.gameType,
+            botGroup,
+            game.kitchenOnly
+          )
+        : mode.botPlaceCueBall(currentBalls, botGroup, game.kitchenOnly);
       cue.pocketed = false;
       cue.sinking = false;
       cue.sinkProgress = 0;
@@ -555,38 +694,55 @@ export const GameScreen: React.FC = () => {
       cue.vy = 0;
     }
 
-    const botRes = mode.computeBotShot({
-      balls: currentBalls,
-      botGroup,
-      difficulty: game.botDifficulty,
-      isBreak: game.isBreak,
-      errorScale: stage ? stage.botErrorScale : 1,
-      safetyEnabled: stage
-        ? stage.safetyEnabled
-        : game.botDifficulty === 'hard' || game.botDifficulty === 'pro',
-      snookerEnabled: stage ? stage.snookerEnabled : game.botDifficulty === 'pro',
-      ruleSet,
-      pushOutAvailable: game.pushOutAvailable,
-    });
+    let botShotResult: { shot: { angle: number; power: number; spinX: number; spinY: number }; calledPocketId: number | null; isPushOut?: boolean };
+    let thinkDelayMs = 1000 + Math.random() * 1400;
+
+    if (championship) {
+      const aiProfile = mapDifficultyToAIProfile(championshipDifficultyRef.current);
+      botShotResult = computeChampionshipBotShot({
+        balls: currentBalls,
+        gameType: championship.gameType,
+        botGroup,
+        aiProfile,
+        isBreak: game.isBreak,
+        pushOutAvailable: game.pushOutAvailable,
+      });
+      thinkDelayMs =
+        aiProfile.thinkTimeMinMs +
+        Math.random() * Math.max(0, aiProfile.thinkTimeMaxMs - aiProfile.thinkTimeMinMs);
+    } else {
+      botShotResult = mode.computeBotShot({
+        balls: currentBalls,
+        botGroup,
+        difficulty: game.botDifficulty,
+        isBreak: game.isBreak,
+        errorScale: stage ? stage.botErrorScale : 1,
+        safetyEnabled: stage
+          ? stage.safetyEnabled
+          : game.botDifficulty === 'hard' || game.botDifficulty === 'pro',
+        snookerEnabled: stage ? stage.snookerEnabled : game.botDifficulty === 'pro',
+        ruleSet,
+        pushOutAvailable: game.pushOutAvailable,
+      });
+    }
 
     const store = useGameStore.getState();
-    if (botRes.calledPocketId !== null) {
-      store.setCalledPocketId(botRes.calledPocketId);
+    if (botShotResult.calledPocketId !== null) {
+      store.setCalledPocketId(botShotResult.calledPocketId);
     }
-    if (botRes.isPushOut && game.pushOutAvailable && !store.isPushOutShot) {
+    if (botShotResult.isPushOut && game.pushOutAvailable && !store.isPushOutShot) {
       store.togglePushOutShot();
     }
 
-    aimAngleRef.current = botRes.shot.angle;
-    pullBackRef.current = botRes.shot.power * 0.65;
+    aimAngleRef.current = botShotResult.shot.angle;
+    pullBackRef.current = botShotResult.shot.power * 0.65;
 
-    const thinkDelayMs = 1000 + Math.random() * 1400;
     botTimerRef.current = window.setTimeout(() => {
       fireShot(
-        botRes.shot.power,
-        botRes.shot.angle,
-        botRes.shot.spinX,
-        botRes.shot.spinY
+        botShotResult.shot.power,
+        botShotResult.shot.angle,
+        botShotResult.shot.spinX,
+        botShotResult.shot.spinY
       );
     }, thinkDelayMs);
 
@@ -602,6 +758,7 @@ export const GameScreen: React.FC = () => {
     game.kitchenOnly,
     game.pushOutAvailable,
     stage,
+    championship,
     mode,
     ruleSet,
     paused,
@@ -652,7 +809,31 @@ export const GameScreen: React.FC = () => {
       .filter((b) => b.pocketed && b.id !== 0)
       .map((b) => b.id);
 
-    // Solo skill challenge timeout handling
+    // Challenge timeout handling
+    if (store.playKind === 'challenge' && challenge) {
+      completeMatchWithResult({
+        winner: 1,
+        statusMessage: 'Time expired',
+        winReason:
+          challenge.timeLimitSec !== null
+            ? `Rack timer (${challenge.timeLimitSec}s) expired before clearing target balls.`
+            : 'Shot clock expired.',
+        foulReason: 'Time out',
+        assignedGroups: store.playerGroups,
+        shotsTaken: store.shotsTaken,
+        userPocketedCount: store.userPocketedCount,
+        currentStreak: 0,
+        maxStreak: store.maxStreak,
+        pocketedIds,
+        kitchenOnly: false,
+        orderedIndex: store.orderedIndex,
+        foulsCommitted: nextFoulsCommitted,
+        consecutiveFouls: store.consecutiveFouls,
+      });
+      return;
+    }
+
+    // Solo skill challenge timeout handling (tours)
     if (stage && stage.winCondition.type !== 'match') {
       const wc = stage.winCondition;
       const nextShots = store.shotsTaken + 1;
@@ -820,24 +1001,116 @@ export const GameScreen: React.FC = () => {
     const tel = telemetryRef.current;
     const nextShotsTaken = store.shotsTaken + 1;
 
-    const evalRes = mode.evaluateTurn({
-      playKind: store.playKind,
-      balls,
-      telemetry: tel,
-      currentPlayer: store.currentPlayer,
-      playerGroups: store.playerGroups,
-      isBreak: store.isBreak,
-      isPushOutShot: store.isPushOutShot,
-      calledPocketId: store.calledPocketId,
-      shotsTaken: nextShotsTaken,
-      consecutiveFouls: store.consecutiveFouls,
-      foulsCommitted: store.foulsCommitted,
-      bankDoneInStage: bankDoneInStageRef.current,
-      comboDoneInStage: comboDoneInStageRef.current,
-      orderedIndex: store.orderedIndex,
-      ruleSet,
-      stageWinCondition: stage?.winCondition,
-    });
+    // ================= CHALLENGE SHOT EVALUATION =================
+    if (store.playKind === 'challenge' && challenge) {
+      const chRes = evaluateChallengeShot({
+        challenge,
+        runtime: challengeRuntimeRef.current,
+        balls,
+        telemetry: tel,
+        spinX: lastFiredSpinRef.current.x,
+        spinY: lastFiredSpinRef.current.y,
+      });
+      challengeRuntimeRef.current = chRes.nextState;
+
+      let nextUserPocketed = store.userPocketedCount;
+      let nextStreak = store.currentStreak;
+      let nextMaxStreak = store.maxStreak;
+      const pottedCount = tel.pocketedBallIds.length;
+      if (!chRes.foul && pottedCount > 0) {
+        nextUserPocketed += pottedCount;
+        nextStreak += pottedCount;
+        nextMaxStreak = Math.max(nextMaxStreak, nextStreak);
+      } else {
+        nextStreak = 0;
+      }
+
+      if (chRes.foul) {
+        userCommittedFoulRef.current = true;
+        soundEngine.playFoul();
+        triggerHaptic('heavy', progStore.settings.hapticsEnabled);
+      }
+
+      const pocketedIds = balls
+        .filter((b) => b.pocketed && b.id !== 0)
+        .map((b) => b.id);
+
+      if (!challenge.timeLimitSec) {
+        shotRemainingRef.current = store.shotTimeLimitSec;
+        lastShownTimerSecRef.current = Math.ceil(store.shotTimeLimitSec);
+        lastTickedSecRef.current = null;
+        timeoutLockRef.current = false;
+      }
+
+      if (chRes.finished) {
+        completeMatchWithResult({
+          winner: chRes.won ? 0 : 1,
+          statusMessage: chRes.statusMessage,
+          winReason: chRes.failReason ?? challenge.goalText,
+          foulReason: chRes.foul ? chRes.failReason : null,
+          assignedGroups: store.playerGroups,
+          shotsTaken: chRes.nextState.shotsTaken,
+          userPocketedCount: nextUserPocketed,
+          currentStreak: nextStreak,
+          maxStreak: nextMaxStreak,
+          pocketedIds,
+          kitchenOnly: false,
+          orderedIndex: store.orderedIndex,
+          foulsCommitted: chRes.nextState.foulsCommitted,
+          consecutiveFouls: store.consecutiveFouls,
+        });
+        return;
+      }
+
+      store.setSpin(0, 0);
+      store.syncAfterShot({
+        currentPlayer: 0,
+        playerGroups: store.playerGroups,
+        isBreak: false,
+        turnPhase: 'aiming',
+        shotsTaken: chRes.nextState.shotsTaken,
+        userPocketedCount: nextUserPocketed,
+        currentStreak: nextStreak,
+        maxStreak: nextMaxStreak,
+        pocketedIds,
+        statusMessage: chRes.statusMessage,
+        foulMessage: null,
+        kitchenOnly: false,
+        foulsCommitted: chRes.nextState.foulsCommitted,
+        shotTimerRemainingSec: challenge.timeLimitSec
+          ? Math.ceil(shotRemainingRef.current)
+          : store.shotTimeLimitSec,
+      });
+      return;
+    }
+
+    const evalRes =
+      store.playKind === 'championship' && championship && championshipAdapterRef.current
+        ? championshipAdapterRef.current.evaluateShot({
+            balls,
+            telemetry: tel,
+            calledBall: null,
+            calledPocket: store.calledPocketId,
+            isPushOutShot: store.isPushOutShot,
+          })
+        : mode.evaluateTurn({
+            playKind: store.playKind,
+            balls,
+            telemetry: tel,
+            currentPlayer: store.currentPlayer,
+            playerGroups: store.playerGroups,
+            isBreak: store.isBreak,
+            isPushOutShot: store.isPushOutShot,
+            calledPocketId: store.calledPocketId,
+            shotsTaken: nextShotsTaken,
+            consecutiveFouls: store.consecutiveFouls,
+            foulsCommitted: store.foulsCommitted,
+            bankDoneInStage: bankDoneInStageRef.current,
+            comboDoneInStage: comboDoneInStageRef.current,
+            orderedIndex: store.orderedIndex,
+            ruleSet,
+            stageWinCondition: stage?.winCondition,
+          });
 
     bankDoneInStageRef.current = evalRes.bankDoneAfterShot;
     comboDoneInStageRef.current = evalRes.comboDoneAfterShot;
@@ -1019,6 +1292,8 @@ export const GameScreen: React.FC = () => {
     mode,
     ruleSet,
     stage,
+    championship,
+    challenge,
     isBotTurn,
     computeNextBreaker,
     pointCueTowardRack,
@@ -1160,6 +1435,11 @@ export const GameScreen: React.FC = () => {
             const userProCap = prog.settings.guideDifficulty === 'pro' ? 0.48 : 1;
             baseGuide = 880 * gm * userProCap;
             baseDeflect = 115 * gm * userProCap;
+          } else if (curTs.playKind === 'championship' && championship) {
+            const gm = championship.guideMultiplier;
+            const userProCap = prog.settings.guideDifficulty === 'pro' ? 0.48 : 1;
+            baseGuide = 880 * gm * userProCap;
+            baseDeflect = 115 * gm * userProCap;
           } else {
             const isProGuide = prog.settings.guideDifficulty === 'pro';
             baseGuide = isProGuide ? 320 : 880;
@@ -1170,11 +1450,13 @@ export const GameScreen: React.FC = () => {
           deflectionLength = baseDeflect * Math.min(1.35, cueSkin.aimLength);
         }
 
-        const legalTargetIds = mode.getLegalTargetIds(
-          ballsRef.current,
-          curTs.playerGroups[curTs.currentPlayer],
-          curTs.isBreak
-        );
+        const legalTargetIds = challenge
+          ? challenge.targetBallIds
+          : mode.getLegalTargetIds(
+              ballsRef.current,
+              curTs.playerGroups[curTs.currentPlayer],
+              curTs.isBreak
+            );
 
         let targetBallId: number | null = null;
         if (stage?.winCondition.type === 'run_out') {
@@ -1186,13 +1468,16 @@ export const GameScreen: React.FC = () => {
         const needsCallNow =
           !isBotTurn(curTs.currentPlayer) &&
           curTs.playKind !== 'practice' &&
-          mode.requiresPocketCall(
-            ballsRef.current,
-            curTs.playerGroups[curTs.currentPlayer],
-            curTs.isBreak,
-            ruleSet,
-            stage?.winCondition
-          );
+          curTs.playKind !== 'challenge' &&
+          (championship
+            ? !curTs.isBreak && championship.gameType === 'eightBall'
+            : mode.requiresPocketCall(
+                ballsRef.current,
+                curTs.playerGroups[curTs.currentPlayer],
+                curTs.isBreak,
+                ruleSet,
+                stage?.winCondition
+              ));
 
         const cueBall = ballsRef.current.find((b) => b.id === 0);
         if (
@@ -1227,6 +1512,8 @@ export const GameScreen: React.FC = () => {
           cueSkin,
           targetBallId,
           legalTargetIds,
+          forbiddenBallIds: challenge?.forbiddenBallIds ?? null,
+          challengeTargetZone: challenge?.targetZone ?? null,
           showPocketCallRings:
             needsCallNow &&
             (curTs.turnPhase === 'aiming' || curTs.turnPhase === 'shooting'),
@@ -1272,6 +1559,8 @@ export const GameScreen: React.FC = () => {
     prog.settings.autoCallPocket,
     game.botDifficulty,
     stage,
+    championship,
+    challenge,
     mode,
     ruleSet,
     isBotTurn,
@@ -1378,6 +1667,7 @@ export const GameScreen: React.FC = () => {
     showShotClock && Math.ceil(game.shotTimerRemainingSec) <= 5;
   const isOpponentMatch =
     game.playKind !== 'practice' &&
+    game.playKind !== 'challenge' &&
     (!stage || stage.winCondition.type === 'match');
 
   const powerColumn = (
@@ -1607,6 +1897,24 @@ export const GameScreen: React.FC = () => {
               </div>
             )}
 
+            {championship && (
+              <div className="px-2.5 py-1 rounded-full bg-[#111111] text-white text-[10px] font-semibold shadow-soft whitespace-nowrap shrink-0">
+                {championship.name} · {championship.tableSkin.name}
+              </div>
+            )}
+
+            {challenge && (
+              <div className="px-2.5 py-1 rounded-full bg-white/95 border border-[#ECECEE] text-[10px] font-semibold text-[#111111] shadow-soft whitespace-nowrap shrink-0">
+                Lv.{challenge.level} · {challenge.goalText}
+              </div>
+            )}
+
+            {challenge?.spinRule && (
+              <div className="px-2.5 py-1 rounded-full bg-[#FFF1EA] border border-[#F05A1A]/35 text-[10px] font-semibold text-[#F05A1A] shadow-soft whitespace-nowrap shrink-0">
+                {challenge.spinRule.label}
+              </div>
+            )}
+
             {stage && game.raceTo > 1 && (
               <div className="px-2.5 py-1 rounded-full bg-[#111111] text-white text-[10px] font-semibold font-num shadow-soft whitespace-nowrap shrink-0">
                 Race to {game.raceTo} · {game.rackScore[0]}–{game.rackScore[1]}
@@ -1702,7 +2010,7 @@ export const GameScreen: React.FC = () => {
                 {game.foulMessage}
               </div>
             ) : (
-              stage && (
+              (stage || challenge || championship) && (
                 <div className="px-3 py-1 rounded-full bg-white/95 border border-[#ECECEE] text-[11px] font-medium text-[#111111] shadow-soft truncate">
                   {game.statusMessage}
                 </div>
@@ -1752,6 +2060,10 @@ export const GameScreen: React.FC = () => {
                 <p className="text-[13px] text-[#8A8A8E] mt-0.5 truncate">
                   {stage
                     ? `${mode.shortLabel} · ${stage.title} · ${stage.subtitle}`
+                    : championship
+                    ? `${championship.name} · ${championship.tableSkin.name}`
+                    : challenge
+                    ? `Level ${challenge.level} · ${challenge.goalText}`
                     : `${game.playerNames[0]} vs ${game.playerNames[1]}`}
                 </p>
               </div>
@@ -1805,12 +2117,23 @@ export const GameScreen: React.FC = () => {
                   soundEngine.playUiTap();
                   if (game.playKind === 'tour') {
                     game.openTour(game.tourId);
+                  } else if (game.playKind === 'championship') {
+                    game.navigate('championships');
+                  } else if (game.playKind === 'challenge') {
+                    game.navigate('challenges');
                   } else {
                     game.navigate('menu');
                   }
                 }}
               >
-                Quit to {game.playKind === 'tour' ? 'tours' : 'home'}
+                Quit to{' '}
+                {game.playKind === 'tour'
+                  ? 'tours'
+                  : game.playKind === 'championship'
+                  ? 'championships'
+                  : game.playKind === 'challenge'
+                  ? 'challenges'
+                  : 'home'}
               </Button>
             </div>
           </div>

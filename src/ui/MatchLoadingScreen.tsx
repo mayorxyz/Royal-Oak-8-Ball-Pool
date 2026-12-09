@@ -2,18 +2,40 @@ import React, { useEffect, useState } from 'react';
 import { CheckCircle2, Clock, Loader2 } from 'lucide-react';
 import { getWorldTableSkin } from '../data/worldTables';
 import { getGameMode, getPoolMode } from '../modes';
+import { generateChallenge } from '../modes/challenges';
+import { getChampionshipById } from '../modes/championships';
 import { useGameStore } from '../store/useGameStore';
 import { Button, Card, Chip, ProgressCard } from './components';
 
 export const MatchLoadingScreen: React.FC = () => {
-  const { playKind, poolVariant, tourId, activeStageId, playerNames, navigate } = useGameStore();
+  const {
+    playKind,
+    poolVariant,
+    tourId,
+    activeStageId,
+    activeChampionshipId,
+    activeChallengeLevel,
+    playerNames,
+    navigate,
+  } = useGameStore();
   const [progress, setProgress] = useState(0.15);
 
   const mode = playKind === 'tour' ? getGameMode(tourId) : getPoolMode(poolVariant);
   const stage = playKind === 'tour' && activeStageId ? mode.getStage(activeStageId) : undefined;
   const worldTable = stage ? getWorldTableSkin(stage.tableSkinId) : null;
+  const championship =
+    playKind === 'championship' && activeChampionshipId
+      ? getChampionshipById(activeChampionshipId)
+      : undefined;
+  const challenge =
+    playKind === 'challenge' ? generateChallenge(activeChallengeLevel) : undefined;
+
   const matchLabel = stage
     ? `${mode.shortLabel} W${stage.world} · Stage ${stage.stageNumber}: ${stage.title}`
+    : championship
+    ? `${championship.name} · ${championship.gameType === 'nineBall' ? '9-Ball' : '8-Ball'}`
+    : challenge
+    ? `Level ${challenge.level} · ${challenge.title}`
     : playKind === 'practice'
     ? `Free ${mode.shortLabel} practice`
     : `${playerNames[0]} vs ${playerNames[1]}`;
@@ -50,6 +72,8 @@ export const MatchLoadingScreen: React.FC = () => {
       label: 'Rack & ball placement',
       detail: stage
         ? stage.title
+        : challenge
+        ? challenge.goalText
         : poolVariant === 'nineBall'
         ? 'Standard 9-ball diamond rack'
         : 'Standard 15-ball triangle',
@@ -62,7 +86,9 @@ export const MatchLoadingScreen: React.FC = () => {
     },
     {
       label: 'Cue & felt rendering',
-      detail: worldTable
+      detail: championship
+        ? `Championship table · ${championship.tableSkin.name}`
+        : worldTable
         ? `World table · ${worldTable.name}`
         : 'Surface texture and pocket geometry',
       status: step3Done ? 'Done' : step2Done ? 'Running' : 'Waiting',

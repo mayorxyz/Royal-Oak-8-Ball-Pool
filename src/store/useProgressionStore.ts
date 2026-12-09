@@ -17,6 +17,16 @@ import {
 } from '../economy/formulas';
 import { WalletTransaction, wallet } from '../economy/wallet';
 import { getGameMode } from '../modes';
+import { challengeRewardCoins } from '../modes/challenges';
+import {
+  type ChampionshipProgressRecord,
+  applyChampionshipOutcomeToRecord,
+  computeChampionshipCoins,
+  createInitialChampionshipProgress,
+  getChampionshipById,
+  getChampionships,
+  normalizeChampionshipProgress,
+} from '../modes/championships';
 import { normalizeEightBallStageId } from '../modes/eightBall/stages';
 import { StageProgressRecord, TourId } from '../modes/types';
 
@@ -59,6 +69,12 @@ export interface SeenRuleLevelsMap {
   nineBall: number[];
 }
 
+export interface ChallengeProgressState {
+  currentLevel: number;
+  completedCount: number;
+  bestLevel: number;
+}
+
 interface DevUnlockBackup {
   ownedCueIds: string[];
   ownedTableIds: string[];
@@ -67,6 +83,8 @@ interface DevUnlockBackup {
   equippedTableId: string;
   equippedBallSetId: string;
   tours: ToursProgressMap;
+  championships: Record<string, ChampionshipProgressRecord>;
+  challengeProgress: ChallengeProgressState;
   unlockedAchievements: string[];
 }
 
@@ -78,6 +96,8 @@ interface NonWalletPersistedData {
   equippedTableId: string;
   equippedBallSetId: string;
   tours: ToursProgressMap;
+  championships: Record<string, ChampionshipProgressRecord>;
+  challengeProgress: ChallengeProgressState;
   seenRuleLevels: SeenRuleLevelsMap;
   stats: PlayerStats;
   unlockedAchievements: string[];
@@ -120,6 +140,12 @@ function getDefaultNonWalletData(): NonWalletPersistedData {
     tours: {
       eightBall: {},
       nineBall: {},
+    },
+    championships: createInitialChampionshipProgress(),
+    challengeProgress: {
+      currentLevel: 1,
+      completedCount: 0,
+      bestLevel: 1,
     },
     seenRuleLevels: {
       eightBall: [],
@@ -198,6 +224,12 @@ function normalizeDevUnlockBackup(
     tours: {
       eightBall: normalizeTourProgressMap('eightBall', raw.tours?.eightBall),
       nineBall: normalizeTourProgressMap('nineBall', raw.tours?.nineBall),
+    },
+    championships: normalizeChampionshipProgress(raw.championships),
+    challengeProgress: {
+      currentLevel: Math.max(1, Math.floor(Number(raw.challengeProgress?.currentLevel) || 1)),
+      completedCount: Math.max(0, Math.floor(Number(raw.challengeProgress?.completedCount) || 0)),
+      bestLevel: Math.max(1, Math.floor(Number(raw.challengeProgress?.bestLevel) || 1)),
     },
     unlockedAchievements: Array.isArray(raw.unlockedAchievements)
       ? raw.unlockedAchievements.filter((id) => typeof id === 'string')
@@ -287,6 +319,15 @@ function loadFromStorage(): NonWalletPersistedData {
       tours: {
         eightBall: mergedEightBall,
         nineBall,
+      },
+      championships: normalizeChampionshipProgress(parsed.championships),
+      challengeProgress: {
+        currentLevel: Math.max(1, Math.floor(Number(parsed.challengeProgress?.currentLevel) || 1)),
+        completedCount: Math.max(0, Math.floor(Number(parsed.challengeProgress?.completedCount) || 0)),
+        bestLevel: Math.max(
+          Math.max(1, Math.floor(Number(parsed.challengeProgress?.currentLevel) || 1)),
+          Math.floor(Number(parsed.challengeProgress?.bestLevel) || 1)
+        ),
       },
       seenRuleLevels,
       unlockedAchievements,
@@ -425,6 +466,33 @@ export interface ProgressionStore extends NonWalletPersistedData, WalletMirrorSt
     ballsPocketedByUser: number;
     maxStreakInMatch: number;
   }) => OutcomeBreakdown;
+  getChampionshipRecord: (champId: string) => ChampionshipProgressRecord;
+  getChampionshipUnlockReason: (champId: string) => string | null;
+  recordChampionshipOutcome: (params: {
+    championshipId: string;
+    won: boolean;
+    starsEarned: number;
+    difficulty: number;
+    ballsPocketedByUser: number;
+    maxStreakInMatch: number;
+    cleanClearance: boolean;
+    breakAndRun: boolean;
+  }) => OutcomeBreakdown & {
+    starsAdded: number;
+    starsBefore: number;
+    starsAfter: number;
+    starsTarget: number;
+    antiFarmCapped: boolean;
+    unlockedChampionshipName: string | null;
+  };
+  recordChallengeOutcome: (params: {
+    level: number;
+    won: boolean;
+    ballsPocketedByUser: number;
+    maxStreakInMatch: number;
+  }) => OutcomeBreakdown & {
+    nextLevel: number;
+  };
   claimPracticeRackReward: () => { awarded: number; remainingToday: number };
   updateSettings: (partial: Partial<PlayerSettings>) => void;
   toggleMute: () => void;
@@ -490,6 +558,8 @@ function extractNonWallet(s: NonWalletPersistedData): NonWalletPersistedData {
     equippedTableId: s.equippedTableId,
     equippedBallSetId: s.equippedBallSetId,
     tours: s.tours,
+    championships: s.championships,
+    challengeProgress: s.challengeProgress,
     seenRuleLevels: s.seenRuleLevels,
     stats: s.stats,
     unlockedAchievements: s.unlockedAchievements,
@@ -805,6 +875,185 @@ export const useProgressionStore = create<ProgressionStore>((set, get) => ({
     };
   },
 
+  getChampionshipRecord: (champId: string) => {
+    const champs = getChampionships();
+    const firstId = champs[0]?.id;
+    const rec = get().championships[champId];
+    if (rec) return rec;
+    return {
+      unlocked: champId === firstId,
+      stars: 0,
+      matchesPlayed: 0,
+      wins: 0,
+    };
+  },
+
+  getChampionshipUnlockReason: (champId: string) => {
+    const champs = getChampionships();
+    const idx = champs.findIndex((c) => c.id === champId);
+    if (idx <= 0) return null;
+    const prevChamp = champs[idx - 1];
+    const rec = get().championships[champId];
+    if (rec?.unlocked) return null;
+    const prevRec = get().championships[prevChamp.id] ?? {
+      unlocked: idx - 1 === 0,
+      stars: 0,
+      matchesPlayed: 0,
+      wins: 0,
+    };
+    const needed = Math.max(0, prevChamp.starsToUnlockNext - prevRec.stars);
+    return `Need ${needed} star${needed === 1 ? '' : 's'} in previous`;
+  },
+
+  recordChampionshipOutcome: ({
+    championshipId,
+    won,
+    starsEarned,
+    difficulty,
+    ballsPocketedByUser,
+    maxStreakInMatch,
+    cleanClearance,
+    breakAndRun,
+  }) => {
+    const state = get();
+    const champs = getChampionships();
+    const champ = getChampionshipById(championshipId) ?? champs[0];
+    const prevMap = normalizeChampionshipProgress(state.championships);
+    const prevRec = prevMap[champ.id] ?? {
+      unlocked: champ.index === 1,
+      stars: 0,
+      matchesPlayed: 0,
+      wins: 0,
+    };
+
+    const starResult = applyChampionshipOutcomeToRecord(
+      prevRec,
+      champ,
+      starsEarned,
+      won
+    );
+
+    const nextMap: Record<string, ChampionshipProgressRecord> = {
+      ...prevMap,
+      [champ.id]: starResult.next,
+    };
+
+    let unlockedChampionshipName: string | null = null;
+    const nextChamp = champs[champ.index]; // 0-based index of (champ.index + 1)
+    if (nextChamp && starResult.next.stars >= champ.starsToUnlockNext) {
+      const prevNextRec = nextMap[nextChamp.id] ?? {
+        unlocked: false,
+        stars: 0,
+        matchesPlayed: 0,
+        wins: 0,
+      };
+      if (!prevNextRec.unlocked) {
+        unlockedChampionshipName = nextChamp.name;
+      }
+      nextMap[nextChamp.id] = {
+        ...prevNextRec,
+        unlocked: true,
+      };
+    }
+
+    const coinBreakdown = computeChampionshipCoins({
+      championshipIndex: champ.index,
+      difficulty,
+      won,
+      ballsPocketedByUser,
+      cleanClearance,
+      breakAndRun,
+    });
+
+    if (coinBreakdown.total > 0) {
+      wallet.credit(
+        coinBreakdown.total,
+        `${champ.name} (${won ? 'Win' : 'Match'})`,
+        'earn'
+      );
+    }
+
+    const draft: NonWalletPersistedData = {
+      ...extractNonWallet(state),
+      championships: nextMap,
+      stats: {
+        wins: state.stats.wins + (won ? 1 : 0),
+        gamesPlayed: state.stats.gamesPlayed + 1,
+        ballsPocketed: state.stats.ballsPocketed + ballsPocketedByUser,
+        bestStreak: Math.max(state.stats.bestStreak, maxStreakInMatch),
+      },
+    };
+
+    const ach = evaluateAndClaimAchievements(draft);
+    draft.unlockedAchievements = ach.unlocked;
+
+    saveToStorage(draft);
+    set({ ...draft, ...readWalletMirror() });
+
+    return {
+      base: coinBreakdown.base,
+      bonuses: coinBreakdown.bonuses,
+      prize: 0,
+      fee: 0,
+      floorTopUp: 0,
+      achievementCoins: ach.achievementCoins,
+      coinsAwarded: coinBreakdown.total + ach.achievementCoins,
+      newlyUnlocked: ach.newlyUnlocked,
+      starsAdded: starResult.starsAdded,
+      starsBefore: prevRec.stars,
+      starsAfter: starResult.next.stars,
+      starsTarget: champ.starsToUnlockNext,
+      antiFarmCapped: starResult.antiFarmCapped,
+      unlockedChampionshipName,
+    };
+  },
+
+  recordChallengeOutcome: ({ level, won, ballsPocketedByUser, maxStreakInMatch }) => {
+    const state = get();
+    const reward = won ? challengeRewardCoins(level) : 0;
+    if (reward > 0) {
+      wallet.credit(reward, `Challenge · Level ${level}`, 'earn');
+    }
+
+    const prevProg = state.challengeProgress;
+    const nextLevel = won
+      ? Math.max(prevProg.currentLevel, level + 1)
+      : prevProg.currentLevel;
+
+    const draft: NonWalletPersistedData = {
+      ...extractNonWallet(state),
+      challengeProgress: {
+        currentLevel: nextLevel,
+        completedCount: prevProg.completedCount + (won ? 1 : 0),
+        bestLevel: Math.max(prevProg.bestLevel, nextLevel),
+      },
+      stats: {
+        wins: state.stats.wins + (won ? 1 : 0),
+        gamesPlayed: state.stats.gamesPlayed + 1,
+        ballsPocketed: state.stats.ballsPocketed + ballsPocketedByUser,
+        bestStreak: Math.max(state.stats.bestStreak, maxStreakInMatch),
+      },
+    };
+
+    const ach = evaluateAndClaimAchievements(draft);
+    draft.unlockedAchievements = ach.unlocked;
+
+    saveToStorage(draft);
+    set({ ...draft, ...readWalletMirror() });
+
+    return {
+      base: reward,
+      bonuses: 0,
+      prize: 0,
+      fee: 0,
+      floorTopUp: 0,
+      achievementCoins: ach.achievementCoins,
+      coinsAwarded: reward + ach.achievementCoins,
+      newlyUnlocked: ach.newlyUnlocked,
+      nextLevel,
+    };
+  },
+
   claimPracticeRackReward: () => {
     const res = wallet.claimPracticeReward();
     set(readWalletMirror());
@@ -851,6 +1100,8 @@ export const useProgressionStore = create<ProgressionStore>((set, get) => ({
       equippedTableId: state.equippedTableId,
       equippedBallSetId: state.equippedBallSetId,
       tours: state.tours,
+      championships: state.championships,
+      challengeProgress: state.challengeProgress,
       unlockedAchievements: state.unlockedAchievements,
     };
 
@@ -864,12 +1115,24 @@ export const useProgressionStore = create<ProgressionStore>((set, get) => ({
       }
     });
 
+    const fullChamps: Record<string, ChampionshipProgressRecord> = {};
+    for (const ch of getChampionships()) {
+      const prev = state.championships[ch.id];
+      fullChamps[ch.id] = {
+        unlocked: true,
+        stars: prev?.stars ?? 0,
+        matchesPlayed: prev?.matchesPlayed ?? 0,
+        wins: prev?.wins ?? 0,
+      };
+    }
+
     const next: NonWalletPersistedData = {
       ...extractNonWallet(state),
       ownedCueIds: CUE_SKINS.map((c) => c.id),
       ownedTableIds: TABLE_SKINS.map((t) => t.id),
       ownedBallSetIds: BALL_SET_SKINS.map((b) => b.id),
       tours: fullTours,
+      championships: fullChamps,
       devUnlockBackup: state.devUnlockBackup ?? backup,
     };
     saveToStorage(next);
@@ -893,6 +1156,8 @@ export const useProgressionStore = create<ProgressionStore>((set, get) => ({
       equippedTableId: b.equippedTableId,
       equippedBallSetId: b.equippedBallSetId,
       tours: b.tours,
+      championships: normalizeChampionshipProgress(b.championships),
+      challengeProgress: b.challengeProgress,
       unlockedAchievements: b.unlockedAchievements,
       devUnlockBackup: null,
     };
