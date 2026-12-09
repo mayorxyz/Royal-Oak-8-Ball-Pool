@@ -75,6 +75,23 @@ for (const ch of champs) {
   assert.ok(ch.tableSkin.railCarving, `Expected "${ch.tableSkinId}" to have railCarving`);
 }
 
+for (const [worldTableId, expectedName] of [
+  ['world_table_1', 'Rookie Hall'],
+  ['world_table_6', 'Desert Cantina'],
+  ['world_table_10', 'Grand Championship'],
+  ['nine_world_table_1', 'Lakeside Club'],
+  ['nine_world_table_6', 'Cobalt Arcade'],
+  ['nine_world_table_7', 'Alpine Hall'],
+  ['nine_world_table_8', 'Imperial Court'],
+  ['nine_world_table_10', 'Nine Ball Masters'],
+] as const) {
+  const found = TABLE_SKINS.find((t) => t.id === worldTableId);
+  assert.ok(found, `Expected tour table "${worldTableId}" to be included in TABLE_SKINS`);
+  assert.equal(found.name, expectedName);
+  assert.ok(found.feltPattern, `Expected "${worldTableId}" to have feltPattern`);
+  assert.ok(found.railCarving, `Expected "${worldTableId}" to have railCarving`);
+}
+
 const rarityOrder = MODES_CONFIG.championships.rarityOrder;
 for (let i = 1; i < champs.length; i++) {
   const prev = champs[i - 1];

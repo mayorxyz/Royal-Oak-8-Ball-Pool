@@ -2,6 +2,7 @@ import { itemPrice } from '../economy/formulas';
 import type { CarvingSpec, PatternSpec } from './designPatterns';
 import { DESIGNED_CUES, DESIGNED_TABLES } from './skinDesigns';
 import { DESIGNED_BALL_SETS, type BallPatternDef } from './ballDesigns';
+import { NINE_BALL_WORLD_TABLES, WORLD_TABLE_SKINS } from './worldTables';
 
 export type Rarity = 'common' | 'rare' | 'epic' | 'legendary';
 
@@ -621,6 +622,8 @@ const RAW_TABLE_SKINS: RawTableSkin[] = [
     railCarving: { kind: 'celtic', wood: '#4c2b18', accent: '#e0b23a' },
   }),
   ...DESIGNED_TABLES,
+  ...WORLD_TABLE_SKINS,
+  ...NINE_BALL_WORLD_TABLES,
 ];
 
 function makeBallColors(

@@ -5,9 +5,12 @@ export type PatternId =
   | 'scales' | 'snake' | 'croc' | 'braid' | 'greekKey' | 'deco' | 'damascus' | 'marble'
   | 'chevron' | 'rug' | 'tartan' | 'quilt' | 'galaxy' | 'lava' | 'rune'
   | 'brushedSteel' | 'herringbone' | 'frost' | 'circuit' | 'filigree'
-  | 'baizeBorder' | 'parlorDamask' | 'cashmereWeave' | 'grandMedallion';
+  | 'baizeBorder' | 'parlorDamask' | 'cashmereWeave' | 'grandMedallion'
+  | 'arcadeGrid' | 'alpineTimber' | 'canopyLeaf' | 'copperHammered';
 
-export type CarvingKind = 'vine' | 'celtic' | 'greekKey' | 'rope' | 'dragonScale' | 'riveted' | 'circuit' | 'fluted' | 'inlaidBand';
+export type CarvingKind =
+  | 'vine' | 'celtic' | 'greekKey' | 'rope' | 'dragonScale'
+  | 'riveted' | 'circuit' | 'fluted' | 'inlaidBand' | 'marquetry' | 'hammered';
 
 export interface PatternSpec {
   id: PatternId;
@@ -777,6 +780,132 @@ function inlaidBand(c: Ctx, w: number, h: number, s: number, acc: string, ink: R
   }
 }
 
+// colors: [base, darkBevel, lightGrid, accentBrass]. Crisp geometric arcade parlor court lines & corner bevels.
+function arcadeGrid(c: Ctx, w: number, h: number, s: number, cols: string[]) {
+  const [base, dark, mid, acc] = [cols[0], cols[1] ?? shade(cols[0], -0.25), cols[2] ?? shade(cols[0], 0.2), cols[3] ?? '#c9a45c'];
+  c.fillStyle = base; c.fillRect(0, 0, w, h);
+  c.save();
+  const cell = 44 * s;
+  c.strokeStyle = dark; c.globalAlpha = 0.32; c.lineWidth = 1.1;
+  for (let x = -h; x < w + h; x += cell) {
+    c.beginPath(); c.moveTo(x, 0); c.lineTo(x + h * 0.5, h); c.stroke();
+    c.beginPath(); c.moveTo(x + h * 0.5, 0); c.lineTo(x, h); c.stroke();
+  }
+  const m = Math.min(w, h) * 0.08, ch = m * 0.85;
+  c.globalAlpha = 0.75; c.strokeStyle = acc; c.lineWidth = 2.2;
+  c.beginPath();
+  c.moveTo(m + ch, m); c.lineTo(w - m - ch, m); c.lineTo(w - m, m + ch);
+  c.lineTo(w - m, h - m - ch); c.lineTo(w - m - ch, h - m); c.lineTo(m + ch, h - m);
+  c.lineTo(m, h - m - ch); c.lineTo(m, m + ch); c.closePath(); c.stroke();
+  c.globalAlpha = 0.38; c.strokeStyle = mid; c.lineWidth = 1.4;
+  c.strokeRect(m * 1.4, m * 1.4, w - m * 2.8, h - m * 2.8);
+  c.globalAlpha = 0.3; c.strokeStyle = acc; c.lineWidth = 1.6;
+  diamond(c, w * 0.5, h * 0.5, Math.min(w, h) * 0.16, Math.min(w, h) * 0.16); c.stroke();
+  c.restore();
+}
+
+// colors: [base, darkSlate, lightFrost, trimSilver]. Crisp Nordic alpine hall chevron border & diamond center crest.
+function alpineTimber(c: Ctx, w: number, h: number, s: number, cols: string[]) {
+  const [base, dark, light, acc] = [cols[0], cols[1] ?? shade(cols[0], -0.22), cols[2] ?? shade(cols[0], 0.16), cols[3] ?? '#e2e8f0'];
+  c.fillStyle = base; c.fillRect(0, 0, w, h);
+  c.save();
+  const sp = 34 * s;
+  for (let y = 0; y < h + sp; y += sp) {
+    for (let x = 0; x < w + sp; x += sp) {
+      c.strokeStyle = (Math.round(x / sp) + Math.round(y / sp)) % 2 === 0 ? dark : light;
+      c.globalAlpha = 0.22; c.lineWidth = 1.2;
+      c.beginPath();
+      c.moveTo(x - sp * 0.35, y); c.lineTo(x, y - sp * 0.28); c.lineTo(x + sp * 0.35, y);
+      c.stroke();
+    }
+  }
+  const m = Math.min(w, h) * 0.082;
+  c.globalAlpha = 0.78; c.strokeStyle = acc; c.lineWidth = 2.2;
+  c.strokeRect(m, m, w - m * 2, h - m * 2);
+  c.globalAlpha = 0.4; c.lineWidth = 1;
+  c.strokeRect(m * 1.45, m * 1.45, w - m * 2.9, h - m * 2.9);
+  for (const [cx, cy] of [[m, m], [w - m, m], [m, h - m], [w - m, h - m]]) {
+    c.globalAlpha = 0.85; c.fillStyle = acc; diamond(c, cx, cy, 7 * s, 7 * s); c.fill();
+  }
+  c.restore();
+}
+
+// colors: [baseGreen, deepShadow, midLeaf, borderTrim]. Botanical canopy tonal leaf weave with organic border.
+function canopyLeaf(c: Ctx, w: number, h: number, s: number, cols: string[]) {
+  const [base, deep, mid, acc] = [cols[0], cols[1] ?? shade(cols[0], -0.28), cols[2] ?? shade(cols[0], 0.18), cols[3] ?? '#a7f3d0'];
+  c.fillStyle = base; c.fillRect(0, 0, w, h);
+  c.save();
+  const sp = 44 * s;
+  for (let row = 0; row * sp * 0.7 < h + sp; row++) {
+    const y = row * sp * 0.7;
+    for (let i = -1; i * sp < w + sp; i++) {
+      const cx = i * sp + (row % 2 ? sp * 0.5 : 0);
+      c.globalAlpha = 0.24;
+      c.fillStyle = (i + row) % 2 ? deep : mid;
+      c.beginPath();
+      c.ellipse(cx, y, sp * 0.34, sp * 0.16, ((i + row) % 2 ? 0.55 : -0.55), 0, 6.28);
+      c.fill();
+      c.strokeStyle = deep; c.globalAlpha = 0.2; c.lineWidth = 0.9; c.stroke();
+    }
+  }
+  const m = Math.min(w, h) * 0.08;
+  c.globalAlpha = 0.65; c.strokeStyle = acc; c.lineWidth = 2;
+  c.strokeRect(m, m, w - m * 2, h - m * 2);
+  c.restore();
+}
+
+// colors: [baseCopper, darkPatina, midHighlight, borderBronze]. Hand-hammered warm copper-terracotta patina.
+function copperHammered(c: Ctx, w: number, h: number, s: number, cols: string[], seed: number) {
+  const [base, dark, hi, acc] = [cols[0], cols[1] ?? shade(cols[0], -0.25), cols[2] ?? shade(cols[0], 0.18), cols[3] ?? '#e59a54'];
+  const r = rng(seed + 41);
+  c.fillStyle = base; c.fillRect(0, 0, w, h);
+  c.save();
+  const sp = 28 * s;
+  for (let y = 0; y < h + sp; y += sp * 0.8) {
+    for (let x = 0; x < w + sp; x += sp) {
+      const cx = x + (Math.round(y / (sp * 0.8)) % 2 ? sp * 0.5 : 0) + (r() - 0.5) * 4;
+      const cy = y + (r() - 0.5) * 4;
+      const g = c.createRadialGradient(cx - 2, cy - 2, 1, cx, cy, sp * 0.5);
+      g.addColorStop(0, hi); g.addColorStop(0.55, base); g.addColorStop(1, dark);
+      c.globalAlpha = 0.32; c.fillStyle = g;
+      c.beginPath(); c.arc(cx, cy, sp * 0.45, 0, 6.28); c.fill();
+    }
+  }
+  const m = Math.min(w, h) * 0.085;
+  c.globalAlpha = 0.72; c.strokeStyle = acc; c.lineWidth = 2.2;
+  c.strokeRect(m, m, w - m * 2, h - m * 2);
+  c.globalAlpha = 0.38; c.lineWidth = 1;
+  c.strokeRect(m * 1.4, m * 1.4, w - m * 2.8, h - m * 2.8);
+  c.restore();
+}
+
+function marquetry(c: Ctx, w: number, h: number, s: number, acc: string, wood: string, ink: ReturnType<typeof inker>) {
+  ink(() => { c.moveTo(0, h * 0.16); c.lineTo(w, h * 0.16); }, h * 0.045, acc);
+  ink(() => { c.moveTo(0, h * 0.84); c.lineTo(w, h * 0.84); }, h * 0.045, acc);
+  const step = 28 * s;
+  for (let x = -step; x < w + step; x += step) {
+    const col = Math.round(x / step) % 2 === 0 ? acc : shade(wood, -0.35);
+    c.strokeStyle = col; c.lineWidth = h * 0.09; c.globalAlpha = 0.75;
+    c.beginPath(); c.moveTo(x, h * 0.25); c.lineTo(x + step * 0.65, h * 0.5); c.lineTo(x, h * 0.75); c.stroke();
+  }
+  c.globalAlpha = 1;
+}
+
+function hammered(c: Ctx, w: number, h: number, s: number, acc: string, wood: string, ink: ReturnType<typeof inker>) {
+  const step = 20 * s;
+  for (let x = 0; x < w; x += step) {
+    for (const ry of [h * 0.35, h * 0.65]) {
+      const g = c.createRadialGradient(x, ry, 0.5, x, ry, h * 0.16);
+      g.addColorStop(0, shade(wood, 0.15)); g.addColorStop(1, shade(wood, -0.32));
+      c.fillStyle = g; c.globalAlpha = 0.6;
+      c.beginPath(); c.arc(x + ((Math.round(ry) % 2) * step) / 2, ry, h * 0.14, 0, 6.28); c.fill();
+    }
+  }
+  c.globalAlpha = 1;
+  ink(() => { c.moveTo(0, h * 0.15); c.lineTo(w, h * 0.15); }, h * 0.05, acc);
+  ink(() => { c.moveTo(0, h * 0.85); c.lineTo(w, h * 0.85); }, h * 0.05, acc);
+}
+
 export function paintPattern(c: Ctx, w: number, h: number, spec: PatternSpec) {
   const s = spec.scale ?? 1, seed = spec.seed ?? 7, cols = spec.colors, r = rng(seed);
   switch (spec.id) {
@@ -804,6 +933,10 @@ export function paintPattern(c: Ctx, w: number, h: number, spec: PatternSpec) {
     case 'parlorDamask': return parlorDamask(c, w, h, s, cols);
     case 'cashmereWeave': return cashmereWeave(c, w, h, s, cols);
     case 'grandMedallion': return grandMedallion(c, w, h, s, cols);
+    case 'arcadeGrid': return arcadeGrid(c, w, h, s, cols);
+    case 'alpineTimber': return alpineTimber(c, w, h, s, cols);
+    case 'canopyLeaf': return canopyLeaf(c, w, h, s, cols);
+    case 'copperHammered': return copperHammered(c, w, h, s, cols, seed);
   }
 }
 
@@ -823,6 +956,8 @@ export function paintCarving(c: Ctx, w: number, h: number, spec: CarvingSpec) {
     case 'circuit': return railCircuit(c, w, h, s, acc, ink);
     case 'fluted': return fluted(c, w, h, s, acc, spec.wood, ink);
     case 'inlaidBand': return inlaidBand(c, w, h, s, acc, ink);
+    case 'marquetry': return marquetry(c, w, h, s, acc, spec.wood, ink);
+    case 'hammered': return hammered(c, w, h, s, acc, spec.wood, ink);
   }
 }
 
