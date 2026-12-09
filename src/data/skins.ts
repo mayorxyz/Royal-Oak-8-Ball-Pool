@@ -1,4 +1,7 @@
 import { itemPrice } from '../economy/formulas';
+import type { CarvingSpec, PatternSpec } from './designPatterns';
+import { DESIGNED_CUES, DESIGNED_TABLES } from './skinDesigns';
+import { DESIGNED_BALL_SETS, type BallPatternDef } from './ballDesigns';
 
 export type Rarity = 'common' | 'rare' | 'epic' | 'legendary';
 
@@ -13,10 +16,24 @@ export type CuePattern =
 
 export type WrapStyle = 'linen' | 'leather' | 'irish' | 'rubber';
 export type InlayStyle = 'dot' | 'diamond' | 'point' | 'spear' | 'ring';
+export type BallFinish = 'gloss' | 'matte' | 'pearl' | 'metallic';
 
 export interface CueSegment {
   color: string;
   pattern: CuePattern;
+  /** Subtle secondary tone for grain, burl figure, or carbon weave */
+  grainColor?: string;
+  /** 0.0 - 1.0 specular / clearcoat intensity */
+  specular?: number;
+}
+
+export interface MaterialSpec {
+  /** 0.0 (mirror/lacquer) to 1.0 (matte felt/chalk/wood) */
+  roughness: number;
+  /** 0.0 - 1.0 surface micro-texture / grain strength */
+  textureStrength: number;
+  /** Optional secondary highlight tint */
+  highlightColor?: string;
 }
 
 export interface CueSkin {
@@ -43,6 +60,9 @@ export interface CueSkin {
   inlayColor?: string;
   ringColor?: string;
   tipColor?: string;
+  material?: MaterialSpec;
+  /** Procedural pattern strips for [butt, wrap, forearm]. null = default segment texture. */
+  segmentPatterns?: [PatternSpec | null, PatternSpec | null, PatternSpec | null];
 }
 
 export interface TableClothSkin {
@@ -61,6 +81,14 @@ export interface TableClothSkin {
   centerLogo?: string;
   feltNoise?: number;
   vignette?: number;
+  /** Rail sight diamond / marker color along cushion top */
+  railSightColor?: string;
+  /** Cloth weave / worsted nap intensity */
+  clothWeave?: number;
+  /** Procedural cloth pattern composited over feltPrimary */
+  feltPattern?: PatternSpec;
+  /** Carved relief strip tiled along the rail wood */
+  railCarving?: CarvingSpec;
 }
 
 export interface BallSetSkin {
@@ -74,15 +102,27 @@ export interface BallSetSkin {
   numberBadgeBg: string;
   stripeBandWidth: number;
   colors: Record<number, string>;
-  finish?: 'gloss' | 'matte' | 'pearl' | 'metallic';
+  finish?: BallFinish;
   numberFont?: 'sans' | 'mono';
   badgeRing?: string;
   cueBallMark?: 'none' | 'red-dot';
+  /** Phenolic / resin clearcoat highlight strength (0.0 - 1.0) */
+  glossStrength?: number;
+  /** Subtle inner rim or shading tint on number badge */
+  badgeShadowColor?: string;
+  /** Procedural pattern filling the coloured region of each ball */
+  ballPattern?: BallPatternDef;
+  /** Soft halo drawn around each ball */
+  glow?: { color: string; blur: number };
 }
 
 type RawCueSkin = Omit<CueSkin, 'price'>;
 type RawTableSkin = Omit<TableClothSkin, 'price'>;
 type RawBallSetSkin = Omit<BallSetSkin, 'price'>;
+
+function clamp01(v: number): number {
+  return Math.max(0, Math.min(1, v));
+}
 
 export function darkenHex(hex: string, amount: number): string {
   const clean = hex.replace('#', '');
@@ -95,10 +135,28 @@ export function darkenHex(hex: string, amount: number): string {
       : clean;
   const num = parseInt(full, 16);
   if (Number.isNaN(num)) return hex;
-  const factor = Math.max(0, Math.min(1, 1 - amount));
+  const factor = clamp01(1 - amount);
   const r = Math.round(((num >> 16) & 255) * factor);
   const g = Math.round(((num >> 8) & 255) * factor);
   const b = Math.round((num & 255) * factor);
+  return `#${((1 << 24) + (r << 16) + (g << 8) + b).toString(16).slice(1)}`;
+}
+
+export function lightenHex(hex: string, amount: number): string {
+  const clean = hex.replace('#', '');
+  const full =
+    clean.length === 3
+      ? clean
+          .split('')
+          .map((c) => c + c)
+          .join('')
+      : clean;
+  const num = parseInt(full, 16);
+  if (Number.isNaN(num)) return hex;
+  const amt = clamp01(amount);
+  const r = Math.round(((num >> 16) & 255) + (255 - ((num >> 16) & 255)) * amt);
+  const g = Math.round(((num >> 8) & 255) + (255 - ((num >> 8) & 255)) * amt);
+  const b = Math.round((num & 255) + (255 - (num & 255)) * amt);
   return `#${((1 << 24) + (r << 16) + (g << 8) + b).toString(16).slice(1)}`;
 }
 
@@ -106,263 +164,274 @@ const RAW_CUE_SKINS: RawCueSkin[] = [
   {
     id: 'cue_maple_classic',
     name: 'House Maple',
-    description: 'Reliable seasoned hardrock maple house cue with balanced response.',
+    description: 'Seasoned hardrock maple butt with warm linen wrap and balanced response.',
     rarity: 'common',
     tierRank: 1,
     aimLength: 1.0,
     power: 1.0,
     spin: 1.0,
     buttColor: '#5c3317',
-    wrapColor: '#1f1b18',
-    shaftColor: '#e8d2ad',
-    ferruleColor: '#f8fafc',
-    accentColor: '#c29b61',
+    wrapColor: '#231e1a',
+    shaftColor: '#ead4ae',
+    ferruleColor: '#f5f1e6',
+    accentColor: '#c49a5a',
     segments: [
-      { color: '#5c3317', pattern: 'wood' },
-      { color: '#1f1b18', pattern: 'wood' },
-      { color: '#5c3317', pattern: 'wood' },
-      { color: '#e8d2ad', pattern: 'shaft' },
+      { color: '#5c3317', grainColor: '#3a1e0c', pattern: 'wood', specular: 0.35 },
+      { color: '#231e1a', grainColor: '#3a332d', pattern: 'wood', specular: 0.2 },
+      { color: '#5c3317', grainColor: '#3a1e0c', pattern: 'wood', specular: 0.35 },
+      { color: '#ead4ae', grainColor: '#d5b98b', pattern: 'shaft', specular: 0.45 },
     ],
     wrapStyle: 'linen',
     inlay: 'dot',
-    inlayColor: '#c29b61',
-    ringColor: '#c29b61',
-    tipColor: '#3b6ea5',
+    inlayColor: '#c49a5a',
+    ringColor: '#c49a5a',
+    tipColor: '#2f6699',
+    material: { roughness: 0.45, textureStrength: 0.35 },
   },
   {
     id: 'cue_ash_snooker',
     name: 'Ash Precision',
-    description: 'Tight-grain ash shaft that extends your visual aim sightline.',
+    description: 'Tight-grain ash shaft and stitched leather grip that extend your sightline.',
     rarity: 'rare',
     tierRank: 1,
     aimLength: 1.22,
     power: 1.04,
     spin: 1.08,
-    buttColor: '#2c1e16',
-    wrapColor: '#3b2d23',
-    shaftColor: '#eddab7',
-    ferruleColor: '#f8fafc',
+    buttColor: '#2d1e16',
+    wrapColor: '#423126',
+    shaftColor: '#efe0c2',
+    ferruleColor: '#f6f2e7',
     accentColor: '#d4af37',
     segments: [
-      { color: '#2c1e16', pattern: 'wood' },
-      { color: '#3b2d23', pattern: 'wood' },
-      { color: '#2c1e16', pattern: 'wood' },
-      { color: '#eddab7', pattern: 'shaft' },
+      { color: '#2d1e16', grainColor: '#1a100b', pattern: 'wood', specular: 0.45 },
+      { color: '#423126', grainColor: '#5c4536', pattern: 'wood', specular: 0.35 },
+      { color: '#2d1e16', grainColor: '#1a100b', pattern: 'wood', specular: 0.45 },
+      { color: '#efe0c2', grainColor: '#dcc69e', pattern: 'shaft', specular: 0.5 },
     ],
     wrapStyle: 'leather',
     inlay: 'diamond',
     inlayColor: '#d4af37',
     ringColor: '#d4af37',
-    tipColor: '#3b6ea5',
+    tipColor: '#2f6699',
+    material: { roughness: 0.36, textureStrength: 0.3 },
   },
   {
     id: 'cue_walnut_break',
     name: 'Walnut Heavy',
-    description: 'Forward-weighted American walnut butt built for authoritative breaks.',
+    description: 'Dense American walnut butt built for crisp, authoritative breaks.',
     rarity: 'rare',
     tierRank: 2,
     aimLength: 1.15,
     power: 1.12,
     spin: 1.1,
-    buttColor: '#432818',
-    wrapColor: '#141414',
-    shaftColor: '#e5caa0',
-    ferruleColor: '#f8fafc',
-    accentColor: '#b45309',
+    buttColor: '#472918',
+    wrapColor: '#1b1918',
+    shaftColor: '#e7cca3',
+    ferruleColor: '#f5f1e6',
+    accentColor: '#b85a14',
     segments: [
-      { color: '#432818', pattern: 'wood' },
-      { color: '#141414', pattern: 'wood' },
-      { color: '#432818', pattern: 'wood' },
-      { color: '#e5caa0', pattern: 'shaft' },
+      { color: '#472918', grainColor: '#29150a', pattern: 'wood', specular: 0.45 },
+      { color: '#1b1918', grainColor: '#302c2a', pattern: 'wood', specular: 0.25 },
+      { color: '#472918', grainColor: '#29150a', pattern: 'wood', specular: 0.45 },
+      { color: '#e7cca3', grainColor: '#d1b082', pattern: 'shaft', specular: 0.45 },
     ],
     wrapStyle: 'linen',
     inlay: 'ring',
-    inlayColor: '#b45309',
-    ringColor: '#b45309',
-    tipColor: '#3b6ea5',
+    inlayColor: '#b85a14',
+    ringColor: '#b85a14',
+    tipColor: '#2f6699',
+    material: { roughness: 0.38, textureStrength: 0.35 },
   },
   {
     id: 'cue_carbon_strike',
     name: 'Carbon Strike',
-    description: 'Woven carbon-fiber composite cue engineered for stiff, low-deflection energy transfer.',
+    description: 'Twill carbon-fiber composite cue engineered for low-deflection energy transfer.',
     rarity: 'rare',
     tierRank: 3,
     aimLength: 1.2,
     power: 1.08,
     spin: 1.12,
-    buttColor: '#1a1a1a',
-    wrapColor: '#b91c1c',
-    shaftColor: '#2a2a2a',
-    ferruleColor: '#f8fafc',
+    buttColor: '#17191d',
+    wrapColor: '#a61c24',
+    shaftColor: '#262930',
+    ferruleColor: '#eef2f6',
     accentColor: '#cbd5e1',
     segments: [
-      { color: '#1a1a1a', pattern: 'carbon' },
-      { color: '#b91c1c', pattern: 'carbon' },
-      { color: '#1a1a1a', pattern: 'carbon' },
-      { color: '#2a2a2a', pattern: 'carbonshaft' },
+      { color: '#17191d', grainColor: '#2c313a', pattern: 'carbon', specular: 0.7 },
+      { color: '#a61c24', grainColor: '#d13842', pattern: 'carbon', specular: 0.65 },
+      { color: '#17191d', grainColor: '#2c313a', pattern: 'carbon', specular: 0.7 },
+      { color: '#262930', grainColor: '#3d434f', pattern: 'carbonshaft', specular: 0.75 },
     ],
     wrapStyle: 'rubber',
     inlay: 'ring',
     inlayColor: '#cbd5e1',
     ringColor: '#cbd5e1',
-    tipColor: '#3b6ea5',
+    tipColor: '#2563eb',
+    material: { roughness: 0.22, textureStrength: 0.4 },
   },
   {
     id: 'cue_desert_burl',
     name: 'Desert Burl',
-    description: 'Figured amber burl wood paired with saddle-tan stitched leather wrap.',
+    description: 'Figured amber burl wood paired with saddle-tan stitched leather grip.',
     rarity: 'rare',
     tierRank: 4,
     aimLength: 1.26,
     power: 1.09,
     spin: 1.15,
-    buttColor: '#8a5a2b',
-    wrapColor: '#c2a073',
-    shaftColor: '#e8d0a6',
-    ferruleColor: '#f8fafc',
-    accentColor: '#b8860b',
+    buttColor: '#8d5b2c',
+    wrapColor: '#c29e6d',
+    shaftColor: '#ebd4ab',
+    ferruleColor: '#f6f2e7',
+    accentColor: '#c28e18',
     segments: [
-      { color: '#8a5a2b', pattern: 'burl' },
-      { color: '#c2a073', pattern: 'burl' },
-      { color: '#8a5a2b', pattern: 'burl' },
-      { color: '#e8d0a6', pattern: 'shaft' },
+      { color: '#8d5b2c', grainColor: '#593414', pattern: 'burl', specular: 0.6 },
+      { color: '#c29e6d', grainColor: '#9c7848', pattern: 'burl', specular: 0.35 },
+      { color: '#8d5b2c', grainColor: '#593414', pattern: 'burl', specular: 0.6 },
+      { color: '#ebd4ab', grainColor: '#d4b888', pattern: 'shaft', specular: 0.48 },
     ],
     wrapStyle: 'leather',
     inlay: 'diamond',
-    inlayColor: '#b8860b',
-    ringColor: '#b8860b',
-    tipColor: '#3b6ea5',
+    inlayColor: '#c28e18',
+    ringColor: '#c28e18',
+    tipColor: '#2f6699',
+    material: { roughness: 0.3, textureStrength: 0.42 },
   },
   {
     id: 'cue_ebony_pro',
     name: 'Ebony Master',
-    description: 'Low-deflection laminated shaft with high spin transfer and deep grip.',
+    description: 'Mirror-lacquered dark wood butt and laminated shaft for high-spin control.',
     rarity: 'epic',
     tierRank: 1,
     aimLength: 1.38,
     power: 1.1,
     spin: 1.25,
-    buttColor: '#18181b',
-    wrapColor: '#27272a',
-    shaftColor: '#f0dfc2',
-    ferruleColor: '#f8fafc',
+    buttColor: '#16171a',
+    wrapColor: '#26282e',
+    shaftColor: '#f1e1c4',
+    ferruleColor: '#f7f4eb',
     accentColor: '#d97706',
     segments: [
-      { color: '#18181b', pattern: 'gloss' },
-      { color: '#27272a', pattern: 'gloss' },
-      { color: '#18181b', pattern: 'gloss' },
-      { color: '#f0dfc2', pattern: 'shaft' },
+      { color: '#16171a', grainColor: '#363942', pattern: 'gloss', specular: 0.85 },
+      { color: '#26282e', grainColor: '#454954', pattern: 'gloss', specular: 0.5 },
+      { color: '#16171a', grainColor: '#363942', pattern: 'gloss', specular: 0.85 },
+      { color: '#f1e1c4', grainColor: '#dcc59e', pattern: 'shaft', specular: 0.52 },
     ],
     wrapStyle: 'leather',
     inlay: 'point',
     inlayColor: '#d97706',
     ringColor: '#d97706',
-    tipColor: '#3b6ea5',
+    tipColor: '#2f6699',
+    material: { roughness: 0.18, textureStrength: 0.25 },
   },
   {
     id: 'cue_ivory_point',
     name: 'Ivory Point',
-    description: 'Cream maple forearm spliced with crisp obsidian points and warm linen wrap.',
+    description: 'Warm cream forearm spliced with crisp dark points and braided linen wrap.',
     rarity: 'epic',
     tierRank: 2,
     aimLength: 1.42,
     power: 1.1,
     spin: 1.26,
-    buttColor: '#efe6d2',
-    wrapColor: '#1c1917',
-    shaftColor: '#ead7b4',
-    ferruleColor: '#f8fafc',
-    accentColor: '#f8f1e0',
+    buttColor: '#efe5cf',
+    wrapColor: '#211d1a',
+    shaftColor: '#ebd8b5',
+    ferruleColor: '#f7f4eb',
+    accentColor: '#f5ecd6',
     segments: [
-      { color: '#efe6d2', pattern: 'wood' },
-      { color: '#1c1917', pattern: 'wood' },
-      { color: '#efe6d2', pattern: 'wood' },
-      { color: '#ead7b4', pattern: 'shaft' },
+      { color: '#efe5cf', grainColor: '#d6c6a5', pattern: 'wood', specular: 0.65 },
+      { color: '#211d1a', grainColor: '#3b342f', pattern: 'wood', specular: 0.3 },
+      { color: '#efe5cf', grainColor: '#d6c6a5', pattern: 'wood', specular: 0.65 },
+      { color: '#ebd8b5', grainColor: '#d2bc93', pattern: 'shaft', specular: 0.5 },
     ],
     wrapStyle: 'linen',
     inlay: 'point',
-    inlayColor: '#111111',
-    ringColor: '#f8f1e0',
-    tipColor: '#3b6ea5',
+    inlayColor: '#1b1815',
+    ringColor: '#f5ecd6',
+    tipColor: '#2f6699',
+    material: { roughness: 0.26, textureStrength: 0.28 },
   },
   {
     id: 'cue_pearl_phantom',
     name: 'Pearl Phantom',
-    description: 'Iridescent mother-of-pearl finish with slate-striped Irish linen grip.',
+    description: 'Lustrous mother-of-pearl finish with slate-specked Irish linen grip.',
     rarity: 'epic',
     tierRank: 3,
     aimLength: 1.48,
     power: 1.12,
     spin: 1.3,
-    buttColor: '#e9e6ee',
-    wrapColor: '#f5f5f5',
-    shaftColor: '#eddcc0',
-    ferruleColor: '#f8fafc',
-    accentColor: '#a1a1aa',
+    buttColor: '#eae7f0',
+    wrapColor: '#eceae4',
+    shaftColor: '#eedcc2',
+    ferruleColor: '#f7f4eb',
+    accentColor: '#9ca3af',
     segments: [
-      { color: '#e9e6ee', pattern: 'pearl' },
-      { color: '#f5f5f5', pattern: 'pearl' },
-      { color: '#e9e6ee', pattern: 'pearl' },
-      { color: '#eddcc0', pattern: 'shaft' },
+      { color: '#eae7f0', grainColor: '#c7d2fe', pattern: 'pearl', specular: 0.85 },
+      { color: '#eceae4', grainColor: '#64748b', pattern: 'pearl', specular: 0.45 },
+      { color: '#eae7f0', grainColor: '#c7d2fe', pattern: 'pearl', specular: 0.85 },
+      { color: '#eedcc2', grainColor: '#d7c29e', pattern: 'shaft', specular: 0.55 },
     ],
     wrapStyle: 'irish',
     inlay: 'dot',
-    inlayColor: '#c7d2fe',
-    ringColor: '#a1a1aa',
-    tipColor: '#3b6ea5',
+    inlayColor: '#a5b4fc',
+    ringColor: '#9ca3af',
+    tipColor: '#2f6699',
+    material: { roughness: 0.16, textureStrength: 0.32, highlightColor: '#e0e7ff' },
   },
   {
     id: 'cue_royal_oak',
     name: 'Royal Oak Tour',
-    description: 'Hand-inlaid championship cue offering maximum sightline, power, and English.',
+    description: 'Deep tour wood with gold spear inlays, Irish linen wrap, and high spin.',
     rarity: 'legendary',
     tierRank: 1,
     aimLength: 1.58,
     power: 1.16,
     spin: 1.35,
-    buttColor: '#2a1810',
-    wrapColor: '#0f172a',
-    shaftColor: '#f5e8cf',
-    ferruleColor: '#f8fafc',
+    buttColor: '#2b1911',
+    wrapColor: '#141c2b',
+    shaftColor: '#f4e7ce',
+    ferruleColor: '#f7f4eb',
     accentColor: '#eab308',
     segments: [
-      { color: '#2a1810', pattern: 'wood' },
-      { color: '#0f172a', pattern: 'wood' },
-      { color: '#2a1810', pattern: 'wood' },
-      { color: '#f5e8cf', pattern: 'shaft' },
+      { color: '#2b1911', grainColor: '#523121', pattern: 'wood', specular: 0.78 },
+      { color: '#141c2b', grainColor: '#293854', pattern: 'wood', specular: 0.4 },
+      { color: '#2b1911', grainColor: '#523121', pattern: 'wood', specular: 0.78 },
+      { color: '#f4e7ce', grainColor: '#decba6', pattern: 'shaft', specular: 0.58 },
     ],
     wrapStyle: 'irish',
     inlay: 'spear',
     inlayColor: '#eab308',
     ringColor: '#eab308',
-    tipColor: '#3b6ea5',
+    tipColor: '#2f6699',
+    material: { roughness: 0.18, textureStrength: 0.34, highlightColor: '#fde68a' },
   },
   {
     id: 'cue_midnight_crown',
     name: 'Midnight Crown',
-    description: 'Piano-black lacquered tour cue with navy leather wrap and gold spear inlays.',
+    description: 'Piano-lacquered tour cue with midnight-navy leather grip and gold spears.',
     rarity: 'legendary',
     tierRank: 2,
     aimLength: 1.65,
     power: 1.16,
     spin: 1.35,
-    buttColor: '#0a0a0a',
-    wrapColor: '#1e2a4a',
+    buttColor: '#0e1015',
+    wrapColor: '#1d2b4f',
     shaftColor: '#f3e4c6',
-    ferruleColor: '#f8fafc',
+    ferruleColor: '#f7f4eb',
     accentColor: '#e0b23a',
     segments: [
-      { color: '#0a0a0a', pattern: 'gloss' },
-      { color: '#1e2a4a', pattern: 'gloss' },
-      { color: '#0a0a0a', pattern: 'gloss' },
-      { color: '#f3e4c6', pattern: 'shaft' },
+      { color: '#0e1015', grainColor: '#2b3140', pattern: 'gloss', specular: 0.92 },
+      { color: '#1d2b4f', grainColor: '#364d87', pattern: 'gloss', specular: 0.55 },
+      { color: '#0e1015', grainColor: '#2b3140', pattern: 'gloss', specular: 0.92 },
+      { color: '#f3e4c6', grainColor: '#dcc79f', pattern: 'shaft', specular: 0.6 },
     ],
     wrapStyle: 'leather',
     inlay: 'spear',
     inlayColor: '#e0b23a',
     ringColor: '#e0b23a',
-    tipColor: '#3b6ea5',
+    tipColor: '#2f6699',
+    material: { roughness: 0.14, textureStrength: 0.25, highlightColor: '#fef08a' },
   },
+  ...DESIGNED_CUES,
 ];
 
 function makeTable(cfg: {
@@ -376,6 +445,10 @@ function makeTable(cfg: {
   trim: string;
   pocketType: 'drop' | 'net';
   centerLogo?: string;
+  feltNoise?: number;
+  vignette?: number;
+  clothWeave?: number;
+  railSightColor?: string;
 }): RawTableSkin {
   return {
     id: cfg.id,
@@ -384,14 +457,16 @@ function makeTable(cfg: {
     rarity: cfg.rarity,
     tierRank: cfg.tierRank,
     feltPrimary: cfg.felt,
-    feltSecondary: darkenHex(cfg.felt, 0.2),
+    feltSecondary: darkenHex(cfg.felt, 0.22),
     railWoodLight: cfg.wood,
-    railWoodDark: darkenHex(cfg.wood, 0.4),
+    railWoodDark: darkenHex(cfg.wood, 0.42),
     railTrim: cfg.trim,
     pocketType: cfg.pocketType,
     centerLogo: cfg.centerLogo,
-    feltNoise: 0.05,
-    vignette: 0.18,
+    feltNoise: clamp01(cfg.feltNoise ?? 0.06),
+    vignette: clamp01(cfg.vignette ?? 0.2),
+    clothWeave: clamp01(cfg.clothWeave ?? 0.35),
+    railSightColor: cfg.railSightColor ?? lightenHex(cfg.trim, 0.25),
   };
 }
 
@@ -403,31 +478,40 @@ const RAW_TABLE_SKINS: RawTableSkin[] = [
     rarity: 'common',
     tierRank: 1,
     felt: '#145a3a',
-    wood: '#5a321c',
+    wood: '#5e341c',
     trim: '#b8924a',
     pocketType: 'drop',
+    feltNoise: 0.06,
+    vignette: 0.18,
+    clothWeave: 0.32,
   }),
   makeTable({
     id: 'table_navy',
     name: 'Championship Navy',
-    description: 'High-contrast tournament slate blue cloth with dark mahogany rails.',
+    description: 'High-contrast tournament slate-blue cloth with dark mahogany rails.',
     rarity: 'rare',
     tierRank: 1,
-    felt: '#1b3b5f',
-    wood: '#472518',
+    felt: '#193a5e',
+    wood: '#4a2618',
     trim: '#cbd5e1',
     pocketType: 'drop',
+    feltNoise: 0.05,
+    vignette: 0.2,
+    clothWeave: 0.3,
   }),
   makeTable({
     id: 'table_burgundy',
     name: 'Parlor Burgundy',
-    description: 'Classic English club claret felt paired with burnished cherry wood and net pockets.',
+    description: 'Classic club claret baize paired with burnished cherry wood and net pockets.',
     rarity: 'rare',
     tierRank: 2,
-    felt: '#6b1d28',
-    wood: '#5c2c1d',
+    felt: '#691c27',
+    wood: '#612e1d',
     trim: '#d4af37',
     pocketType: 'net',
+    feltNoise: 0.08,
+    vignette: 0.24,
+    clothWeave: 0.45,
   }),
   makeTable({
     id: 'table_arctic',
@@ -435,21 +519,27 @@ const RAW_TABLE_SKINS: RawTableSkin[] = [
     description: 'Cool glacier-blue cloth framed in pale ash rails with brushed silver trim.',
     rarity: 'rare',
     tierRank: 3,
-    felt: '#6fa8c7',
-    wood: '#d9c9a8',
-    trim: '#f8fafc',
+    felt: '#6aa4c4',
+    wood: '#dac9a8',
+    trim: '#e2e8f0',
     pocketType: 'drop',
+    feltNoise: 0.05,
+    vignette: 0.16,
+    clothWeave: 0.28,
   }),
   makeTable({
     id: 'table_plum',
     name: 'Velvet Plum',
-    description: 'Deep aubergine baize paired with blackened ebony rails and gold hardware.',
+    description: 'Deep aubergine baize paired with dark ebonized rails and gold hardware.',
     rarity: 'rare',
     tierRank: 4,
-    felt: '#4a2357',
-    wood: '#1a1210',
+    felt: '#492256',
+    wood: '#1c1412',
     trim: '#d4af37',
     pocketType: 'drop',
+    feltNoise: 0.08,
+    vignette: 0.26,
+    clothWeave: 0.45,
   }),
   makeTable({
     id: 'table_charcoal',
@@ -457,10 +547,13 @@ const RAW_TABLE_SKINS: RawTableSkin[] = [
     description: 'Low-glare charcoal tournament worsted cloth with smoked oak trim.',
     rarity: 'epic',
     tierRank: 1,
-    felt: '#2a333d',
-    wood: '#3f352e',
+    felt: '#27303a',
+    wood: '#40352e',
     trim: '#94a3b8',
     pocketType: 'drop',
+    feltNoise: 0.05,
+    vignette: 0.24,
+    clothWeave: 0.3,
   }),
   makeTable({
     id: 'table_camel',
@@ -468,10 +561,13 @@ const RAW_TABLE_SKINS: RawTableSkin[] = [
     description: 'Warm sand-toned championship baize with dark espresso walnut rails.',
     rarity: 'epic',
     tierRank: 2,
-    felt: '#7d6342',
+    felt: '#7e6443',
     wood: '#3d2518',
     trim: '#e2c07d',
     pocketType: 'drop',
+    feltNoise: 0.07,
+    vignette: 0.2,
+    clothWeave: 0.4,
   }),
   makeTable({
     id: 'table_crimson',
@@ -479,10 +575,13 @@ const RAW_TABLE_SKINS: RawTableSkin[] = [
     description: 'Rich scarlet cloth with warm teakwood rails and woven cord pocket nets.',
     rarity: 'epic',
     tierRank: 3,
-    felt: '#a3202b',
-    wood: '#b5733a',
-    trim: '#f5deb3',
+    felt: '#9f202a',
+    wood: '#b37138',
+    trim: '#eed8ae',
     pocketType: 'net',
+    feltNoise: 0.07,
+    vignette: 0.22,
+    clothWeave: 0.38,
   }),
   makeTable({
     id: 'table_grand_final',
@@ -490,12 +589,16 @@ const RAW_TABLE_SKINS: RawTableSkin[] = [
     description: 'Signature deep teal championship cloth emblazoned with the Mayor Cup emblem.',
     rarity: 'legendary',
     tierRank: 1,
-    felt: '#0f6a6a',
-    wood: '#4a2a17',
+    felt: '#0e6666',
+    wood: '#4c2b18',
     trim: '#e0b23a',
     pocketType: 'drop',
     centerLogo: 'MAYOR CUP',
+    feltNoise: 0.04,
+    vignette: 0.22,
+    clothWeave: 0.28,
   }),
+  ...DESIGNED_TABLES,
 ];
 
 function makeBallColors(
@@ -517,28 +620,32 @@ const RAW_BALL_SET_SKINS: RawBallSetSkin[] = [
   {
     id: 'balls_classic',
     name: 'Classic Phenolic',
-    description: 'Standard regulation tournament colors with crisp ivory number badges.',
+    description: 'Regulation tournament resin colors with warm ivory number medallions.',
     rarity: 'common',
     tierRank: 1,
     finish: 'gloss',
     numberFont: 'sans',
     cueBallMark: 'none',
-    cueBallColor: '#f6f3ea',
-    numberBadgeBg: '#f6f3ea',
+    cueBallColor: '#f5f1e6',
+    numberBadgeBg: '#f5f1e6',
+    badgeShadowColor: '#d6cebe',
+    glossStrength: 0.72,
     stripeBandWidth: 0.56,
-    colors: makeBallColors(['#e0a916', '#1d4ed8', '#c8232c', '#5b21b6', '#d95b16', '#15803d', '#7f1d1d', '#18181b']),
+    colors: makeBallColors(['#e0a916', '#1d4ed8', '#c8232c', '#5b21b6', '#d95b16', '#15803d', '#7f1d1d', '#16171a']),
   },
   {
     id: 'balls_tv_pro',
     name: 'Broadcast Pro',
-    description: 'High-contrast television set with vibrant magenta 4 and salmon 7.',
+    description: 'High-contrast television set with vibrant magenta 4 and warm-white resin.',
     rarity: 'rare',
     tierRank: 1,
     finish: 'gloss',
     numberFont: 'sans',
     cueBallMark: 'none',
-    cueBallColor: '#ffffff',
-    numberBadgeBg: '#ffffff',
+    cueBallColor: '#f8fafc',
+    numberBadgeBg: '#f8fafc',
+    badgeShadowColor: '#cbd5e1',
+    glossStrength: 0.82,
     stripeBandWidth: 0.56,
     colors: makeBallColors(['#eab308', '#2563eb', '#dc2626', '#a21caf', '#ea580c', '#16a34a', '#9f3b26', '#111827']),
   },
@@ -551,24 +658,28 @@ const RAW_BALL_SET_SKINS: RawBallSetSkin[] = [
     finish: 'matte',
     numberFont: 'sans',
     cueBallMark: 'none',
-    cueBallColor: '#fbfaf6',
-    numberBadgeBg: '#fbfaf6',
+    cueBallColor: '#f8f5ee',
+    numberBadgeBg: '#f8f5ee',
+    badgeShadowColor: '#dfd7c8',
+    glossStrength: 0.25,
     stripeBandWidth: 0.56,
-    colors: makeBallColors(['#f6d77a', '#93b4f2', '#f2a1a1', '#c3a6ef', '#f7b98a', '#9fdcb4', '#d6a49a', '#3b3b46']),
+    colors: makeBallColors(['#f2d274', '#8eb0ee', '#eb9c9c', '#bea0eb', '#f2b485', '#98d4ad', '#d19f95', '#383842']),
   },
   {
     id: 'balls_matte_studio',
     name: 'Matte Studio',
-    description: 'Satin anti-glare studio finish tuned for high-visibility under parlor lights.',
+    description: 'Satin anti-glare studio finish tuned for clean visibility under overhead lights.',
     rarity: 'rare',
     tierRank: 3,
     finish: 'matte',
     numberFont: 'sans',
     cueBallMark: 'none',
-    cueBallColor: '#f2f0ea',
-    numberBadgeBg: '#f2f0ea',
+    cueBallColor: '#f2efe8',
+    numberBadgeBg: '#f2efe8',
+    badgeShadowColor: '#d4cec2',
+    glossStrength: 0.3,
     stripeBandWidth: 0.56,
-    colors: makeBallColors(['#d9a520', '#3a5ba8', '#c0392b', '#6b4c9a', '#d0702c', '#2f8a57', '#8a3a2a', '#222222']),
+    colors: makeBallColors(['#d9a520', '#3a5ba8', '#c0392b', '#6b4c9a', '#d0702c', '#2f8a57', '#8a3a2a', '#202124']),
   },
   {
     id: 'balls_vintage',
@@ -581,6 +692,8 @@ const RAW_BALL_SET_SKINS: RawBallSetSkin[] = [
     cueBallMark: 'none',
     cueBallColor: '#ebe2cc',
     numberBadgeBg: '#ebe2cc',
+    badgeShadowColor: '#c9bea3',
+    glossStrength: 0.32,
     stripeBandWidth: 0.56,
     colors: makeBallColors(['#c6922c', '#2b4c7e', '#9e2a2b', '#5a3d6b', '#b85c28', '#2d6a4f', '#6b2d26', '#23201e']),
   },
@@ -594,8 +707,10 @@ const RAW_BALL_SET_SKINS: RawBallSetSkin[] = [
     numberFont: 'sans',
     badgeRing: '#c9a227',
     cueBallMark: 'none',
-    cueBallColor: '#fdfbf7',
-    numberBadgeBg: '#fdfbf7',
+    cueBallColor: '#faf7f0',
+    numberBadgeBg: '#faf7f0',
+    badgeShadowColor: '#dfd3b1',
+    glossStrength: 0.88,
     stripeBandWidth: 0.56,
     colors: makeBallColors(['#e8b94a', '#4867c9', '#d64554', '#8a5fd0', '#ec8a4a', '#3aa06b', '#a04a3a', '#1a1a24']),
   },
@@ -608,11 +723,14 @@ const RAW_BALL_SET_SKINS: RawBallSetSkin[] = [
     finish: 'metallic',
     numberFont: 'mono',
     cueBallMark: 'red-dot',
-    cueBallColor: '#f1f3f5',
-    numberBadgeBg: '#f1f3f5',
+    cueBallColor: '#eef1f5',
+    numberBadgeBg: '#eef1f5',
+    badgeShadowColor: '#b8c2cf',
+    glossStrength: 0.95,
     stripeBandWidth: 0.56,
-    colors: makeBallColors(['#c9a227', '#2e5aa8', '#b8323a', '#6a3fa0', '#c9692a', '#2a8550', '#80322a', '#0e0e12']),
+    colors: makeBallColors(['#c9a227', '#2e5aa8', '#b8323a', '#6a3fa0', '#c9692a', '#2a8550', '#80322a', '#101218']),
   },
+  ...DESIGNED_BALL_SETS,
 ];
 
 function countByRarity<T extends { rarity: Rarity }>(items: readonly T[]): Record<Rarity, number> {
@@ -633,10 +751,6 @@ export type AnySkin =
   | RawTableSkin
   | RawBallSetSkin;
 
-/**
- * Formula-driven price computation for any cue, table, or ball set skin.
- * Recomputes automatically from ECONOMY_CONFIG when called.
- */
 export function getPrice(skin: AnySkin): number {
   const rarity: Rarity = skin.rarity ?? 'common';
   const tierRank = skin.tierRank ?? 1;
@@ -679,14 +793,39 @@ function attachComputedPrice<T extends object>(target: T, source: AnySkin): T & 
 }
 
 export function migrateCueSkin(skin: RawCueSkin | CueSkin): Required<CueSkin> {
-  const segments: [CueSegment, CueSegment, CueSegment, CueSegment] = skin.segments ?? [
+  const rawSegments: [CueSegment, CueSegment, CueSegment, CueSegment] = skin.segments ?? [
     { color: skin.buttColor, pattern: 'wood' },
     { color: skin.wrapColor, pattern: 'wood' },
     { color: skin.buttColor, pattern: 'wood' },
     { color: skin.shaftColor, pattern: 'shaft' },
   ];
-  const migrated = {
-    ...skin,
+
+  const segments: [CueSegment, CueSegment, CueSegment, CueSegment] = [
+    {
+      ...rawSegments[0],
+      grainColor: rawSegments[0].grainColor ?? darkenHex(rawSegments[0].color, 0.35),
+      specular: rawSegments[0].specular ?? 0.45,
+    },
+    {
+      ...rawSegments[1],
+      grainColor: rawSegments[1].grainColor ?? lightenHex(rawSegments[1].color, 0.25),
+      specular: rawSegments[1].specular ?? 0.3,
+    },
+    {
+      ...rawSegments[2],
+      grainColor: rawSegments[2].grainColor ?? darkenHex(rawSegments[2].color, 0.35),
+      specular: rawSegments[2].specular ?? 0.45,
+    },
+    {
+      ...rawSegments[3],
+      grainColor: rawSegments[3].grainColor ?? darkenHex(rawSegments[3].color, 0.12),
+      specular: rawSegments[3].specular ?? 0.5,
+    },
+  ];
+
+  const migrated: Required<CueSkin> = {
+    ...(skin as CueSkin),
+    price: 0,
     rarity: skin.rarity ?? 'common',
     tierRank: skin.tierRank ?? 1,
     segments,
@@ -694,9 +833,15 @@ export function migrateCueSkin(skin: RawCueSkin | CueSkin): Required<CueSkin> {
     inlay: skin.inlay ?? 'dot',
     inlayColor: skin.inlayColor ?? skin.accentColor,
     ringColor: skin.ringColor ?? skin.accentColor,
-    tipColor: skin.tipColor ?? '#3b6ea5',
+    tipColor: skin.tipColor ?? '#2f6699',
+    material: skin.material ?? {
+      roughness: 0.35,
+      textureStrength: 0.32,
+      highlightColor: lightenHex(skin.accentColor, 0.35),
+    },
+    segmentPatterns: skin.segmentPatterns ?? [null, null, null],
   };
-  return attachComputedPrice(migrated, skin) as Required<CueSkin>;
+  return attachComputedPrice(migrated, skin);
 }
 
 export function migrateTableSkin(skin: RawTableSkin | TableClothSkin): TableClothSkin & {
@@ -705,46 +850,46 @@ export function migrateTableSkin(skin: RawTableSkin | TableClothSkin): TableClot
   pocketType: 'drop' | 'net';
   feltNoise: number;
   vignette: number;
+  clothWeave: number;
+  railSightColor: string;
 } {
+  const trim = skin.railTrim ?? '#b8924a';
   const migrated = {
     ...skin,
     rarity: skin.rarity ?? 'common',
     tierRank: skin.tierRank ?? 1,
     pocketType: skin.pocketType ?? 'drop',
-    feltNoise: skin.feltNoise ?? 0.05,
-    vignette: skin.vignette ?? 0.18,
+    feltNoise: skin.feltNoise ?? 0.06,
+    vignette: skin.vignette ?? 0.2,
+    clothWeave: skin.clothWeave ?? 0.35,
+    railSightColor: skin.railSightColor ?? lightenHex(trim, 0.25),
   };
-  return attachComputedPrice(migrated, skin) as TableClothSkin & {
-    rarity: Rarity;
-    tierRank: number;
-    pocketType: 'drop' | 'net';
-    feltNoise: number;
-    vignette: number;
-  };
+  return attachComputedPrice(migrated, skin);
 }
 
 export function migrateBallSetSkin(skin: RawBallSetSkin | BallSetSkin): BallSetSkin & {
   rarity: Rarity;
   tierRank: number;
-  finish: 'gloss' | 'matte' | 'pearl' | 'metallic';
+  finish: BallFinish;
   numberFont: 'sans' | 'mono';
   cueBallMark: 'none' | 'red-dot';
+  glossStrength: number;
+  badgeShadowColor: string;
 } {
+  const finish: BallFinish = skin.finish ?? 'gloss';
+  const defaultGloss =
+    finish === 'metallic' ? 0.92 : finish === 'pearl' ? 0.85 : finish === 'gloss' ? 0.72 : 0.28;
   const migrated = {
     ...skin,
     rarity: skin.rarity ?? 'common',
     tierRank: skin.tierRank ?? 1,
-    finish: skin.finish ?? 'gloss',
+    finish,
     numberFont: skin.numberFont ?? 'sans',
     cueBallMark: skin.cueBallMark ?? 'none',
+    glossStrength: skin.glossStrength ?? defaultGloss,
+    badgeShadowColor: skin.badgeShadowColor ?? darkenHex(skin.numberBadgeBg, 0.16),
   };
-  return attachComputedPrice(migrated, skin) as BallSetSkin & {
-    rarity: Rarity;
-    tierRank: number;
-    finish: 'gloss' | 'matte' | 'pearl' | 'metallic';
-    numberFont: 'sans' | 'mono';
-    cueBallMark: 'none' | 'red-dot';
-  };
+  return attachComputedPrice(migrated, skin);
 }
 
 export function migrateSkin(skin: RawCueSkin | CueSkin): Required<CueSkin>;
@@ -756,15 +901,19 @@ export function migrateSkin(
   pocketType: 'drop' | 'net';
   feltNoise: number;
   vignette: number;
+  clothWeave: number;
+  railSightColor: string;
 };
 export function migrateSkin(
   skin: RawBallSetSkin | BallSetSkin
 ): BallSetSkin & {
   rarity: Rarity;
   tierRank: number;
-  finish: 'gloss' | 'matte' | 'pearl' | 'metallic';
+  finish: BallFinish;
   numberFont: 'sans' | 'mono';
   cueBallMark: 'none' | 'red-dot';
+  glossStrength: number;
+  badgeShadowColor: string;
 };
 export function migrateSkin(
   skin: AnySkin

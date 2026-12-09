@@ -20,6 +20,9 @@ import {
   migrateTableSkin,
 } from '../data/skins';
 import type { WorldTableSkin } from '../data/worldTables';
+import { getBallTexture, getCueTexture, getTableTexture } from '../data/skinTextures';
+import { renderCarvingCanvas, renderPatternCanvas } from '../data/designPatterns';
+import { getBallFillTexture, type DesignedBallSet } from '../data/ballDesigns';
 
 export function createSeededRng(seed: number): () => number {
   let s = Math.abs(Math.floor(seed)) % 233280;
@@ -70,6 +73,147 @@ export const CUE_SPRITE_TIP_X = 352;
 
 const cueSpriteCache = new Map<string, HTMLCanvasElement>();
 
+function hexToRgba(hex: string, alpha: number): string {
+  const clean = hex.replace('#', '');
+  const full =
+    clean.length === 3
+      ? clean
+          .split('')
+          .map((c) => c + c)
+          .join('')
+      : clean;
+  const num = parseInt(full, 16);
+  if (Number.isNaN(num)) return `rgba(255, 255, 255, ${alpha})`;
+  const r = (num >> 16) & 255;
+  const g = (num >> 8) & 255;
+  const b = num & 255;
+  return `rgba(${r}, ${g}, ${b}, ${alpha})`;
+}
+
+function drawCueWoodGrain(
+  ctx: CanvasRenderingContext2D,
+  x0: number,
+  x1: number,
+  halfMax: number,
+  yCenter: number,
+  tex: ReturnType<typeof getCueTexture>,
+  grainColor: string,
+  rng: () => number
+): void {
+  const span = x1 - x0;
+  const lines = Math.max(2, Math.round(tex.grainScale));
+  ctx.strokeStyle = grainColor;
+  ctx.lineWidth = 0.45;
+  for (let k = 0; k < lines; k++) {
+    const yy =
+      yCenter - halfMax + (lines === 1 ? 0 : (k / (lines - 1)) * halfMax * 2) +
+      (rng() - 0.5) * 1.2;
+    const wob = Math.max(0.4, halfMax * 0.9 * tex.grainWobble);
+    ctx.globalAlpha = tex.grainContrast * (0.3 + rng() * 0.5);
+    ctx.beginPath();
+    ctx.moveTo(x0, yy);
+    ctx.bezierCurveTo(
+      x0 + span / 3,
+      yy + (rng() - 0.5) * wob,
+      x0 + (2 * span) / 3,
+      yy + (rng() - 0.5) * wob,
+      x1,
+      yy + (rng() - 0.5) * wob * 0.5
+    );
+    ctx.stroke();
+  }
+  ctx.globalAlpha = 1;
+}
+
+function drawCueBurl(
+  ctx: CanvasRenderingContext2D,
+  x0: number,
+  x1: number,
+  halfMax: number,
+  yCenter: number,
+  tex: ReturnType<typeof getCueTexture>,
+  grainColor: string,
+  rng: () => number
+): void {
+  const span = x1 - x0;
+  const scale = tex.patternScale;
+  const count = Math.max(12, Math.round(42 * scale));
+  ctx.fillStyle = grainColor;
+  for (let k = 0; k < count; k++) {
+    ctx.globalAlpha = tex.grainContrast * (0.25 + rng() * 0.45);
+    ctx.beginPath();
+    ctx.ellipse(
+      x0 + rng() * span,
+      yCenter - halfMax + rng() * halfMax * 2,
+      (1 + rng() * 2.1) * scale,
+      (0.6 + rng() * 1.1) * scale,
+      rng() * Math.PI,
+      0,
+      Math.PI * 2
+    );
+    ctx.fill();
+  }
+  ctx.globalAlpha = 1;
+}
+
+function drawCueCarbon(
+  ctx: CanvasRenderingContext2D,
+  x0: number,
+  x1: number,
+  halfMax: number,
+  yCenter: number,
+  tex: ReturnType<typeof getCueTexture>
+): void {
+  const scale = Math.max(0.4, tex.patternScale);
+  const step = Math.max(1.5, 3 / scale);
+  const length = 16 * scale;
+  ctx.strokeStyle = `rgba(255, 255, 255, ${0.05 + tex.grainContrast * 0.09})`;
+  ctx.lineWidth = 0.85;
+  for (let k = x0 - length; k < x1; k += step) {
+    ctx.beginPath();
+    ctx.moveTo(k, yCenter - 8);
+    ctx.lineTo(k + length, yCenter + 8);
+    ctx.stroke();
+  }
+  ctx.strokeStyle = `rgba(0, 0, 0, ${0.08 + tex.grainContrast * 0.08})`;
+  for (let k = x0 - length; k < x1; k += step * 2) {
+    ctx.beginPath();
+    ctx.moveTo(k + length * 0.75, yCenter - 8);
+    ctx.lineTo(k, yCenter + 8);
+    ctx.stroke();
+  }
+}
+
+function drawCuePearl(
+  ctx: CanvasRenderingContext2D,
+  x0: number,
+  x1: number,
+  halfMax: number,
+  yCenter: number,
+  tex: ReturnType<typeof getCueTexture>,
+  rng: () => number
+): void {
+  const span = x1 - x0;
+  const tints = tex.iridescence
+    ? [hexToRgba(tex.iridescence[0], 0.5), hexToRgba(tex.iridescence[1], 0.5), 'rgba(204, 251, 241, 0.45)']
+    : ['rgba(199, 210, 254, 0.5)', 'rgba(253, 230, 255, 0.5)', 'rgba(204, 251, 241, 0.5)'];
+  const count = Math.max(10, Math.round(25 * tex.patternScale));
+  for (let k = 0; k < count; k++) {
+    ctx.fillStyle = tints[k % 3];
+    ctx.beginPath();
+    ctx.ellipse(
+      x0 + rng() * span,
+      yCenter - halfMax + rng() * halfMax * 2,
+      3 + rng() * 5,
+      1 + rng() * 2,
+      0,
+      0,
+      Math.PI * 2
+    );
+    ctx.fill();
+  }
+}
+
 function drawCueSegmentPattern(
   ctx: CanvasRenderingContext2D,
   x0: number,
@@ -77,76 +221,66 @@ function drawCueSegmentPattern(
   halfMax: number,
   yCenter: number,
   pattern: CuePattern,
+  tex: ReturnType<typeof getCueTexture>,
+  grainColor: string,
   rng: () => number
 ): void {
-  const span = x1 - x0;
   if (pattern === 'wood' || pattern === 'shaft') {
-    ctx.strokeStyle = 'rgba(0, 0, 0, 0.12)';
-    ctx.lineWidth = 0.65;
-    for (let k = 0; k < 6; k++) {
-      const yy = yCenter - halfMax + rng() * halfMax * 2;
-      ctx.beginPath();
-      ctx.moveTo(x0, yy);
-      ctx.bezierCurveTo(
-        x0 + span / 3,
-        yy + rng() * 3 - 1.5,
-        x0 + (2 * span) / 3,
-        yy - rng() * 3 + 1.5,
-        x1,
-        yy
-      );
-      ctx.stroke();
-    }
+    drawCueWoodGrain(ctx, x0, x1, halfMax, yCenter, tex, grainColor, rng);
   } else if (pattern === 'burl') {
-    for (let k = 0; k < 42; k++) {
-      ctx.fillStyle = 'rgba(40, 20, 5, 0.35)';
-      ctx.beginPath();
-      ctx.ellipse(
-        x0 + rng() * span,
-        yCenter - halfMax + rng() * halfMax * 2,
-        1 + rng() * 2.1,
-        0.6 + rng() * 1.1,
-        rng() * Math.PI,
-        0,
-        Math.PI * 2
-      );
-      ctx.fill();
-    }
+    drawCueBurl(ctx, x0, x1, halfMax, yCenter, tex, grainColor, rng);
   } else if (pattern === 'carbon' || pattern === 'carbonshaft') {
-    ctx.strokeStyle = 'rgba(255, 255, 255, 0.085)';
-    ctx.lineWidth = 0.85;
-    for (let k = x0 - 20; k < x1; k += 3) {
-      ctx.beginPath();
-      ctx.moveTo(k, yCenter - 8);
-      ctx.lineTo(k + 16, yCenter + 8);
-      ctx.stroke();
-    }
-    ctx.strokeStyle = 'rgba(0, 0, 0, 0.14)';
-    for (let k = x0 - 18; k < x1; k += 6) {
-      ctx.beginPath();
-      ctx.moveTo(k + 12, yCenter - 8);
-      ctx.lineTo(k, yCenter + 8);
-      ctx.stroke();
-    }
+    drawCueCarbon(ctx, x0, x1, halfMax, yCenter, tex);
   } else if (pattern === 'pearl') {
-    const tints = [
-      'rgba(199, 210, 254, 0.5)',
-      'rgba(253, 230, 255, 0.5)',
-      'rgba(204, 251, 241, 0.5)',
-    ];
-    for (let k = 0; k < 25; k++) {
-      ctx.fillStyle = tints[k % 3];
-      ctx.beginPath();
-      ctx.ellipse(
-        x0 + rng() * span,
-        yCenter - halfMax + rng() * halfMax * 2,
-        3 + rng() * 5,
-        1 + rng() * 2,
-        0,
-        0,
-        Math.PI * 2
-      );
-      ctx.fill();
+    drawCuePearl(ctx, x0, x1, halfMax, yCenter, tex, rng);
+  }
+}
+
+function drawCueCylinderShade(
+  ctx: CanvasRenderingContext2D,
+  x0: number,
+  x1: number,
+  h0: number,
+  h1: number,
+  yCenter: number,
+  tex: ReturnType<typeof getCueTexture>,
+  specular: number
+): void {
+  const hMax = Math.max(h0, h1);
+  const top = yCenter - hMax;
+  const bot = yCenter + hMax;
+  const height = bot - top;
+
+  const shade = tex.edgeShade;
+  const edgeGrad = ctx.createLinearGradient(0, top, 0, bot);
+  edgeGrad.addColorStop(0, `rgba(0, 0, 0, ${0.4 * shade})`);
+  edgeGrad.addColorStop(0.16, 'rgba(0, 0, 0, 0)');
+  edgeGrad.addColorStop(0.5, 'rgba(0, 0, 0, 0)');
+  edgeGrad.addColorStop(0.82, 'rgba(0, 0, 0, 0)');
+  edgeGrad.addColorStop(1, `rgba(0, 0, 0, ${0.62 * shade})`);
+  ctx.fillStyle = edgeGrad;
+  ctx.fillRect(x0, top, x1 - x0, height);
+
+  const gloss = Math.min(1, tex.gloss * (0.4 + specular) * 1.3);
+  if (gloss > 0.03) {
+    const bandH = Math.max(0.8, height * tex.glossWidth * 0.55);
+    const bandY = top + height * 0.27;
+    const bg = ctx.createLinearGradient(0, bandY - bandH * 0.5, 0, bandY + bandH * 0.5);
+    bg.addColorStop(0, 'rgba(255, 255, 255, 0)');
+    bg.addColorStop(0.5, `rgba(255, 255, 255, ${0.55 * gloss})`);
+    bg.addColorStop(1, 'rgba(255, 255, 255, 0)');
+    ctx.fillStyle = bg;
+    ctx.fillRect(x0, bandY - bandH * 0.5, x1 - x0, bandH);
+
+    if (tex.clearcoat) {
+      const cH = bandH * 1.9;
+      const cY = top + height * 0.17;
+      const cg = ctx.createLinearGradient(0, cY - cH * 0.5, 0, cY + cH * 0.5);
+      cg.addColorStop(0, 'rgba(255, 255, 255, 0)');
+      cg.addColorStop(0.5, `rgba(255, 255, 255, ${0.18 * gloss})`);
+      cg.addColorStop(1, 'rgba(255, 255, 255, 0)');
+      ctx.fillStyle = cg;
+      ctx.fillRect(x0, cY - cH * 0.5, x1 - x0, cH);
     }
   }
 }
@@ -160,6 +294,7 @@ export function getCueSprite(rawSkin: CueSkin, dpr?: number): HTMLCanvasElement 
 
   const { canvas, ctx } = createCanvas(CUE_SPRITE_WIDTH, CUE_SPRITE_HEIGHT, d);
   const y = CUE_SPRITE_HEIGHT / 2;
+  const tex = getCueTexture(skin.id);
 
   // Segment taper bands: butt 14px -> tip 6px (half-widths 7 -> 3)
   const bounds: Array<[number, number, number, number]> = [
@@ -184,49 +319,89 @@ export function getCueSprite(rawSkin: CueSkin, dpr?: number): HTMLCanvasElement 
     ctx.fill();
     ctx.clip();
 
-    drawCueSegmentPattern(ctx, x0, x1, Math.max(h0, h1), y, seg.pattern, rng);
+    const hMax = Math.max(h0, h1);
+    const segmentSpec = skin.segmentPatterns?.[idx] ?? null;
 
-    // Wrap pattern inside wrap zone (segment 1)
-    if (idx === 1) {
-      if (skin.wrapStyle === 'linen' || skin.wrapStyle === 'rubber') {
-        ctx.strokeStyle =
-          skin.wrapStyle === 'rubber' ? 'rgba(255, 255, 255, 0.14)' : 'rgba(255, 255, 255, 0.1)';
-        ctx.lineWidth = skin.wrapStyle === 'rubber' ? 1 : 0.75;
-        const step = skin.wrapStyle === 'rubber' ? 2.5 : 2;
-        for (let k = x0 - 4; k < x1; k += step) {
-          ctx.beginPath();
-          ctx.moveTo(k, y - 8);
-          ctx.lineTo(k + 4, y + 8);
-          ctx.stroke();
-        }
-      } else if (skin.wrapStyle === 'leather') {
-        ctx.strokeStyle = 'rgba(255, 255, 255, 0.24)';
-        ctx.lineWidth = 0.85;
-        ctx.setLineDash([2, 2]);
-        ctx.beginPath();
-        ctx.moveTo(x0, y);
-        ctx.lineTo(x1, y);
-        ctx.stroke();
-        ctx.setLineDash([]);
-      } else if (skin.wrapStyle === 'irish') {
-        ctx.fillStyle = skin.ringColor;
-        for (let k = x0; k < x1; k += 7) {
-          ctx.beginPath();
-          ctx.moveTo(k, y - 8);
-          ctx.lineTo(k + 2.5, y - 8);
-          ctx.lineTo(k + 6.5, y + 8);
-          ctx.lineTo(k + 4, y + 8);
-          ctx.closePath();
-          ctx.fill();
+    if (segmentSpec) {
+      // Painted 1024x64 strip drawn along the segment, replacing the base wood/gloss texture.
+      const strip = renderPatternCanvas(segmentSpec, 1024, 64);
+      ctx.drawImage(
+        strip as CanvasImageSource,
+        0,
+        0,
+        1024,
+        64,
+        x0,
+        y - hMax,
+        x1 - x0,
+        hMax * 2
+      );
+    } else {
+      drawCueSegmentPattern(ctx, x0, x1, hMax, y, seg.pattern, tex, seg.grainColor ?? '#000000', rng);
+
+      // Wrap pattern inside wrap zone (segment 1)
+      if (idx === 1) {
+        const weave = tex.wrapWeave;
+        if (skin.wrapStyle === 'linen' || skin.wrapStyle === 'rubber') {
+          ctx.strokeStyle =
+            skin.wrapStyle === 'rubber'
+              ? `rgba(255, 255, 255, ${0.08 + weave * 0.18})`
+              : `rgba(255, 255, 255, ${0.05 + weave * 0.14})`;
+          ctx.lineWidth = skin.wrapStyle === 'rubber' ? 1 : 0.75;
+          const step = Math.max(1.2, (skin.wrapStyle === 'rubber' ? 2.5 : 2) * (1.4 - weave * 0.6));
+          for (let k = x0 - 4; k < x1; k += step) {
+            ctx.beginPath();
+            ctx.moveTo(k, y - 8);
+            ctx.lineTo(k + 4, y + 8);
+            ctx.stroke();
+          }
+          if (skin.wrapStyle === 'linen' && weave > 0.35) {
+            ctx.strokeStyle = `rgba(0, 0, 0, ${0.06 + weave * 0.1})`;
+            for (let k = x0 - 4; k < x1; k += step * 2) {
+              ctx.beginPath();
+              ctx.moveTo(k + 4, y - 8);
+              ctx.lineTo(k, y + 8);
+              ctx.stroke();
+            }
+          }
+        } else if (skin.wrapStyle === 'leather') {
+          ctx.strokeStyle = tex.wrapStitch ?? `rgba(255, 255, 255, ${0.1 + weave * 0.28})`;
+          ctx.lineWidth = 0.85;
+          ctx.setLineDash([2, 2]);
+          for (const row of [y - hMax * 0.28, y + hMax * 0.28]) {
+            ctx.beginPath();
+            ctx.moveTo(x0, row);
+            ctx.lineTo(x1, row);
+            ctx.stroke();
+          }
+          ctx.setLineDash([]);
+        } else if (skin.wrapStyle === 'irish') {
+          ctx.fillStyle = skin.ringColor;
+          for (let k = x0; k < x1; k += 7) {
+            ctx.beginPath();
+            ctx.moveTo(k, y - 8);
+            ctx.lineTo(k + 2.5, y - 8);
+            ctx.lineTo(k + 6.5, y + 8);
+            ctx.lineTo(k + 4, y + 8);
+            ctx.closePath();
+            ctx.fill();
+          }
         }
       }
     }
 
-    // Top highlight + bottom cylindrical shadow
-    ctx.fillStyle = `rgba(255, 255, 255, ${seg.pattern === 'gloss' ? 0.35 : 0.18})`;
-    ctx.fillRect(x0, y - h0, x1 - x0, 1.8);
-    ctx.fillStyle = 'rgba(0, 0, 0, 0.2)';
-    ctx.fillRect(x0, y + h1 - 1.7, x1 - x0, 2.5);
+    // Pearl iridescence hue shift across the segment
+    if (tex.iridescence && (seg.pattern === 'pearl' || seg.pattern === 'gloss')) {
+      const irid = ctx.createLinearGradient(x0, y - hMax, x1, y + hMax);
+      irid.addColorStop(0, hexToRgba(tex.iridescence[0], 0.32));
+      irid.addColorStop(0.5, 'rgba(255, 255, 255, 0)');
+      irid.addColorStop(1, hexToRgba(tex.iridescence[1], 0.32));
+      ctx.fillStyle = irid;
+      ctx.fillRect(x0, y - hMax, x1 - x0, hMax * 2);
+    }
+
+    // Cylinder edge shading, gloss highlight band and clearcoat
+    drawCueCylinderShade(ctx, x0, x1, h0, h1, y, tex, seg.specular ?? 0.5);
     ctx.restore();
   });
 
@@ -277,11 +452,31 @@ export function getCueSprite(rawSkin: CueSkin, dpr?: number): HTMLCanvasElement 
     }
   }
 
-  // Accent rings at wrap & forearm joints
+  // Accent ring at wrap & forearm joint
   ctx.fillStyle = skin.ringColor;
-  ctx.fillRect(109, y - 6.5, 2.5, 13);
   ctx.fillRect(167, y - 6.0, 2.5, 12);
-  ctx.fillRect(199, y - 5.4, 2.5, 10.8);
+
+  // Metallic joint rings (steel / brass) at the primary joints
+  if (tex.jointRing !== 'none') {
+    const ringColors: [string, string, string] =
+      tex.jointRing === 'brass'
+        ? ['#6d5314', '#f4df9a', '#8a6b1f']
+        : ['#4b5563', '#f1f5f9', '#6b7280'];
+    const joints: Array<[number, number, number]> = [
+      [109, 6.5, 13],
+      [198.6, 5.4, 10.8],
+    ];
+    ctx.save();
+    for (const [rx, hh, wh] of joints) {
+      const g = ctx.createLinearGradient(0, y - hh, 0, y + hh);
+      g.addColorStop(0, ringColors[0]);
+      g.addColorStop(0.45, ringColors[1]);
+      g.addColorStop(1, ringColors[2]);
+      ctx.fillStyle = g;
+      ctx.fillRect(rx, y - hh, 2.8, wh);
+    }
+    ctx.restore();
+  }
 
   // Black butt cap (x = 4..8, height 14px)
   ctx.fillStyle = '#222222';
@@ -289,8 +484,8 @@ export function getCueSprite(rawSkin: CueSkin, dpr?: number): HTMLCanvasElement 
   ctx.roundRect(4, y - 7, 4, 14, [2, 0, 0, 2]);
   ctx.fill();
 
-  // White ferrule (x = 345..348)
-  ctx.fillStyle = skin.ferruleColor || '#f8fafc';
+  // Warm ivory ferrule tint (x = 345..348)
+  ctx.fillStyle = tex.ferruleTint;
   ctx.fillRect(345, y - 3.1, 3.2, 6.2);
 
   // Blue chalked tip (x = 348..352)
@@ -345,8 +540,11 @@ export function getFullTableSprite(
   const isWorld = 'isWorldExclusive' in rawSkin && rawSkin.isWorldExclusive;
   const skin = isWorld ? (rawSkin as WorldTableSkin) : migrateTableSkin(rawSkin);
   const worldSkin = isWorld ? (rawSkin as WorldTableSkin) : undefined;
-  const diamondColor = worldSkin?.diamonds ?? skin.railTrim;
-  const feltPattern = worldSkin?.feltPattern ?? 'plain';
+  const tex = getTableTexture(skin.id);
+  const sightColor =
+    tex.diamond === 'none' ? null : worldSkin?.diamonds ?? tex.diamondColor;
+  const diamondColor = sightColor ?? skin.railTrim;
+  const feltPattern = worldSkin?.feltStyle ?? 'plain';
   const railGrain = worldSkin?.railGrain ?? 'walnut';
 
   const key = `${skin.id}@${d}`;
@@ -376,7 +574,8 @@ export function getFullTableSprite(
   ctx.fill();
   ctx.clip();
 
-  // Wood grain lines across rails (adapted by railGrain)
+  // Wood grain lines across rails (adapted by railGrain texture)
+  const grainAmp = 24 * (tex.railGrainScale / 14);
   ctx.strokeStyle =
     railGrain === 'ash'
       ? 'rgba(110, 90, 60, 0.14)'
@@ -384,22 +583,24 @@ export function getFullTableSprite(
       ? 'rgba(255, 255, 255, 0.05)'
       : 'rgba(0, 0, 0, 0.18)';
   ctx.lineWidth = railGrain === 'burl_walnut' ? 1.1 : 1.4;
-  for (let k = 0; k < 44; k++) {
+  const grainLines = Math.round(16 + tex.railGrain * 44);
+  for (let k = 0; k < grainLines; k++) {
     const yy = -RAIL_THICKNESS + rng() * OUTER_HEIGHT;
     ctx.beginPath();
     ctx.moveTo(-RAIL_THICKNESS, yy);
     ctx.quadraticCurveTo(
       TABLE_WIDTH * 0.5,
-      yy + (rng() - 0.5) * 24,
+      yy + (rng() - 0.5) * grainAmp,
       TABLE_WIDTH + RAIL_THICKNESS,
-      yy + (rng() - 0.5) * 10
+      yy + (rng() - 0.5) * grainAmp * 0.4
     );
     ctx.stroke();
   }
 
   if (railGrain === 'burl_walnut') {
     ctx.fillStyle = 'rgba(25, 10, 4, 0.2)';
-    for (let k = 0; k < 36; k++) {
+    const swirls = Math.round(12 + tex.railGrain * 34);
+    for (let k = 0; k < swirls; k++) {
       ctx.beginPath();
       ctx.ellipse(
         -RAIL_THICKNESS + rng() * OUTER_WIDTH,
@@ -414,9 +615,26 @@ export function getFullTableSprite(
     }
   }
 
-  // Top rail sheen (stronger for burl walnut gloss)
-  ctx.fillStyle =
-    railGrain === 'burl_walnut' ? 'rgba(255, 255, 255, 0.22)' : 'rgba(255, 255, 255, 0.12)';
+  // Carved relief strip (1600x64) tiled along all four rails
+  if (skin.railCarving) {
+    const strip = renderCarvingCanvas(skin.railCarving, 1600, 64);
+    const src = strip as CanvasImageSource;
+    const tileH = RAIL_THICKNESS;
+    const drawRail = (tx: number, ty: number, len: number, rot: number) => {
+      ctx.save();
+      ctx.translate(tx, ty);
+      ctx.rotate(rot);
+      ctx.drawImage(src, 0, 0, 1600, 64, 0, 0, len, tileH);
+      ctx.restore();
+    };
+    drawRail(-RAIL_THICKNESS, -RAIL_THICKNESS, OUTER_WIDTH, 0);
+    drawRail(-RAIL_THICKNESS, TABLE_HEIGHT, OUTER_WIDTH, 0);
+    drawRail(0, 0, TABLE_HEIGHT, Math.PI / 2);
+    drawRail(TABLE_WIDTH, TABLE_HEIGHT, TABLE_HEIGHT, -Math.PI / 2);
+  }
+
+  // Top rail sheen scaled by railGloss
+  ctx.fillStyle = `rgba(255, 255, 255, ${0.08 + tex.railGloss * 0.16})`;
   ctx.fillRect(-RAIL_THICKNESS, -RAIL_THICKNESS, OUTER_WIDTH, 6);
   ctx.restore();
 
@@ -455,6 +673,54 @@ export function getFullTableSprite(
   ctx.fillStyle = skin.feltPrimary;
   ctx.fillRect(0, 0, TABLE_WIDTH, TABLE_HEIGHT);
 
+  // Procedural cloth pattern over feltPrimary. Opacity is lowered 40% across the
+  // playing field so the balls stay readable against busy patterns.
+  if (skin.feltPattern) {
+    const cloth = renderPatternCanvas(skin.feltPattern, TABLE_WIDTH, TABLE_HEIGHT);
+    const baseOpacity = skin.feltPattern.opacity ?? 0.5;
+    ctx.save();
+    ctx.globalAlpha = Math.max(0, Math.min(1, baseOpacity * 0.6));
+    ctx.drawImage(
+      cloth as CanvasImageSource,
+      0,
+      0,
+      TABLE_WIDTH,
+      TABLE_HEIGHT,
+      0,
+      0,
+      TABLE_WIDTH,
+      TABLE_HEIGHT
+    );
+    ctx.restore();
+  }
+
+  // Overhead light pool (radial falloff under the parlor lights)
+  if (tex.lightPool > 0.01) {
+    const pool = ctx.createRadialGradient(
+      TABLE_WIDTH * 0.5,
+      TABLE_HEIGHT * 0.5,
+      0,
+      TABLE_WIDTH * 0.5,
+      TABLE_HEIGHT * 0.5,
+      TABLE_WIDTH * tex.lightRadius * 0.62
+    );
+    pool.addColorStop(0, `rgba(255, 255, 255, ${tex.lightPool * 0.1})`);
+    pool.addColorStop(0.55, `rgba(255, 255, 255, ${tex.lightPool * 0.035})`);
+    pool.addColorStop(1, 'rgba(255, 255, 255, 0)');
+    ctx.fillStyle = pool;
+    ctx.fillRect(0, 0, TABLE_WIDTH, TABLE_HEIGHT);
+  }
+
+  // Lighter worn lane along the long axis of the table
+  if (tex.centerWear > 0.01) {
+    const wear = ctx.createLinearGradient(0, 0, 0, TABLE_HEIGHT);
+    wear.addColorStop(0, 'rgba(255, 255, 255, 0)');
+    wear.addColorStop(0.5, `rgba(255, 255, 255, ${tex.centerWear * 0.22})`);
+    wear.addColorStop(1, 'rgba(255, 255, 255, 0)');
+    ctx.fillStyle = wear;
+    ctx.fillRect(0, 0, TABLE_WIDTH, TABLE_HEIGHT);
+  }
+
   const vignetteGrad = ctx.createRadialGradient(
     TABLE_WIDTH * 0.5,
     TABLE_HEIGHT * 0.5,
@@ -486,8 +752,29 @@ export function getFullTableSprite(
     }
   }
 
-  const noiseAmt = skin.feltNoise ?? 0.05;
-  for (let k = 0; k < 2200; k++) {
+  // Cross-hatched cloth weave (threads per 100px)
+  const weaveStep = Math.max(1.5, 100 / Math.max(1, tex.weaveDensity));
+  const weaveAlpha = 0.012 + tex.nap * 0.02;
+  ctx.strokeStyle = `rgba(255, 255, 255, ${weaveAlpha.toFixed(3)})`;
+  ctx.lineWidth = 0.6;
+  for (let x = 0; x < TABLE_WIDTH; x += weaveStep) {
+    ctx.beginPath();
+    ctx.moveTo(x, 0);
+    ctx.lineTo(x, TABLE_HEIGHT);
+    ctx.stroke();
+  }
+  ctx.strokeStyle = `rgba(0, 0, 0, ${(weaveAlpha * 0.8).toFixed(3)})`;
+  for (let yy = 0; yy < TABLE_HEIGHT; yy += weaveStep) {
+    ctx.beginPath();
+    ctx.moveTo(0, yy);
+    ctx.lineTo(TABLE_WIDTH, yy);
+    ctx.stroke();
+  }
+
+  // Nap fuzz noise
+  const noiseAmt = (skin.feltNoise ?? 0.05) * (0.7 + tex.nap * 0.9);
+  const napDots = Math.round(1400 + tex.nap * 1600);
+  for (let k = 0; k < napDots; k++) {
     ctx.fillStyle =
       rng() > 0.5
         ? `rgba(255, 255, 255, ${(noiseAmt * 0.8).toFixed(3)})`
@@ -576,8 +863,8 @@ export function getFullTableSprite(
     ctx.fill();
   }
 
-  // 3px dark cushion shadow strips inside the 4 rails
-  ctx.fillStyle = 'rgba(0, 0, 0, 0.18)';
+  // 3px dark cushion shadow strips inside the 4 rails (cushionShade)
+  ctx.fillStyle = `rgba(0, 0, 0, ${0.08 + tex.cushionShade * 0.3})`;
   ctx.fillRect(0, 0, TABLE_WIDTH, 6);
   ctx.fillRect(0, TABLE_HEIGHT - 6, TABLE_WIDTH, 6);
   ctx.fillRect(0, 0, 6, TABLE_HEIGHT);
@@ -601,45 +888,89 @@ export function getFullTableSprite(
   }
   ctx.restore();
 
-  // 5. Diamonds: 6 per long rail, 2 per short rail, diamond color
-  ctx.save();
-  ctx.fillStyle = diamondColor;
-  const drawDiamond = (cx: number, cy: number, size: number) => {
-    ctx.beginPath();
-    ctx.moveTo(cx, cy - size);
-    ctx.lineTo(cx + size * 0.72, cy);
-    ctx.lineTo(cx, cy + size);
-    ctx.lineTo(cx - size * 0.72, cy);
-    ctx.closePath();
-    ctx.fill();
-  };
+  // 5. Diamond rail sights: 6 per long rail, 2 per short rail
+  if (tex.diamond !== 'none') {
+    ctx.save();
+    const drawDiamond = (cx: number, cy: number, size: number) => {
+      // dark housing so pearl / brass sights read against the wood
+      ctx.beginPath();
+      ctx.moveTo(cx, cy - size - 1.2);
+      ctx.lineTo(cx + size * 0.82, cy);
+      ctx.lineTo(cx, cy + size + 1.2);
+      ctx.lineTo(cx - size * 0.82, cy);
+      ctx.closePath();
+      ctx.fillStyle = 'rgba(0, 0, 0, 0.45)';
+      ctx.fill();
 
-  const topY = -RAIL_THICKNESS * 0.56;
-  const botY = TABLE_HEIGHT + RAIL_THICKNESS * 0.56;
-  for (const f of [1 / 8, 2 / 8, 3 / 8, 5 / 8, 6 / 8, 7 / 8]) {
-    drawDiamond(TABLE_WIDTH * f, topY, 3.8);
-    drawDiamond(TABLE_WIDTH * f, botY, 3.8);
-  }
-  const leftX = -RAIL_THICKNESS * 0.56;
-  const rightX = TABLE_WIDTH + RAIL_THICKNESS * 0.56;
-  for (const f of [0.33, 0.67]) {
-    drawDiamond(leftX, TABLE_HEIGHT * f, 3.8);
-    drawDiamond(rightX, TABLE_HEIGHT * f, 3.8);
-  }
-  ctx.restore();
+      ctx.beginPath();
+      ctx.moveTo(cx, cy - size);
+      ctx.lineTo(cx + size * 0.72, cy);
+      ctx.lineTo(cx, cy + size);
+      ctx.lineTo(cx - size * 0.72, cy);
+      ctx.closePath();
+      ctx.fillStyle = diamondColor;
+      ctx.fill();
 
-  // 6. Pockets (drop vs net mesh)
+      // glossy inset highlight for pearl / brass
+      ctx.beginPath();
+      ctx.moveTo(cx - size * 0.2, cy - size * 0.55);
+      ctx.lineTo(cx + size * 0.25, cy - size * 0.1);
+      ctx.lineTo(cx - size * 0.05, cy + size * 0.15);
+      ctx.closePath();
+      ctx.fillStyle =
+        tex.diamond === 'brass' ? 'rgba(255, 246, 200, 0.7)' : 'rgba(255, 255, 255, 0.75)';
+      ctx.fill();
+    };
+
+    const topY = -RAIL_THICKNESS * 0.56;
+    const botY = TABLE_HEIGHT + RAIL_THICKNESS * 0.56;
+    for (const f of [1 / 8, 2 / 8, 3 / 8, 5 / 8, 6 / 8, 7 / 8]) {
+      drawDiamond(TABLE_WIDTH * f, topY, 3.8);
+      drawDiamond(TABLE_WIDTH * f, botY, 3.8);
+    }
+    const leftX = -RAIL_THICKNESS * 0.56;
+    const rightX = TABLE_WIDTH + RAIL_THICKNESS * 0.56;
+    for (const f of [0.33, 0.67]) {
+      drawDiamond(leftX, TABLE_HEIGHT * f, 3.8);
+      drawDiamond(rightX, TABLE_HEIGHT * f, 3.8);
+    }
+    ctx.restore();
+  }
+
+  // 6. Pockets (drop vs net mesh) with leather/metal lip and inner shadow
   for (const p of POCKETS) {
     ctx.save();
     ctx.beginPath();
     ctx.arc(p.x, p.y, p.visualRadius + 3, 0, Math.PI * 2);
-    ctx.fillStyle = skin.railTrim;
+    ctx.fillStyle = tex.pocketRim;
     ctx.fill();
+    ctx.strokeStyle = 'rgba(255, 255, 255, 0.16)';
+    ctx.lineWidth = 1;
+    ctx.stroke();
 
     ctx.beginPath();
     ctx.arc(p.x, p.y, p.visualRadius, 0, Math.PI * 2);
     ctx.fillStyle = '#0b0b0b';
     ctx.fill();
+
+    // Inner shadow falling into the pocket depth
+    if (tex.pocketDepth > 0.01) {
+      const depth = ctx.createRadialGradient(
+        p.x,
+        p.y,
+        p.visualRadius * 0.35,
+        p.x,
+        p.y,
+        p.visualRadius
+      );
+      depth.addColorStop(0, 'rgba(0, 0, 0, 0)');
+      depth.addColorStop(0.75, `rgba(0, 0, 0, ${0.35 * tex.pocketDepth})`);
+      depth.addColorStop(1, `rgba(0, 0, 0, ${0.85 * tex.pocketDepth})`);
+      ctx.fillStyle = depth;
+      ctx.beginPath();
+      ctx.arc(p.x, p.y, p.visualRadius, 0, Math.PI * 2);
+      ctx.fill();
+    }
 
     if (skin.pocketType === 'net') {
       drawPocketNetOverlay(ctx, p.x, p.y, p.visualRadius * 0.9);
@@ -663,7 +994,9 @@ export function getMiniTableSprite(
   const isWorld = 'isWorldExclusive' in rawSkin && rawSkin.isWorldExclusive;
   const skin = isWorld ? (rawSkin as WorldTableSkin) : migrateTableSkin(rawSkin);
   const worldSkin = isWorld ? (rawSkin as WorldTableSkin) : undefined;
-  const diamondColor = worldSkin?.diamonds ?? skin.railTrim;
+  const tex = getTableTexture(skin.id);
+  const diamondColor =
+    tex.diamond === 'none' ? skin.railTrim : worldSkin?.diamonds ?? tex.diamondColor;
   const w = Math.round(width);
   const h = Math.round(height);
   const key = `${skin.id}:${w}x${h}@${d}`;
@@ -696,7 +1029,25 @@ export function getMiniTableSprite(
     ctx.quadraticCurveTo(w * 0.5, yy + rng() * 6 - 3, w, yy);
     ctx.stroke();
   }
-  ctx.fillStyle = 'rgba(255, 255, 255, 0.12)';
+  // Carved rail strip tiled around the mini preview rails
+  if (skin.railCarving) {
+    const strip = renderCarvingCanvas(skin.railCarving, 1600, 64);
+    const src = strip as CanvasImageSource;
+    const tileH = rail;
+    const drawRail = (tx: number, ty: number, len: number, rot: number) => {
+      ctx.save();
+      ctx.translate(tx, ty);
+      ctx.rotate(rot);
+      ctx.drawImage(src, 0, 0, 1600, 64, 0, 0, len, tileH);
+      ctx.restore();
+    };
+    drawRail(0, 0, w, 0);
+    drawRail(0, h - rail, w, 0);
+    drawRail(rail, 0, h, Math.PI / 2);
+    drawRail(w - rail, h, h, -Math.PI / 2);
+  }
+
+  ctx.fillStyle = `rgba(255, 255, 255, ${0.06 + tex.railGloss * 0.14})`;
   ctx.fillRect(0, 0, w, 2);
   ctx.restore();
 
@@ -704,6 +1055,15 @@ export function getMiniTableSprite(
   ctx.save();
   ctx.fillStyle = skin.feltPrimary;
   ctx.fillRect(feltX, feltY, feltW, feltH);
+
+  if (skin.feltPattern) {
+    const cloth = renderPatternCanvas(skin.feltPattern, TABLE_WIDTH, TABLE_HEIGHT);
+    const baseOpacity = skin.feltPattern.opacity ?? 0.5;
+    ctx.save();
+    ctx.globalAlpha = Math.max(0, Math.min(1, baseOpacity * 0.6));
+    ctx.drawImage(cloth as CanvasImageSource, 0, 0, TABLE_WIDTH, TABLE_HEIGHT, feltX, feltY, feltW, feltH);
+    ctx.restore();
+  }
 
   const vig = ctx.createRadialGradient(
     w * 0.5,
@@ -718,7 +1078,7 @@ export function getMiniTableSprite(
   ctx.fillStyle = vig;
   ctx.fillRect(feltX, feltY, feltW, feltH);
 
-  ctx.fillStyle = 'rgba(0, 0, 0, 0.18)';
+  ctx.fillStyle = `rgba(0, 0, 0, ${0.08 + tex.cushionShade * 0.3})`;
   ctx.fillRect(feltX, feltY, feltW, 3);
   ctx.fillRect(feltX, feltY + feltH - 3, feltW, 3);
   ctx.fillRect(feltX, feltY, 3, feltH);
@@ -808,6 +1168,19 @@ export function getMiniTableSprite(
 const ballFaceCache = new Map<string, HTMLCanvasElement>();
 const ballLightingCache = new Map<string, HTMLCanvasElement>();
 const ballFullCache = new Map<string, HTMLCanvasElement>();
+const ballFillCanvasCache = new Map<string, HTMLCanvasElement>();
+
+function getBallFillCanvas(skinId: string, ballId: number, data: ImageData): HTMLCanvasElement {
+  const key = `${skinId}:${ballId}`;
+  const cached = ballFillCanvasCache.get(key);
+  if (cached) return cached;
+  const canvas = document.createElement('canvas');
+  canvas.width = data.width;
+  canvas.height = data.height;
+  canvas.getContext('2d')!.putImageData(data, 0, 0);
+  ballFillCanvasCache.set(key, canvas);
+  return canvas;
+}
 
 export function getBallFaceSprite(
   rawSkin: BallSetSkin,
@@ -817,6 +1190,7 @@ export function getBallFaceSprite(
 ): HTMLCanvasElement {
   const d = getSafeDpr(dpr);
   const skin = migrateBallSetSkin(rawSkin);
+  const tex = getBallTexture(skin.id, skin.finish);
   const rKey = Math.round(radius * 10);
   const key = `${skin.id}:${ballId}:${rKey}@${d}`;
   const cached = ballFaceCache.get(key);
@@ -835,22 +1209,78 @@ export function getBallFaceSprite(
   const colorIdx = ballId > 8 ? ballId - 8 : ballId;
   const col = ballId === 0 ? skin.cueBallColor : skin.colors[colorIdx] ?? '#18181b';
   const isStripe = ballId >= 9;
+  const bandHalf = radius * skin.stripeBandWidth;
 
   ctx.fillStyle = isStripe || ballId === 0 ? skin.cueBallColor : col;
   ctx.fillRect(cx - radius, cy - radius, radius * 2, radius * 2);
 
   if (isStripe) {
-    const bandHalf = radius * skin.stripeBandWidth;
-    ctx.fillStyle = col;
+    const feather = Math.min(0.45, tex.stripeEdgeSoft * 0.3);
+    const bandGrad = ctx.createLinearGradient(0, cy - bandHalf, 0, cy + bandHalf);
+    bandGrad.addColorStop(0, hexToRgba(col, 0));
+    bandGrad.addColorStop(feather, hexToRgba(col, 1));
+    bandGrad.addColorStop(1 - feather, hexToRgba(col, 1));
+    bandGrad.addColorStop(1, hexToRgba(col, 0));
+    ctx.fillStyle = bandGrad;
     ctx.fillRect(cx - radius - 1, cy - bandHalf, radius * 2 + 2, bandHalf * 2);
+  }
+
+  // Procedural ball pattern: fills only the coloured region, at limited opacity.
+  if (ballId > 0 && skin.ballPattern) {
+    const fill = getBallFillTexture(skin as DesignedBallSet, ballId);
+    if (fill) {
+      const fillCanvas = getBallFillCanvas(skin.id, ballId, fill);
+      ctx.save();
+      if (isStripe) {
+        ctx.beginPath();
+        ctx.rect(cx - radius, cy - bandHalf, radius * 2, bandHalf * 2);
+        ctx.clip();
+      }
+      ctx.globalAlpha = Math.max(0, Math.min(1, skin.ballPattern.opacity));
+      // 256x128 (2:1) source tiled in two rows to cover the ball at natural aspect.
+      const tileW = radius * 2;
+      const tileH = radius;
+      ctx.drawImage(fillCanvas, cx - radius, cy - tileH, tileW, tileH);
+      ctx.drawImage(fillCanvas, cx - radius, cy, tileW, tileH);
+      ctx.restore();
+    }
+  }
+
+  // Orange-peel micro texture (baked once)
+  if (tex.bump > 0.01) {
+    const rng = createSeededRng(hashString(skin.id + ballId) + 31);
+    const dots = Math.round(60 + tex.bump * 260);
+    for (let k = 0; k < dots; k++) {
+      const ang = rng() * Math.PI * 2;
+      const rad = Math.sqrt(rng()) * radius;
+      ctx.fillStyle =
+        rng() > 0.5
+          ? `rgba(255, 255, 255, ${tex.bump * 0.05})`
+          : `rgba(0, 0, 0, ${tex.bump * 0.06})`;
+      ctx.beginPath();
+      ctx.arc(cx + Math.cos(ang) * rad, cy + Math.sin(ang) * rad, 0.6 + rng() * 0.8, 0, Math.PI * 2);
+      ctx.fill();
+    }
   }
 
   if (ballId > 0) {
     const badgeR = radius * 0.45;
-    ctx.beginPath();
-    ctx.arc(cx, cy, badgeR, 0, Math.PI * 2);
-    ctx.fillStyle = skin.numberBadgeBg;
-    ctx.fill();
+    if (tex.badgeShadow > 0.01) {
+      ctx.save();
+      ctx.shadowColor = `rgba(0, 0, 0, ${tex.badgeShadow})`;
+      ctx.shadowBlur = radius * 0.28;
+      ctx.shadowOffsetY = radius * 0.06;
+      ctx.beginPath();
+      ctx.arc(cx, cy, badgeR, 0, Math.PI * 2);
+      ctx.fillStyle = skin.numberBadgeBg;
+      ctx.fill();
+      ctx.restore();
+    } else {
+      ctx.beginPath();
+      ctx.arc(cx, cy, badgeR, 0, Math.PI * 2);
+      ctx.fillStyle = skin.numberBadgeBg;
+      ctx.fill();
+    }
 
     if (skin.badgeRing) {
       ctx.strokeStyle = skin.badgeRing;
@@ -858,10 +1288,7 @@ export function getBallFaceSprite(
       ctx.stroke();
     }
 
-    ctx.fillStyle =
-      skin.finish === 'matte' && skin.cueBallColor.toLowerCase() === '#fbfaf6'
-        ? '#222222'
-        : '#111111';
+    ctx.fillStyle = tex.numberInk;
     const fontFamily =
       skin.numberFont === 'mono'
         ? 'ui-monospace, SFMono-Regular, Menlo, monospace'
@@ -894,6 +1321,7 @@ export function getBallLightingSprite(
 ): HTMLCanvasElement {
   const d = getSafeDpr(dpr);
   const skin = migrateBallSetSkin(rawSkin);
+  const tex = getBallTexture(skin.id, skin.finish);
   const rKey = Math.round(radius * 10);
   const key = `${skin.id}:${rKey}@${d}`;
   const cached = ballLightingCache.get(key);
@@ -921,8 +1349,24 @@ export function getBallLightingSprite(
     ctx.fillRect(cx - radius, cy - radius * 0.2, radius * 2, radius * 0.18);
   }
 
-  // Offset bottom-right rim shadow crescent
-  const rimAlpha = skin.finish === 'matte' ? 0.18 : 0.28;
+  // Faint environment reflection (upper sky + lower horizon)
+  if (tex.reflection > 0.01) {
+    const sky = ctx.createLinearGradient(0, cy - radius, 0, cy + radius * 0.2);
+    sky.addColorStop(0, `rgba(255, 255, 255, ${0.32 * tex.reflection})`);
+    sky.addColorStop(1, 'rgba(255, 255, 255, 0)');
+    ctx.fillStyle = sky;
+    ctx.fillRect(cx - radius, cy - radius, radius * 2, radius * 1.2);
+
+    const horizon = ctx.createLinearGradient(0, cy + radius * 0.32, 0, cy + radius * 0.66);
+    horizon.addColorStop(0, 'rgba(255, 255, 255, 0)');
+    horizon.addColorStop(0.5, `rgba(255, 255, 255, ${0.18 * tex.reflection})`);
+    horizon.addColorStop(1, 'rgba(255, 255, 255, 0)');
+    ctx.fillStyle = horizon;
+    ctx.fillRect(cx - radius, cy + radius * 0.32, radius * 2, radius * 0.34);
+  }
+
+  // Offset bottom-right rim shadow crescent (terminator darkening)
+  const rimAlpha = tex.shadeDark * 0.6;
   ctx.fillStyle = `rgba(0, 0, 0, ${rimAlpha})`;
   ctx.beginPath();
   ctx.arc(cx + radius * 0.25, cy + radius * 0.25, radius, 0, Math.PI * 2);
@@ -940,23 +1384,48 @@ export function getBallLightingSprite(
   );
   grad.addColorStop(0, 'rgba(255, 255, 255, 0.08)');
   grad.addColorStop(0.7, 'rgba(0, 0, 0, 0)');
-  grad.addColorStop(1, 'rgba(0, 0, 0, 0.22)');
+  grad.addColorStop(1, `rgba(0, 0, 0, ${tex.shadeDark * 0.5})`);
   ctx.fillStyle = grad;
   ctx.fillRect(cx - radius, cy - radius, radius * 2, radius * 2);
 
-  // Specular highlight by finish
-  const spec =
-    skin.finish === 'matte'
-      ? { alpha: 0.35, size: 0.4 }
-      : skin.finish === 'pearl'
-      ? { alpha: 0.7, size: 0.3 }
-      : skin.finish === 'metallic'
-      ? { alpha: 1.0, size: 0.16 }
-      : { alpha: 0.9, size: 0.22 };
+  // Cool rim-light edge reflection
+  if (tex.rimLight > 0.01) {
+    const rim = ctx.createRadialGradient(cx, cy, radius * 0.78, cx, cy, radius);
+    rim.addColorStop(0, 'rgba(0, 0, 0, 0)');
+    rim.addColorStop(0.85, `rgba(180, 215, 255, ${0.18 * tex.rimLight})`);
+    rim.addColorStop(1, `rgba(160, 200, 255, ${0.4 * tex.rimLight})`);
+    ctx.fillStyle = rim;
+    ctx.fillRect(cx - radius, cy - radius, radius * 2, radius * 2);
+  }
 
-  ctx.fillStyle = `rgba(255, 255, 255, ${spec.alpha})`;
+  // Orange-peel bump speckle
+  if (tex.bump > 0.01) {
+    const rng = createSeededRng(hashString(skin.id) + 57);
+    const dots = Math.round(40 + tex.bump * 220);
+    for (let k = 0; k < dots; k++) {
+      const ang = rng() * Math.PI * 2;
+      const rad = Math.sqrt(rng()) * radius;
+      ctx.fillStyle =
+        rng() > 0.5
+          ? `rgba(255, 255, 255, ${tex.bump * 0.06})`
+          : `rgba(0, 0, 0, ${tex.bump * 0.07})`;
+      ctx.beginPath();
+      ctx.arc(cx + Math.cos(ang) * rad, cy + Math.sin(ang) * rad, 0.6 + rng() * 0.9, 0, Math.PI * 2);
+      ctx.fill();
+    }
+  }
+
+  // Specular highlight (strength / size from texture, radial falloff)
+  const specR = Math.max(0.5, radius * tex.specularSize);
+  const specX = cx - radius * 0.35;
+  const specY = cy - radius * 0.38;
+  const specGrad = ctx.createRadialGradient(specX, specY, 0, specX, specY, specR);
+  specGrad.addColorStop(0, `rgba(255, 255, 255, ${0.95 * tex.specular})`);
+  specGrad.addColorStop(0.45, `rgba(255, 255, 255, ${0.52 * tex.specular})`);
+  specGrad.addColorStop(1, 'rgba(255, 255, 255, 0)');
+  ctx.fillStyle = specGrad;
   ctx.beginPath();
-  ctx.arc(cx - radius * 0.35, cy - radius * 0.38, radius * spec.size, 0, Math.PI * 2);
+  ctx.arc(specX, specY, specR, 0, Math.PI * 2);
   ctx.fill();
 
   ctx.restore();
@@ -987,4 +1456,19 @@ export function getFullBallSprite(
 
   ballFullCache.set(key, canvas);
   return canvas;
+}
+
+export function prewarmCueSprite(skin: CueSkin, dpr?: number): void {
+  getCueSprite(skin, dpr);
+}
+
+export function prewarmTableSprite(
+  skin: TableClothSkin | WorldTableSkin,
+  dpr?: number
+): void {
+  // Bake the heavy procedural layers now (on skin select) so match start only
+  // has to composite cached canvases.
+  if (skin.feltPattern) renderPatternCanvas(skin.feltPattern, TABLE_WIDTH, TABLE_HEIGHT);
+  if (skin.railCarving) renderCarvingCanvas(skin.railCarving, 1600, 64);
+  getMiniTableSprite(skin, 340, 186, dpr);
 }

@@ -1,0 +1,484 @@
+// Procedural pattern and carving painters for cue segments, table cloth and table rails.
+// Draw once into an offscreen canvas per skin (renderPatternCanvas caches it), then reuse every frame.
+
+export type PatternId =
+  | 'scales' | 'snake' | 'croc' | 'braid' | 'greekKey' | 'deco' | 'damascus' | 'marble'
+  | 'chevron' | 'rug' | 'tartan' | 'quilt' | 'galaxy' | 'lava' | 'rune';
+
+export type CarvingKind = 'vine' | 'celtic' | 'greekKey' | 'rope' | 'dragonScale';
+
+export interface PatternSpec {
+  id: PatternId;
+  colors: string[]; // meaning per pattern is noted at each painter
+  scale?: number; // 1 = default size
+  seed?: number;
+  opacity?: number; // used by the compositor, not by the painter
+}
+
+export interface CarvingSpec {
+  kind: CarvingKind;
+  wood: string; // base rail wood colour
+  accent?: string; // carved highlight colour
+  scale?: number;
+  seed?: number;
+}
+
+type Ctx = CanvasRenderingContext2D | OffscreenCanvasRenderingContext2D;
+type RGB = [number, number, number];
+
+const rgb = (h: string): RGB => {
+  const c = h.replace('#', '');
+  const f = c.length === 3 ? c.split('').map((x) => x + x).join('') : c;
+  const n = parseInt(f, 16);
+  return [(n >> 16) & 255, (n >> 8) & 255, n & 255];
+};
+const toHex = (r: number, g: number, b: number) => {
+  const k = (v: number) => Math.max(0, Math.min(255, Math.round(v)));
+  return '#' + ((1 << 24) + (k(r) << 16) + (k(g) << 8) + k(b)).toString(16).slice(1);
+};
+export const shade = (c: string, a: number) => {
+  const [r, g, b] = rgb(c);
+  const t = a < 0 ? 0 : 255;
+  const p = Math.abs(a);
+  return toHex(r + (t - r) * p, g + (t - g) * p, b + (t - b) * p);
+};
+const mixHex = (a: string, b: string, t: number) => {
+  const x = rgb(a), y = rgb(b);
+  return toHex(x[0] + (y[0] - x[0]) * t, x[1] + (y[1] - x[1]) * t, x[2] + (y[2] - x[2]) * t);
+};
+const mixRgb = (a: RGB, b: RGB, t: number): RGB => [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t, a[2] + (b[2] - a[2]) * t];
+const ramp = (cols: RGB[], t: number): RGB => {
+  const x = Math.max(0, Math.min(0.9999, t)) * (cols.length - 1);
+  const i = Math.floor(x);
+  return mixRgb(cols[i], cols[i + 1], x - i);
+};
+
+function rng(seed: number) {
+  let a = seed >>> 0;
+  return () => {
+    a = (a + 0x6d2b79f5) >>> 0;
+    let t = a;
+    t = Math.imul(t ^ (t >>> 15), t | 1);
+    t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+  };
+}
+function hash(ix: number, iy: number, seed: number) {
+  let h = Math.imul(ix, 374761393) ^ Math.imul(iy, 668265263) ^ Math.imul(seed, 1442695041);
+  h = Math.imul(h ^ (h >>> 13), 1274126177);
+  return ((h ^ (h >>> 16)) >>> 0) / 4294967296;
+}
+function vnoise(x: number, y: number, seed: number) {
+  const ix = Math.floor(x), iy = Math.floor(y), fx = x - ix, fy = y - iy;
+  const u = fx * fx * (3 - 2 * fx), v = fy * fy * (3 - 2 * fy);
+  const a = hash(ix, iy, seed), b = hash(ix + 1, iy, seed), c = hash(ix, iy + 1, seed), d = hash(ix + 1, iy + 1, seed);
+  return a + (b - a) * u + (c - a) * v + (a - b - c + d) * u * v;
+}
+function fbm(x: number, y: number, seed: number, oct = 4) {
+  let s = 0, amp = 0.5, f = 1;
+  for (let i = 0; i < oct; i++) { s += amp * vnoise(x * f, y * f, seed + i * 17); f *= 2; amp *= 0.5; }
+  return s;
+}
+
+function field(c: Ctx, w: number, h: number, fn: (x: number, y: number) => RGB) {
+  const img = c.createImageData(w, h);
+  const d = img.data;
+  for (let y = 0; y < h; y++) {
+    for (let x = 0; x < w; x++) {
+      const [r, g, b] = fn(x, y);
+      const i = (y * w + x) * 4;
+      d[i] = r; d[i + 1] = g; d[i + 2] = b; d[i + 3] = 255;
+    }
+  }
+  c.putImageData(img, 0, 0);
+}
+
+function rr(c: Ctx, x: number, y: number, w: number, h: number, r: number) {
+  c.beginPath();
+  c.moveTo(x + r, y);
+  c.arcTo(x + w, y, x + w, y + h, r);
+  c.arcTo(x + w, y + h, x, y + h, r);
+  c.arcTo(x, y + h, x, y, r);
+  c.arcTo(x, y, x + w, y, r);
+  c.closePath();
+}
+function diamond(c: Ctx, cx: number, cy: number, rx: number, ry: number) {
+  c.beginPath();
+  c.moveTo(cx, cy - ry); c.lineTo(cx + rx, cy); c.lineTo(cx, cy + ry); c.lineTo(cx - rx, cy);
+  c.closePath();
+}
+
+// Stroke helper. carve=true gives a relief look (dark shadow edge, light edge, base); false gives an inlay look.
+function inker(c: Ctx, carve: boolean) {
+  return (path: () => void, wd: number, col: string) => {
+    const run = (ox: number, oy: number, w2: number, s: string) => {
+      c.save(); c.translate(ox, oy); c.beginPath(); path();
+      c.lineWidth = w2; c.lineCap = 'round'; c.lineJoin = 'round'; c.strokeStyle = s; c.stroke(); c.restore();
+    };
+    if (carve) { run(1.4, 1.4, wd, shade(col, -0.55)); run(-1.2, -1.2, wd, shade(col, 0.35)); run(0, 0, wd * 0.86, col); }
+    else { run(0, 0, wd + 3, shade(col, -0.6)); run(0, 0, wd, col); run(-0.8, -0.8, wd * 0.35, shade(col, 0.4)); }
+  };
+}
+
+// colors: [base, ...tones]. Overlapping dragon/fish scales.
+function scales(c: Ctx, w: number, h: number, s: number, cols: string[]) {
+  const sz = 30 * s;
+  c.fillStyle = shade(cols[0], -0.5); c.fillRect(0, 0, w, h);
+  for (let row = 0; row * sz * 0.5 < h + sz; row++) {
+    const y = row * sz * 0.5;
+    for (let i = -1; i * sz < w + sz; i++) {
+      const cx = i * sz + (row % 2 ? sz / 2 : 0);
+      const col = cols[(i + row + cols.length * 1000) % cols.length];
+      const g = c.createRadialGradient(cx, y + sz * 0.1, sz * 0.05, cx, y, sz * 0.55);
+      g.addColorStop(0, shade(col, 0.35)); g.addColorStop(0.6, col); g.addColorStop(1, shade(col, -0.45));
+      c.fillStyle = g; c.beginPath(); c.arc(cx, y, sz * 0.5, 0, Math.PI); c.closePath(); c.fill();
+      c.strokeStyle = shade(col, -0.65); c.lineWidth = 1.2; c.stroke();
+    }
+  }
+}
+
+// colors: [light skin, dark skin, belly marking]. Diamond-back snake skin.
+function snake(c: Ctx, w: number, h: number, s: number, cols: string[], r: () => number) {
+  const sz = 26 * s;
+  c.fillStyle = shade(cols[0], -0.55); c.fillRect(0, 0, w, h);
+  for (let row = 0; row * sz * 0.5 < h + sz; row++) {
+    const y = row * sz * 0.5;
+    for (let i = -1; i * sz < w + sz; i++) {
+      const cx = i * sz + (row % 2 ? sz / 2 : 0);
+      const band = 0.5 + 0.5 * Math.sin(y / (sz * 2.2) + i * 0.15);
+      const col = mixHex(cols[0], cols[1], band);
+      const g = c.createLinearGradient(cx - sz * 0.5, y - sz * 0.5, cx + sz * 0.5, y + sz * 0.5);
+      g.addColorStop(0, shade(col, 0.3)); g.addColorStop(0.5, col); g.addColorStop(1, shade(col, -0.45));
+      c.fillStyle = g; diamond(c, cx, y, sz * 0.48, sz * 0.48); c.fill();
+      c.strokeStyle = shade(col, -0.7); c.lineWidth = 1; c.stroke();
+      c.fillStyle = cols[2] ?? shade(col, -0.5); c.globalAlpha = 0.7;
+      diamond(c, cx, y, sz * 0.14, sz * 0.14); c.fill(); c.globalAlpha = 1;
+    }
+  }
+  for (let k = 0; k < (w * h) / 40; k++) { c.fillStyle = `rgba(0,0,0,${0.05 + r() * 0.08})`; c.fillRect(r() * w, r() * h, 1.4, 1.4); }
+}
+
+// colors: [tone A, tone B]. Crocodile scutes.
+function croc(c: Ctx, w: number, h: number, s: number, cols: string[], r: () => number) {
+  c.fillStyle = shade(cols[0], -0.6); c.fillRect(0, 0, w, h);
+  const rh = 22 * s;
+  for (let y = 0; y < h + rh; y += rh) {
+    let x = -r() * 30 * s;
+    while (x < w) {
+      const cw = (20 + r() * 22) * s, ch = rh * (0.82 + r() * 0.2);
+      const col = mixHex(cols[0], cols[1] ?? cols[0], r());
+      const g = c.createLinearGradient(x, y, x + cw, y + ch);
+      g.addColorStop(0, shade(col, 0.3)); g.addColorStop(0.55, col); g.addColorStop(1, shade(col, -0.45));
+      c.fillStyle = g; rr(c, x + 1, y + 1, cw - 2, ch - 2, 5 * s); c.fill();
+      c.strokeStyle = shade(col, -0.7); c.lineWidth = 1.2; c.stroke();
+      c.fillStyle = shade(col, -0.55);
+      for (let k = 0; k < 3; k++) { c.beginPath(); c.arc(x + cw * (0.25 + r() * 0.5), y + ch * (0.25 + r() * 0.5), 0.9 * s, 0, 6.28); c.fill(); }
+      x += cw;
+    }
+  }
+}
+
+// colors: [background, strand A, strand B]. Over-under interlace.
+function braid(c: Ctx, w: number, h: number, s: number, cols: string[], carve: boolean) {
+  c.fillStyle = cols[0]; c.fillRect(0, 0, w, h);
+  const ink = inker(c, carve);
+  const amp = h * 0.26, per = 64 * s, mid = h / 2, lw = Math.max(4, h * 0.17);
+  const yy = (x: number, ph: number) => mid + Math.sin((x / per) * Math.PI * 2 + ph) * amp;
+  const strand = (ph: number, col: string, x0: number, x1: number) =>
+    ink(() => { c.moveTo(x0, yy(x0, ph)); for (let x = x0; x <= x1; x += 2) c.lineTo(x, yy(x, ph)); }, lw, col);
+  const a = cols[1], b = cols[2] ?? cols[1];
+  strand(0, a, -4, w + 4); strand(Math.PI, b, -4, w + 4);
+  for (let k = 0; (k * per) / 2 < w + per; k++) {
+    const x = (k * per) / 2;
+    if (k % 2 === 0) strand(0, a, x - per * 0.12, x + per * 0.12);
+    else strand(Math.PI, b, x - per * 0.12, x + per * 0.12);
+  }
+}
+
+// colors: [background, key line]. Meander border.
+function greekKey(c: Ctx, w: number, h: number, s: number, cols: string[], carve: boolean) {
+  c.fillStyle = cols[0]; c.fillRect(0, 0, w, h);
+  const ink = inker(c, carve);
+  const u = Math.min(h * 0.7, 44 * s), y0 = (h - u) / 2;
+  for (let x = 0; x < w + u; x += u * 1.35) {
+    ink(() => {
+      c.moveTo(x, y0 + u); c.lineTo(x, y0); c.lineTo(x + u, y0); c.lineTo(x + u, y0 + u * 0.66);
+      c.lineTo(x + u * 0.33, y0 + u * 0.66); c.lineTo(x + u * 0.33, y0 + u * 0.33); c.lineTo(x + u * 0.66, y0 + u * 0.33);
+    }, Math.max(2, u * 0.12), cols[1]);
+  }
+  ink(() => { c.moveTo(0, y0 - u * 0.15); c.lineTo(w, y0 - u * 0.15); }, Math.max(1.5, u * 0.05), cols[1]);
+  ink(() => { c.moveTo(0, y0 + u * 1.15); c.lineTo(w, y0 + u * 1.15); }, Math.max(1.5, u * 0.05), cols[1]);
+}
+
+// colors: [background, ring A, ring B, ...]. Art deco fans.
+function deco(c: Ctx, w: number, h: number, s: number, cols: string[]) {
+  c.fillStyle = cols[0]; c.fillRect(0, 0, w, h);
+  const cell = 36 * s;
+  for (let row = 0; row * cell * 0.5 < h + cell; row++) {
+    const y = row * cell * 0.5 + cell * 0.5;
+    for (let i = -1; i * cell < w + cell; i++) {
+      const cx = i * cell + (row % 2 ? cell / 2 : 0);
+      for (let k = 0; k < 4; k++) {
+        const rad = cell * 0.5 * (1 - k / 4);
+        c.fillStyle = k % 2 ? cols[0] : cols[1 + (k % Math.max(1, cols.length - 1))] ?? cols[1];
+        c.beginPath(); c.arc(cx, y, rad, Math.PI, 0); c.closePath(); c.fill();
+        c.strokeStyle = cols[1]; c.lineWidth = 1; c.stroke();
+      }
+    }
+  }
+}
+
+// colors: [dark steel, mid, light, accent]. Pattern-welded steel.
+function damascus(c: Ctx, w: number, h: number, s: number, cols: string[], seed: number) {
+  const ramps = cols.map(rgb);
+  field(c, w, h, (x, y) => {
+    const warp = fbm(x / (90 * s), y / (18 * s), seed, 4) * 14;
+    const t = 0.5 + 0.5 * Math.sin(y / (3.2 * s) + warp + Math.sin(x / (40 * s)) * 1.5);
+    return ramp(ramps, t);
+  });
+}
+
+// colors: [base stone, vein, tint]. Veined marble.
+function marble(c: Ctx, w: number, h: number, s: number, cols: string[], seed: number) {
+  const base = rgb(cols[0]), vein = rgb(cols[1]), tint = rgb(cols[2] ?? cols[0]);
+  field(c, w, h, (x, y) => {
+    const n = fbm(x / (120 * s), y / (120 * s), seed, 5);
+    const v = Math.pow(1 - Math.abs(2 * fbm(x / (90 * s) + 9, y / (90 * s), seed + 3, 5) - 1), 9);
+    return mixRgb(mixRgb(base, tint, n), vein, Math.min(1, v * 1.2));
+  });
+}
+
+// colors: [void, mid nebula, bright nebula, highlight]. Nebula with stars.
+function galaxy(c: Ctx, w: number, h: number, s: number, cols: string[], seed: number) {
+  const ramps = cols.map(rgb);
+  field(c, w, h, (x, y) => {
+    const n = fbm(x / (110 * s), y / (110 * s), seed, 5);
+    const col = ramp(ramps, Math.pow(n, 1.4) * 1.5 - 0.1);
+    if (hash(x, y, seed) > 0.9985) return [255, 255, 255];
+    return col;
+  });
+}
+
+// colors: [rock, crack glow, hot core]. Cooled lava crust.
+function lava(c: Ctx, w: number, h: number, s: number, cols: string[], seed: number) {
+  const rock = rgb(cols[0]), glow = rgb(cols[1]), hot = rgb(cols[2] ?? cols[1]);
+  field(c, w, h, (x, y) => {
+    const v = fbm(x / (70 * s), y / (70 * s), seed, 5);
+    const d = Math.abs(v - 0.5);
+    const crust = mixRgb(rock, [rock[0] * 1.7 + 10, rock[1] * 1.5 + 6, rock[2] * 1.4 + 4], fbm(x / (9 * s), y / (9 * s), seed + 5, 2));
+    if (d < 0.025) return mixRgb(glow, hot, 1 - d / 0.025);
+    const g = Math.max(0, 1 - d / 0.14);
+    return mixRgb(crust, glow, g * g * 0.7);
+  });
+}
+
+// colors: [row A, row B, row C...]. Tribal zig-zag bands.
+function chevron(c: Ctx, w: number, h: number, s: number, cols: string[]) {
+  const rowh = 16 * s, step = 16 * s, amp = 8 * s;
+  c.fillStyle = cols[0]; c.fillRect(0, 0, w, h);
+  let idx = 0;
+  for (let y = -rowh; y < h + rowh; y += rowh) {
+    c.fillStyle = cols[idx++ % cols.length];
+    c.beginPath(); c.moveTo(0, y);
+    for (let x = 0, up = false; x <= w + step; x += step, up = !up) c.lineTo(x, y + (up ? -amp : amp));
+    c.lineTo(w + step, h + rowh * 2); c.lineTo(0, h + rowh * 2); c.closePath(); c.fill();
+    c.strokeStyle = 'rgba(0,0,0,0.35)'; c.lineWidth = 1.2; c.stroke();
+  }
+}
+
+// colors: [field, border, accent, accent2]. Persian rug with medallion, spandrels and bordered edge.
+function rug(c: Ctx, w: number, h: number, s: number, cols: string[]) {
+  const [fieldC, border, a1, a2] = [cols[0], cols[1], cols[2] ?? cols[1], cols[3] ?? cols[2] ?? cols[1]];
+  c.fillStyle = fieldC; c.fillRect(0, 0, w, h);
+  const b = Math.min(w, h) * 0.09;
+  const frame = (inset: number, lw: number, col: string) => { c.strokeStyle = col; c.lineWidth = lw; c.strokeRect(inset, inset, w - inset * 2, h - inset * 2); };
+  c.fillStyle = border; c.fillRect(0, 0, w, h);
+  c.fillStyle = fieldC; c.fillRect(b * 2.1, b * 2.1, w - b * 4.2, h - b * 4.2);
+  frame(b * 0.4, b * 0.18, a1); frame(b * 1.7, b * 0.18, a1); frame(b * 2.05, b * 0.08, a2);
+  for (let x = b * 0.6; x < w - b * 0.6; x += b * 0.9) {
+    c.fillStyle = a1; diamond(c, x, b * 1.05, b * 0.34, b * 0.34); c.fill();
+    diamond(c, x, h - b * 1.05, b * 0.34, b * 0.34); c.fill();
+    c.fillStyle = a2; diamond(c, x, b * 1.05, b * 0.12, b * 0.12); c.fill();
+    diamond(c, x, h - b * 1.05, b * 0.12, b * 0.12); c.fill();
+  }
+  for (let y = b * 0.6; y < h - b * 0.6; y += b * 0.9) {
+    c.fillStyle = a1; diamond(c, b * 1.05, y, b * 0.34, b * 0.34); c.fill();
+    diamond(c, w - b * 1.05, y, b * 0.34, b * 0.34); c.fill();
+  }
+  const m = b * 2.4, sp = 26 * s, cx = w / 2, cy = h / 2, mr = Math.min(h * 0.38, w * 0.2);
+  for (let y = m; y < h - m; y += sp) {
+    for (let x = m; x < w - m; x += sp) {
+      const off = (Math.round((y - m) / sp) % 2) * sp * 0.5;
+      const px = x + off;
+      if (Math.abs(px - cx) / (mr * 1.7) + Math.abs(y - cy) / mr < 1.15) continue;
+      c.globalAlpha = 0.5; c.fillStyle = a1; diamond(c, px, y, sp * 0.36, sp * 0.36); c.fill();
+      c.fillStyle = a2; diamond(c, px, y, sp * 0.14, sp * 0.14); c.fill(); c.globalAlpha = 1;
+    }
+  }
+  const mc = [border, fieldC, a1, a2, border];
+  for (let k = 0; k < 5; k++) {
+    const f = 1 - k * 0.19;
+    c.fillStyle = mc[k]; diamond(c, cx, cy, mr * 1.7 * f, mr * f); c.fill();
+    c.strokeStyle = a2; c.lineWidth = 1.5; c.stroke();
+  }
+  for (const [qx, qy] of [[m, m], [w - m, m], [m, h - m], [w - m, h - m]]) {
+    c.fillStyle = a1; c.globalAlpha = 0.55; diamond(c, qx, qy, mr * 0.55, mr * 0.4); c.fill(); c.globalAlpha = 1;
+  }
+}
+
+// colors: [base, stripe 1, stripe 2, stripe 3]. Woven twill tartan.
+function tartan(c: Ctx, w: number, h: number, s: number, cols: string[]) {
+  c.fillStyle = cols[0]; c.fillRect(0, 0, w, h);
+  const seq = [24, 6, 8, 6, 24, 3, 6, 3].map((v) => v * s);
+  const total = seq.reduce((a, b) => a + b, 0);
+  const colAt = (i: number) => cols[1 + (i % Math.max(1, cols.length - 1))];
+  for (let pass = 0; pass < 2; pass++) {
+    c.globalAlpha = 0.55;
+    for (let o = 0; o < (pass ? h : w) + total; o += total) {
+      let p = o;
+      seq.forEach((len, i) => {
+        if (i % 2 === 1 || i === 4) { c.fillStyle = colAt(i); pass ? c.fillRect(0, p, w, len) : c.fillRect(p, 0, len, h); }
+        p += len;
+      });
+    }
+  }
+  c.globalAlpha = 0.1; c.strokeStyle = '#000'; c.lineWidth = 1;
+  for (let d = -h; d < w; d += 3) { c.beginPath(); c.moveTo(d, 0); c.lineTo(d + h, h); c.stroke(); }
+  c.globalAlpha = 1;
+}
+
+// colors: [leather, button]. Tufted Chesterfield leather.
+function quilt(c: Ctx, w: number, h: number, s: number, cols: string[]) {
+  const sp = 34 * s;
+  c.fillStyle = shade(cols[0], -0.5); c.fillRect(0, 0, w, h);
+  for (let row = -1; row * sp * 0.5 < h + sp; row++) {
+    const y = row * sp * 0.5;
+    for (let i = -1; i * sp < w + sp; i++) {
+      const cx = i * sp + (row % 2 ? sp / 2 : 0);
+      const g = c.createRadialGradient(cx, y, 0, cx, y, sp * 0.5);
+      g.addColorStop(0, shade(cols[0], 0.2)); g.addColorStop(0.7, cols[0]); g.addColorStop(1, shade(cols[0], -0.5));
+      c.fillStyle = g; diamond(c, cx, y, sp * 0.5, sp * 0.5); c.fill();
+      c.strokeStyle = shade(cols[0], -0.7); c.lineWidth = 1.6; c.stroke();
+    }
+  }
+  for (let row = -1; row * sp * 0.5 < h + sp; row++) {
+    const y = row * sp * 0.5;
+    for (let i = -1; i * sp < w + sp; i++) {
+      const bx = i * sp + (row % 2 ? sp / 2 : 0) + sp * 0.5;
+      const g = c.createRadialGradient(bx - 1, y - 1, 0.5, bx, y, 4 * s);
+      g.addColorStop(0, shade(cols[1] ?? cols[0], 0.5)); g.addColorStop(1, shade(cols[1] ?? cols[0], -0.4));
+      c.fillStyle = g; c.beginPath(); c.arc(bx, y, 3.6 * s, 0, 6.28); c.fill();
+    }
+  }
+}
+
+// colors: [background, glyph, glow]. Glowing runes.
+function rune(c: Ctx, w: number, h: number, s: number, cols: string[], r: () => number) {
+  c.fillStyle = cols[0]; c.fillRect(0, 0, w, h);
+  const cell = 34 * s;
+  const px = [0.25, 0.5, 0.75], py = [0.15, 0.5, 0.85];
+  c.lineCap = 'round'; c.lineJoin = 'round';
+  for (let y = 0; y < h; y += cell) {
+    for (let x = 0; x < w; x += cell) {
+      if (r() < 0.2) continue;
+      c.shadowBlur = 8 * s; c.shadowColor = cols[2] ?? cols[1]; c.strokeStyle = cols[1]; c.lineWidth = 2 * s;
+      c.beginPath(); c.moveTo(x + cell * 0.5, y + cell * 0.1); c.lineTo(x + cell * 0.5, y + cell * 0.9);
+      for (let k = 0, n = 2 + Math.floor(r() * 3); k < n; k++) {
+        c.moveTo(x + px[Math.floor(r() * 3)] * cell, y + py[Math.floor(r() * 3)] * cell);
+        c.lineTo(x + px[Math.floor(r() * 3)] * cell, y + py[Math.floor(r() * 3)] * cell);
+      }
+      c.stroke();
+    }
+  }
+  c.shadowBlur = 0;
+}
+
+function woodBase(c: Ctx, w: number, h: number, wood: string, r: () => number) {
+  const g = c.createLinearGradient(0, 0, 0, h);
+  g.addColorStop(0, shade(wood, 0.12)); g.addColorStop(0.5, wood); g.addColorStop(1, shade(wood, -0.35));
+  c.fillStyle = g; c.fillRect(0, 0, w, h);
+  for (let i = 0; i < h * 1.2; i++) {
+    c.strokeStyle = `rgba(0,0,0,${0.03 + r() * 0.06})`; c.lineWidth = 0.6 + r();
+    const y = r() * h; c.beginPath(); c.moveTo(0, y);
+    c.bezierCurveTo(w * 0.3, y + (r() - 0.5) * 6, w * 0.7, y + (r() - 0.5) * 6, w, y + (r() - 0.5) * 4); c.stroke();
+  }
+}
+
+function vine(c: Ctx, w: number, h: number, s: number, acc: string, ink: ReturnType<typeof inker>) {
+  const mid = h / 2, amp = h * 0.2, per = 120 * s;
+  const y = (x: number) => mid + Math.sin((x / per) * Math.PI * 2) * amp;
+  ink(() => { c.moveTo(-5, y(-5)); for (let x = -5; x <= w + 5; x += 3) c.lineTo(x, y(x)); }, h * 0.07, acc);
+  for (let x = per * 0.2, n = 0; x < w; x += per * 0.5, n++) {
+    const up = n % 2 ? 1 : -1, yy = y(x), L = h * 0.32;
+    ink(() => {
+      c.moveTo(x, yy); c.quadraticCurveTo(x + L * 0.4, yy + up * L * 0.95, x + L, yy + up * L * 0.3);
+      c.quadraticCurveTo(x + L * 0.45, yy + up * L * 0.1, x, yy);
+    }, h * 0.035, acc);
+    ink(() => { c.moveTo(x, yy); c.lineTo(x + L * 0.75, yy + up * L * 0.32); }, h * 0.018, acc);
+    ink(() => { c.arc(x + L * 0.1, yy - up * h * 0.14, h * 0.05, 0, Math.PI * 1.6); }, h * 0.03, acc);
+    ink(() => { c.arc(x + per * 0.25, yy + up * h * 0.1, h * 0.028, 0, 6.28); }, h * 0.03, acc);
+  }
+}
+
+function rope(c: Ctx, w: number, h: number, s: number, acc: string, ink: ReturnType<typeof inker>) {
+  const step = 14 * s;
+  for (let x = -h; x < w + h; x += step) ink(() => { c.moveTo(x, h * 0.85); c.lineTo(x + h * 0.55, h * 0.15); }, h * 0.16, acc);
+  ink(() => { c.moveTo(0, h * 0.08); c.lineTo(w, h * 0.08); }, h * 0.05, acc);
+  ink(() => { c.moveTo(0, h * 0.92); c.lineTo(w, h * 0.92); }, h * 0.05, acc);
+}
+
+export function paintPattern(c: Ctx, w: number, h: number, spec: PatternSpec) {
+  const s = spec.scale ?? 1, seed = spec.seed ?? 7, cols = spec.colors, r = rng(seed);
+  switch (spec.id) {
+    case 'scales': return scales(c, w, h, s, cols);
+    case 'snake': return snake(c, w, h, s, cols, r);
+    case 'croc': return croc(c, w, h, s, cols, r);
+    case 'braid': return braid(c, w, h, s, cols, false);
+    case 'greekKey': return greekKey(c, w, h, s, cols, false);
+    case 'deco': return deco(c, w, h, s, cols);
+    case 'damascus': return damascus(c, w, h, s, cols, seed);
+    case 'marble': return marble(c, w, h, s, cols, seed);
+    case 'galaxy': return galaxy(c, w, h, s, cols, seed);
+    case 'lava': return lava(c, w, h, s, cols, seed);
+    case 'chevron': return chevron(c, w, h, s, cols);
+    case 'rug': return rug(c, w, h, s, cols);
+    case 'tartan': return tartan(c, w, h, s, cols);
+    case 'quilt': return quilt(c, w, h, s, cols);
+    case 'rune': return rune(c, w, h, s, cols, r);
+  }
+}
+
+// Rail strip with relief carving. Paint one long strip (e.g. 1600x64), then rotate/tile onto each rail.
+export function paintCarving(c: Ctx, w: number, h: number, spec: CarvingSpec) {
+  const s = spec.scale ?? 1, r = rng(spec.seed ?? 11);
+  const acc = spec.accent ?? shade(spec.wood, 0.25);
+  woodBase(c, w, h, spec.wood, r);
+  const ink = inker(c, true);
+  switch (spec.kind) {
+    case 'vine': return vine(c, w, h, s, acc, ink);
+    case 'rope': return rope(c, w, h, s, acc, ink);
+    case 'celtic': c.save(); braid(c, w, h, s, [spec.wood, acc, shade(acc, -0.1)], true); return c.restore();
+    case 'greekKey': c.save(); greekKey(c, w, h, s, [spec.wood, acc], true); return c.restore();
+    case 'dragonScale': return scales(c, w, h, s * 0.8, [shade(spec.wood, 0.05), shade(spec.wood, 0.18), acc]);
+  }
+}
+
+const cache = new Map<string, HTMLCanvasElement | OffscreenCanvas>();
+function makeCanvas(w: number, h: number): HTMLCanvasElement | OffscreenCanvas {
+  if (typeof OffscreenCanvas !== 'undefined') return new OffscreenCanvas(w, h);
+  const el = document.createElement('canvas'); el.width = w; el.height = h; return el;
+}
+
+export function renderPatternCanvas(spec: PatternSpec, w: number, h: number) {
+  const key = JSON.stringify([spec, w, h]);
+  let cv = cache.get(key);
+  if (!cv) { cv = makeCanvas(w, h); paintPattern(cv.getContext('2d') as Ctx, w, h, spec); cache.set(key, cv); }
+  return cv;
+}
+
+export function renderCarvingCanvas(spec: CarvingSpec, w: number, h: number) {
+  const key = JSON.stringify([spec, w, h]);
+  let cv = cache.get(key);
+  if (!cv) { cv = makeCanvas(w, h); paintCarving(cv.getContext('2d') as Ctx, w, h, spec); cache.set(key, cv); }
+  return cv;
+}

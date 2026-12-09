@@ -1,4 +1,4 @@
-import React, { useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import { ArrowUpDown, Check, Coins, Filter } from 'lucide-react';
 import { soundEngine } from '../audio/soundEngine';
 import {
@@ -12,6 +12,7 @@ import {
   getCueSkin,
   getPrice,
 } from '../data/skins';
+import { prewarmCueSprite, prewarmTableSprite } from '../render/textures';
 import { useGameStore } from '../store/useGameStore';
 import { useProgressionStore } from '../store/useProgressionStore';
 import { Button, Chip, NavRail, TopBar } from './components';
@@ -100,6 +101,15 @@ export const ShopScreen: React.FC = () => {
   const activeCue = CUE_SKINS.find((c) => c.id === selectedIds.cues) ?? equippedCue;
   const activeTable = TABLE_SKINS.find((t) => t.id === selectedIds.tables) ?? TABLE_SKINS[0];
   const activeBalls = BALL_SET_SKINS.find((b) => b.id === selectedIds.balls) ?? BALL_SET_SKINS[0];
+
+  // Pre-render selected skins offscreen so the first match frame doesn't build them.
+  useEffect(() => {
+    prewarmCueSprite(activeCue);
+  }, [activeCue]);
+
+  useEffect(() => {
+    prewarmTableSprite(activeTable);
+  }, [activeTable]);
 
   const handleConfirmPurchase = () => {
     if (!purchaseTarget) return;
@@ -245,8 +255,8 @@ export const ShopScreen: React.FC = () => {
             <div className="bg-white border border-[#ECECEE] rounded-[18px] p-2.5 shrink-0 shadow-soft">
               {tab === 'cues' && <CuePreviewCanvas cue={activeCue} />}
               {tab === 'tables' && (
-                <div className="max-w-[175px] sm:max-w-[235px] mx-auto">
-                  <TablePreviewCanvas table={activeTable} compact />
+                <div className="max-w-[340px] mx-auto">
+                  <TablePreviewCanvas table={activeTable} />
                 </div>
               )}
               {tab === 'balls' && <BallSetPreviewCanvas ballSet={activeBalls} />}

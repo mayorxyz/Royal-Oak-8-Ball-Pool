@@ -20,7 +20,7 @@ export type RailGrain =
 
 export interface WorldTableSkin extends TableClothSkin {
   worldNumber: number;
-  feltPattern: FeltPattern;
+  feltStyle: FeltPattern;
   railGrain: RailGrain;
   diamonds: string;
   isWorldExclusive: true;
@@ -58,7 +58,7 @@ export function makeWorldTable(cfg: {
     railTrim: cfg.trim,
     diamonds: cfg.diamonds ?? cfg.trim,
     pocketType: cfg.pocketType,
-    feltPattern: cfg.feltPattern,
+    feltStyle: cfg.feltPattern,
     railGrain: cfg.railGrain,
     centerLogo: cfg.centerLogo,
     feltNoise:

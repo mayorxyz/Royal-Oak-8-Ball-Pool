@@ -116,7 +116,7 @@ export const StageDetailsPanel: React.FC<StageDetailsPanelProps> = ({
               {worldTable.name}
             </div>
             <div className="text-[11px] text-[#8A8A8E] truncate">
-              {worldTable.feltPattern} felt · {worldTable.pocketType}
+              {worldTable.feltStyle} felt · {worldTable.pocketType}
             </div>
           </div>
         </div>

@@ -9,6 +9,7 @@ import {
 import { POCKETS } from '../core/pockets';
 import { Ball } from '../core/types';
 import { BallSetSkin, CueSkin, TableClothSkin } from '../data/skins';
+import { getTableTexture } from '../data/skinTextures';
 import type { WorldTableSkin } from '../data/worldTables';
 import { drawBall } from './balls';
 import { drawCueStick } from './cue';
@@ -108,14 +109,15 @@ export function renderPoolTable(
   }
 
   // 4. Sinking balls & active balls
+  const tableShadow = getTableTexture(state.tableSkin.id).shadowStrength;
   for (const b of state.balls) {
     if (b.sinking) {
-      drawBall(ctx, b, state.ballSkin, false, state.dpr);
+      drawBall(ctx, b, state.ballSkin, false, state.dpr, tableShadow);
     }
   }
   for (const b of state.balls) {
     if (!b.pocketed && !b.sinking) {
-      drawBall(ctx, b, state.ballSkin, false, state.dpr);
+      drawBall(ctx, b, state.ballSkin, false, state.dpr, tableShadow);
     }
   }
 
