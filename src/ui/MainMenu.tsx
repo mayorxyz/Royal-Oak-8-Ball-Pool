@@ -1,4 +1,4 @@
-import React, { useMemo, useRef } from 'react';
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   Backpack,
   Calendar,
@@ -83,7 +83,11 @@ export const MainMenu: React.FC = () => {
   const { navigate, openTour } = useGameStore();
   const prog = useProgressionStore();
   const scrollerRef = useRef<HTMLDivElement>(null);
+  const cardRefs = useRef<Array<HTMLButtonElement | null>>([]);
   const swipeGuard = useSwipeGuard();
+
+  const [selectedIndex, setSelectedIndex] = useState(0);
+  const [cardOffsets, setCardOffsets] = useState<number[]>([]);
 
   const canFreeSpin = prog.canClaimFreeSpin();
   const canClaimDaily = prog.canClaimDaily();
@@ -194,11 +198,58 @@ export const MainMenu: React.FC = () => {
     },
   ];
 
+  // Calculate normalized distance of each card from viewport center for 3D depth & scaling
+  const update3DTransforms = useCallback(() => {
+    const scroller = scrollerRef.current;
+    if (!scroller) return;
+
+    const scrollerRect = scroller.getBoundingClientRect();
+    const scrollerCenter = scrollerRect.left + scrollerRect.width / 2;
+
+    let closestIdx = 0;
+    let minAbsDist = Infinity;
+
+    const offsets = cardRefs.current.map((cardEl, idx) => {
+      if (!cardEl) return 0;
+      const rect = cardEl.getBoundingClientRect();
+      const cardCenter = rect.left + rect.width / 2;
+      const step = Math.max(rect.width + 12, 1);
+      const normalized = (cardCenter - scrollerCenter) / step; // 0 = center, - = left, + = right
+
+      const absDist = Math.abs(normalized);
+      if (absDist < minAbsDist) {
+        minAbsDist = absDist;
+        closestIdx = idx;
+      }
+      return normalized;
+    });
+
+    setCardOffsets(offsets);
+    setSelectedIndex(closestIdx);
+  }, []);
+
+  useEffect(() => {
+    update3DTransforms();
+    window.addEventListener('resize', update3DTransforms);
+    return () => window.removeEventListener('resize', update3DTransforms);
+  }, [update3DTransforms]);
+
+  const scrollToIndex = (index: number) => {
+    const clamped = Math.max(0, Math.min(modeCards.length - 1, index));
+    const cardEl = cardRefs.current[clamped];
+    if (cardEl) {
+      cardEl.scrollIntoView({
+        behavior: 'smooth',
+        inline: 'center',
+        block: 'nearest',
+      });
+    }
+    setSelectedIndex(clamped);
+  };
+
   const scrollModes = (dir: -1 | 1) => {
     soundEngine.playUiTap();
-    const el = scrollerRef.current;
-    if (!el) return;
-    el.scrollBy({ left: dir * 210, behavior: 'smooth' });
+    scrollToIndex(selectedIndex + dir);
   };
 
   const ownedSkinsCount =
@@ -248,14 +299,14 @@ export const MainMenu: React.FC = () => {
   ];
 
   return (
-    <div className="h-dvh w-dvw bg-[#F2F2F4] flex safe-area-landscape gap-2.5 sm:gap-3 overflow-hidden">
+    <div className="h-dvh w-dvw bg-gradient-to-b from-[#EAECEF] to-[#DCDFE5] flex safe-area-landscape gap-2.5 sm:gap-3 overflow-hidden">
       <NavRail activeTab="home" />
 
       <div className="flex-1 min-w-0 h-full grid grid-cols-12 gap-2.5 sm:gap-3 overflow-hidden">
         <div className="col-span-12 h-full min-h-0 flex flex-col gap-2.5 overflow-hidden">
           <Card
             padding="sm"
-            className="flex-1 min-h-0 flex flex-col justify-between gap-2 overflow-hidden sm:p-4"
+            className="flex-1 min-h-0 flex flex-col justify-between gap-2 overflow-hidden sm:p-4 shadow-[0_14px_32px_-10px_rgba(17,17,17,0.14),0_2px_0_rgba(255,255,255,0.9)_inset] border border-white/80"
           >
             <div className="flex items-center justify-between gap-2 shrink-0">
               <div className="min-w-0">
@@ -268,7 +319,10 @@ export const MainMenu: React.FC = () => {
               </div>
 
               <div className="flex items-center gap-2 shrink-0">
-                <Chip variant="neutral" className="font-num py-1.5 px-2.5">
+                <Chip
+                  variant="neutral"
+                  className="font-num py-1.5 px-2.5 shadow-[0_2px_6px_rgba(0,0,0,0.06),inset_0_1px_0_rgba(255,255,255,0.8)]"
+                >
                   <Coins className="w-3.5 h-3.5 text-[#F05A1A]" strokeWidth={1.75} />
                   <span>{prog.coins}</span>
                 </Chip>
@@ -276,7 +330,8 @@ export const MainMenu: React.FC = () => {
                   type="button"
                   aria-label="Scroll modes left"
                   onClick={() => scrollModes(-1)}
-                  className="press-feedback hit-expand relative w-9 h-9 rounded-full bg-[#F4F4F6] text-[#111111] flex items-center justify-center cursor-pointer"
+                  disabled={selectedIndex === 0}
+                  className="press-feedback hit-expand relative w-9 h-9 rounded-full bg-[#F4F4F6] text-[#111111] flex items-center justify-center cursor-pointer disabled:opacity-40 shadow-[0_3px_8px_rgba(0,0,0,0.08),inset_0_1px_0_#fff]"
                 >
                   <ChevronLeft className="w-4 h-4" strokeWidth={2} />
                 </button>
@@ -284,92 +339,156 @@ export const MainMenu: React.FC = () => {
                   type="button"
                   aria-label="Scroll modes right"
                   onClick={() => scrollModes(1)}
-                  className="press-feedback hit-expand relative w-9 h-9 rounded-full bg-[#F4F4F6] text-[#111111] flex items-center justify-center cursor-pointer"
+                  disabled={selectedIndex === modeCards.length - 1}
+                  className="press-feedback hit-expand relative w-9 h-9 rounded-full bg-[#F4F4F6] text-[#111111] flex items-center justify-center cursor-pointer disabled:opacity-40 shadow-[0_3px_8px_rgba(0,0,0,0.08),inset_0_1px_0_#fff]"
                 >
                   <ChevronRight className="w-4 h-4" strokeWidth={2} />
                 </button>
               </div>
             </div>
 
-            {/* Horizontal Left-to-Right Scrollable Square Mode Cards */}
+            {/* 3D Perspective Horizontal Carousel */}
             <div
-              ref={scrollerRef}
-              {...swipeGuard}
-              className="flex-1 min-h-0 flex items-stretch gap-2.5 overflow-x-auto snap-x snap-mandatory custom-scroll pb-0.5"
+              className="relative flex-1 min-h-0 w-full flex items-center"
+              style={{ perspective: '1000px' }}
             >
-              {modeCards.map((card) => {
-                const Icon = card.icon;
-                const isLocked = Boolean(card.locked);
+              <div
+                ref={scrollerRef}
+                onScroll={update3DTransforms}
+                {...swipeGuard}
+                style={{
+                  transformStyle: 'preserve-3d',
+                  paddingInline: 'calc(50% - 95px)',
+                }}
+                className="w-full h-full flex items-center gap-3 overflow-x-auto snap-x snap-mandatory custom-scroll py-2"
+              >
+                {modeCards.map((card, idx) => {
+                  const Icon = card.icon;
+                  const isLocked = Boolean(card.locked);
+                  const offset = cardOffsets[idx] ?? idx;
+                  const absOffset = Math.min(Math.abs(offset), 2.5);
+                  const isSelected = idx === selectedIndex && absOffset < 0.45;
+
+                  // Cards away from center shrink down, tilt inward in 3D, and push back in Z-depth
+                  const scale = Math.max(0.76, 1 - absOffset * 0.14);
+                  const rotateY = Math.max(-28, Math.min(28, -offset * 16));
+                  const translateZ = -absOffset * 48;
+                  const translateY = absOffset * 6; // slight arc drop for peripheral cards
+                  const brightness = Math.max(0.62, 1 - absOffset * 0.22);
+
+                  return (
+                    <button
+                      key={card.id}
+                      ref={(el) => {
+                        cardRefs.current[idx] = el;
+                      }}
+                      type="button"
+                      onClick={() => {
+                        soundEngine.playUiTap();
+                        if (!isSelected) {
+                          scrollToIndex(idx);
+                        } else {
+                          card.onSelect();
+                        }
+                      }}
+                      style={{
+                        transform: `perspective(1000px) translate3d(0, ${translateY}px, ${translateZ}px) rotateY(${rotateY}deg) scale(${scale})`,
+                        filter: `brightness(${brightness})`,
+                        zIndex: Math.round(20 - absOffset * 5),
+                      }}
+                      className={`press-feedback relative overflow-hidden shrink-0 snap-center aspect-square h-[92%] rounded-[20px] p-3 text-left flex flex-col justify-between cursor-pointer border bg-[#111111] text-white transition-[box-shadow,border-color] duration-200 will-change-transform ${
+                        isSelected
+                          ? 'border-[#F05A1A] ring-2 ring-[#F05A1A]/40 shadow-[0_20px_36px_-10px_rgba(0,0,0,0.55),0_8px_20px_-4px_rgba(240,90,26,0.32),inset_0_1px_1px_rgba(255,255,255,0.35)]'
+                          : card.highlight
+                          ? 'border-[#F05A1A]/70 shadow-[0_10px_20px_-8px_rgba(0,0,0,0.45)]'
+                          : isLocked
+                          ? 'border-white/15 shadow-[0_8px_18px_-8px_rgba(0,0,0,0.4)]'
+                          : 'border-white/15 shadow-[0_10px_22px_-8px_rgba(0,0,0,0.45),inset_0_1px_0_rgba(255,255,255,0.18)]'
+                      }`}
+                    >
+                      {card.imageUrl ? (
+                        <img
+                          src={card.imageUrl}
+                          alt={card.badge}
+                          referrerPolicy="no-referrer"
+                          className={`absolute inset-0 w-full h-full object-cover pointer-events-none select-none transition-transform duration-300 ${
+                            isSelected ? 'scale-105' : 'scale-100'
+                          } ${isLocked ? 'opacity-40 grayscale' : 'opacity-90'}`}
+                        />
+                      ) : (
+                        <ClubsCrestArt />
+                      )}
+
+                      {/* 3D Lighting & Depth Vignette */}
+                      <div
+                        className="absolute inset-0 pointer-events-none bg-gradient-to-t from-black/95 via-black/30 to-black/60"
+                        aria-hidden="true"
+                      />
+                      <div
+                        className="absolute inset-0 pointer-events-none rounded-[20px] shadow-[inset_0_1px_1px_rgba(255,255,255,0.28),inset_0_-10px_20px_rgba(0,0,0,0.45)]"
+                        aria-hidden="true"
+                      />
+
+                      <div className="relative z-10 flex items-center justify-between gap-1.5 min-w-0">
+                        <span
+                          className={`px-2 py-0.5 rounded-full text-[12px] font-semibold inline-flex items-center gap-1 whitespace-nowrap shadow-sm ${
+                            isLocked
+                              ? 'bg-black/75 text-white/90 border border-white/25'
+                              : 'bg-[#F05A1A] text-white'
+                          }`}
+                        >
+                          {isLocked && <Lock className="w-3 h-3" strokeWidth={2} />}
+                          {card.badge}
+                        </span>
+                        <span className="text-[12px] font-semibold font-num inline-flex items-center gap-1 shrink-0 text-white/90 drop-shadow">
+                          <Icon className="w-3.5 h-3.5 text-[#F05A1A]" strokeWidth={1.85} />
+                          {card.statLabel}
+                        </span>
+                      </div>
+
+                      <div className="relative z-10 space-y-0.5 min-w-0">
+                        <div className="text-[clamp(16px,2.5dvw,21px)] font-bold font-num leading-tight tracking-[-0.02em] truncate text-white drop-shadow">
+                          {card.title}
+                        </div>
+                        <div
+                          className={`text-[12px] truncate drop-shadow ${
+                            isLocked ? 'text-[#FDBA74] font-medium' : 'text-white/80'
+                          }`}
+                        >
+                          {card.subtitle}
+                        </div>
+                      </div>
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
+
+            {/* Compact 3D Depth Pagination Dots */}
+            <div className="flex items-center justify-center gap-1.5 shrink-0 pt-0.5">
+              {modeCards.map((card, idx) => {
+                const active = idx === selectedIndex;
                 return (
                   <button
                     key={card.id}
                     type="button"
+                    aria-label={`Focus ${card.badge}`}
                     onClick={() => {
                       soundEngine.playUiTap();
-                      card.onSelect();
+                      scrollToIndex(idx);
                     }}
-                    className={`press-feedback relative overflow-hidden shrink-0 snap-start aspect-square h-full rounded-[18px] p-3 text-left flex flex-col justify-between cursor-pointer border bg-[#111111] text-white ${
-                      card.highlight
-                        ? 'border-[#F05A1A]'
-                        : isLocked
-                        ? 'border-[#ECECEE]/30'
-                        : 'border-white/10'
+                    className={`h-1.5 rounded-full transition-all duration-200 cursor-pointer ${
+                      active
+                        ? 'w-5 bg-[#F05A1A] shadow-[0_1px_4px_rgba(240,90,26,0.5)]'
+                        : 'w-1.5 bg-[#111111]/20 hover:bg-[#111111]/40'
                     }`}
-                  >
-                    {card.imageUrl ? (
-                      <img
-                        src={card.imageUrl}
-                        alt={card.badge}
-                        referrerPolicy="no-referrer"
-                        className={`absolute inset-0 w-full h-full object-cover pointer-events-none select-none ${
-                          isLocked ? 'opacity-40 grayscale' : 'opacity-90'
-                        }`}
-                      />
-                    ) : (
-                      <ClubsCrestArt />
-                    )}
-
-                    <div
-                      className="absolute inset-0 pointer-events-none bg-gradient-to-t from-black/90 via-black/30 to-black/65"
-                      aria-hidden="true"
-                    />
-
-                    <div className="relative z-10 flex items-center justify-between gap-1.5 min-w-0">
-                      <span
-                        className={`px-2 py-0.5 rounded-full text-[12px] font-semibold inline-flex items-center gap-1 whitespace-nowrap ${
-                          isLocked
-                            ? 'bg-black/70 text-white/90 border border-white/25'
-                            : 'bg-[#F05A1A] text-white'
-                        }`}
-                      >
-                        {isLocked && <Lock className="w-3 h-3" strokeWidth={2} />}
-                        {card.badge}
-                      </span>
-                      <span className="text-[12px] font-semibold font-num inline-flex items-center gap-1 shrink-0 text-white/90 drop-shadow">
-                        <Icon className="w-3.5 h-3.5 text-[#F05A1A]" strokeWidth={1.85} />
-                        {card.statLabel}
-                      </span>
-                    </div>
-
-                    <div className="relative z-10 space-y-0.5 min-w-0">
-                      <div className="text-[clamp(16px,2.5dvw,21px)] font-bold font-num leading-tight tracking-[-0.02em] truncate text-white drop-shadow">
-                        {card.title}
-                      </div>
-                      <div
-                        className={`text-[12px] truncate drop-shadow ${
-                          isLocked ? 'text-[#FDBA74] font-medium' : 'text-white/80'
-                        }`}
-                      >
-                        {card.subtitle}
-                      </div>
-                    </div>
-                  </button>
+                  />
                 );
               })}
             </div>
           </Card>
 
-          {/* Compact Utility Row (>=44px height, >=8px gap, zero duplicate mode buttons) */}
+          {/* Compact Utility Row with 3D Tactile Depth */}
           <div className="grid grid-cols-4 gap-2 shrink-0">
             {utilityTiles.map((tile) => {
               const Icon = tile.icon;
@@ -381,10 +500,10 @@ export const MainMenu: React.FC = () => {
                     soundEngine.playUiTap();
                     tile.onClick();
                   }}
-                  className={`press-feedback rounded-[14px] min-h-[46px] px-2.5 py-1.5 flex items-center justify-center gap-2 shadow-soft cursor-pointer border ${
+                  className={`press-feedback rounded-[14px] min-h-[46px] px-2.5 py-1.5 flex items-center justify-center gap-2 cursor-pointer border transition-transform active:translate-y-[1px] ${
                     tile.highlight
-                      ? 'bg-[#FFF1EA] border-[#F05A1A]/40'
-                      : 'bg-white border-[#ECECEE]'
+                      ? 'bg-gradient-to-b from-[#FFF6F1] to-[#FFE8DC] border-[#F05A1A]/45 shadow-[0_4px_10px_-2px_rgba(240,90,26,0.22),0_2px_0_rgba(240,90,26,0.25),inset_0_1px_0_#fff]'
+                      : 'bg-gradient-to-b from-white to-[#F7F7F9] border-[#E4E4E8] shadow-[0_4px_10px_-2px_rgba(17,17,17,0.08),0_2px_0_#DCDCE0,inset_0_1px_0_#fff]'
                   }`}
                 >
                   <Icon
