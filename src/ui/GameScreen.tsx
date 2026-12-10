@@ -1717,14 +1717,15 @@ export const GameScreen: React.FC = () => {
 
     if (ts.turnPhase === 'ball_in_hand') {
       const margin = BALL_RADIUS + 2;
-      const maxX = ts.kitchenOnly ? HEAD_STRING_X : TABLE_WIDTH - margin;
+      const behindHeadstring = ts.kitchenOnly || (ts.isBreak && ts.shotsTaken === 0);
+      const maxX = behindHeadstring ? HEAD_STRING_X : TABLE_WIDTH - margin;
       cue.x = Math.max(margin, Math.min(maxX, pt.x));
       cue.y = Math.max(margin, Math.min(TABLE_HEIGHT - margin, pt.y));
       ballInHandValidRef.current = isValidCuePlacement(
         cue.x,
         cue.y,
         ballsRef.current,
-        ts.kitchenOnly
+        behindHeadstring
       );
       return;
     }
@@ -1741,8 +1742,9 @@ export const GameScreen: React.FC = () => {
   const confirmBallPlacement = () => {
     const cue = ballsRef.current.find((b) => b.id === 0);
     if (!cue) return;
-    if (!isValidCuePlacement(cue.x, cue.y, ballsRef.current, game.kitchenOnly)) {
-      const safe = findSafeCueSpawn(ballsRef.current, game.kitchenOnly);
+    const behindHeadstring = game.kitchenOnly || (game.isBreak && game.shotsTaken === 0);
+    if (!isValidCuePlacement(cue.x, cue.y, ballsRef.current, behindHeadstring)) {
+      const safe = findSafeCueSpawn(ballsRef.current, behindHeadstring);
       cue.x = safe.x;
       cue.y = safe.y;
     }
