@@ -12,6 +12,7 @@ interface WorldCardProps {
   selected: boolean;
   onSelect: () => void;
   cardRef?: (el: HTMLButtonElement | null) => void;
+  fullWidth?: boolean;
 }
 
 export const WorldCard: React.FC<WorldCardProps> = ({
@@ -22,6 +23,7 @@ export const WorldCard: React.FC<WorldCardProps> = ({
   selected,
   onSelect,
   cardRef,
+  fullWidth = false,
 }) => {
   const unlocked = unlockStatus.unlocked;
   const lockText =
@@ -35,7 +37,11 @@ export const WorldCard: React.FC<WorldCardProps> = ({
       ref={cardRef}
       type="button"
       onClick={onSelect}
-      className={`press-feedback relative w-[clamp(174px,26dvw,224px)] portrait:w-[clamp(180px,48dvw,220px)] h-[84px] h-compact:h-[74px] portrait:h-[88px] shrink-0 rounded-[18px] overflow-hidden border text-left transition-all duration-200 cursor-pointer flex flex-col justify-between p-2.5 h-compact:p-2 will-change-transform ${
+      className={`press-feedback relative ${
+        fullWidth
+          ? 'w-full h-[96px] h-short:h-[88px]'
+          : 'w-[clamp(190px,30dvw,240px)] portrait:w-[clamp(190px,56dvw,260px)] h-[96px] h-compact:h-[88px] h-short:h-[92px] portrait:h-[104px]'
+      } shrink-0 rounded-[18px] overflow-hidden border text-left transition-all duration-200 cursor-pointer flex flex-col justify-between p-2.5 h-compact:p-2 h-short:p-2 will-change-transform ${
         selected
           ? 'border-[#F05A1A] ring-2 ring-[#F05A1A]/35 scale-100 opacity-100 shadow-md z-10'
           : unlocked

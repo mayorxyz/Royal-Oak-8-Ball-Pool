@@ -2,8 +2,6 @@ import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import {
   Backpack,
   Calendar,
-  ChevronLeft,
-  ChevronRight,
   Coins,
   Crown,
   Disc,
@@ -28,7 +26,7 @@ import { getLiveEvents } from '../modes/events';
 import { TOURNAMENTS } from '../modes/tournaments';
 import { useGameStore } from '../store/useGameStore';
 import { useProgressionStore } from '../store/useProgressionStore';
-import { Card, Chip, NavRail, useSwipeGuard } from './components';
+import { Chip, NavRail, useSwipeGuard } from './components';
 
 interface CarouselModeCard {
   id: string;
@@ -238,8 +236,8 @@ export const MainMenu: React.FC = () => {
       const isNarrow = rect.width < 520;
       const computed = isNarrow
         ? Math.min(rect.width * 0.68, rect.height * 0.9, 276)
-        : Math.min(Math.max(134, rect.height * 0.88), rect.width * 0.44, 248);
-      setCardSize(Math.max(126, Math.round(computed)));
+        : Math.min(rect.height * 0.92, rect.width * 0.44, 248);
+      setCardSize(Math.max(1, Math.round(computed)));
       window.requestAnimationFrame(update3DTransforms);
     };
 
@@ -264,11 +262,6 @@ export const MainMenu: React.FC = () => {
       });
     }
     setSelectedIndex(clamped);
-  };
-
-  const scrollModes = (dir: -1 | 1) => {
-    soundEngine.playUiTap();
-    scrollToIndex(selectedIndex + dir);
   };
 
   const ownedSkinsCount =
@@ -324,10 +317,7 @@ export const MainMenu: React.FC = () => {
       <NavRail activeTab="home" />
 
       <div className="flex-1 min-w-0 min-h-0 flex flex-col gap-2 sm:gap-2.5 overflow-hidden">
-        <Card
-          padding="sm"
-          className="flex-1 min-h-0 flex flex-col justify-between gap-1.5 sm:gap-2 overflow-hidden sm:p-4 shadow-[0_14px_32px_-10px_rgba(17,17,17,0.14),0_2px_0_rgba(255,255,255,0.9)_inset] border border-white/80"
-        >
+        <section className="flex-1 min-h-0 flex flex-col justify-between gap-1.5 sm:gap-2 overflow-hidden">
           <div className="flex items-center justify-between gap-2 shrink-0">
             <div className="min-w-0">
               <h1 className="text-[clamp(16px,2.2dvw,19px)] font-semibold text-[#111111] leading-none truncate">
@@ -339,6 +329,36 @@ export const MainMenu: React.FC = () => {
             </div>
 
             <div className="flex items-center gap-1.5 sm:gap-2 shrink-0">
+              {utilityTiles.map((tile) => {
+                const Icon = tile.icon;
+                return (
+                  <button
+                    key={tile.label}
+                    type="button"
+                    title={`${tile.label} · ${tile.sublabel}`}
+                    aria-label={`${tile.label} · ${tile.sublabel}`}
+                    onClick={() => {
+                      soundEngine.playUiTap();
+                      tile.onClick();
+                    }}
+                    className={`press-feedback relative w-9 h-9 rounded-xl flex items-center justify-center cursor-pointer border transition-transform active:translate-y-[1px] shrink-0 ${
+                      tile.highlight
+                        ? 'bg-gradient-to-b from-[#FFF6F1] to-[#FFE8DC] border-[#F05A1A]/45 shadow-[0_3px_8px_-2px_rgba(240,90,26,0.24),0_2px_0_rgba(240,90,26,0.25),inset_0_1px_0_#fff]'
+                        : 'bg-gradient-to-b from-white to-[#F7F7F9] border-[#E4E4E8] shadow-[0_3px_8px_-2px_rgba(17,17,17,0.08),0_2px_0_#DCDCE0,inset_0_1px_0_#fff]'
+                    }`}
+                  >
+                    <Icon
+                      className={`w-4 h-4 ${
+                        tile.highlight ? 'text-[#F05A1A]' : 'text-[#111111]'
+                      }`}
+                      strokeWidth={1.85}
+                    />
+                    {tile.highlight && (
+                      <span className="absolute top-1 right-1 w-1.5 h-1.5 rounded-full bg-[#F05A1A]" />
+                    )}
+                  </button>
+                );
+              })}
               <Chip
                 variant="neutral"
                 className="font-num py-1.5 px-2.5 shadow-[0_2px_6px_rgba(0,0,0,0.06),inset_0_1px_0_rgba(255,255,255,0.8)]"
@@ -346,24 +366,6 @@ export const MainMenu: React.FC = () => {
                 <Coins className="w-3.5 h-3.5 text-[#F05A1A]" strokeWidth={1.75} />
                 <span>{prog.coins}</span>
               </Chip>
-              <button
-                type="button"
-                aria-label="Scroll modes left"
-                onClick={() => scrollModes(-1)}
-                disabled={selectedIndex === 0}
-                className="press-feedback w-11 h-11 rounded-full bg-[#F4F4F6] text-[#111111] flex items-center justify-center cursor-pointer disabled:opacity-40 shadow-[0_3px_8px_rgba(0,0,0,0.08),inset_0_1px_0_#fff]"
-              >
-                <ChevronLeft className="w-4 h-4" strokeWidth={2} />
-              </button>
-              <button
-                type="button"
-                aria-label="Scroll modes right"
-                onClick={() => scrollModes(1)}
-                disabled={selectedIndex === modeCards.length - 1}
-                className="press-feedback w-11 h-11 rounded-full bg-[#F4F4F6] text-[#111111] flex items-center justify-center cursor-pointer disabled:opacity-40 shadow-[0_3px_8px_rgba(0,0,0,0.08),inset_0_1px_0_#fff]"
-              >
-                <ChevronRight className="w-4 h-4" strokeWidth={2} />
-              </button>
             </div>
           </div>
 
@@ -389,9 +391,9 @@ export const MainMenu: React.FC = () => {
                 const absOffset = Math.min(Math.abs(offset), 2.5);
                 const isSelected = idx === selectedIndex && absOffset < 0.45;
 
-                const scale = Math.max(0.76, 1 - absOffset * 0.14);
+                const scale = Math.max(0.76, (isSelected ? 1.12 : 1) - absOffset * 0.14);
                 const rotateY = Math.max(-28, Math.min(28, -offset * 16));
-                const translateZ = -absOffset * 48;
+                const translateZ = (isSelected ? 16 : 0) - absOffset * 200;
                 const translateY = absOffset * 5;
                 const brightness = Math.max(0.62, 1 - absOffset * 0.22);
 
@@ -491,71 +493,7 @@ export const MainMenu: React.FC = () => {
               })}
             </div>
           </div>
-
-          {/* Compact Pagination Dots */}
-          <div className="flex items-center justify-center gap-1.5 shrink-0 pt-0.5">
-            {modeCards.map((card, idx) => {
-              const active = idx === selectedIndex;
-              return (
-                <button
-                  key={card.id}
-                  type="button"
-                  aria-label={`Focus ${card.badge}`}
-                  onClick={() => {
-                    soundEngine.playUiTap();
-                    scrollToIndex(idx);
-                  }}
-                  className={`hit-expand h-2 rounded-full transition-all duration-200 cursor-pointer ${
-                    active
-                      ? 'w-5 bg-[#F05A1A] shadow-[0_1px_4px_rgba(240,90,26,0.5)]'
-                      : 'w-2 bg-[#111111]/20 hover:bg-[#111111]/40'
-                  }`}
-                />
-              );
-            })}
-          </div>
-        </Card>
-
-        {/* Utility Row: 2x2 in Portrait, 4-col in Landscape */}
-        <div className="grid portrait:grid-cols-2 landscape:grid-cols-4 gap-2 shrink-0">
-          {utilityTiles.map((tile) => {
-            const Icon = tile.icon;
-            return (
-              <button
-                key={tile.label}
-                type="button"
-                onClick={() => {
-                  soundEngine.playUiTap();
-                  tile.onClick();
-                }}
-                className={`press-feedback rounded-[14px] min-h-[48px] px-2.5 py-1.5 flex items-center justify-start sm:justify-center gap-2 cursor-pointer border transition-transform active:translate-y-[1px] min-w-0 ${
-                  tile.highlight
-                    ? 'bg-gradient-to-b from-[#FFF6F1] to-[#FFE8DC] border-[#F05A1A]/45 shadow-[0_4px_10px_-2px_rgba(240,90,26,0.22),0_2px_0_rgba(240,90,26,0.25),inset_0_1px_0_#fff]'
-                    : 'bg-gradient-to-b from-white to-[#F7F7F9] border-[#E4E4E8] shadow-[0_4px_10px_-2px_rgba(17,17,17,0.08),0_2px_0_#DCDCE0,inset_0_1px_0_#fff]'
-                }`}
-              >
-                <Icon
-                  className={`w-4 h-4 shrink-0 ${
-                    tile.highlight ? 'text-[#F05A1A]' : 'text-[#111111]'
-                  }`}
-                  strokeWidth={1.85}
-                />
-                <div className="min-w-0 text-left flex-1 sm:flex-initial">
-                  <div
-                    className={`text-[12px] font-semibold truncate leading-tight ${
-                      tile.highlight ? 'text-[#F05A1A]' : 'text-[#111111]'
-                    }`}
-                  >
-                    {tile.label}
-                  </div>
-                  <div className="text-[12px] text-[#8A8A8E] truncate leading-tight">
-                    {tile.sublabel}
-                  </div>
-                </div>
-              </button>
-            );
-          })}
-        </div>
+        </section>
       </div>
     </div>
   );

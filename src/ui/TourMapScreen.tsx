@@ -34,6 +34,31 @@ export const TourMapScreen: React.FC = () => {
   const worldCardRefs = useRef<Record<number, HTMLButtonElement | null>>({});
   const worldStripSwipeGuard = useSwipeGuard();
 
+  const [shortLandscape, setShortLandscape] = useState(false);
+  const [detailsOpen, setDetailsOpen] = useState(true);
+
+  const [isMobileFlow, setIsMobileFlow] = useState(false);
+  const [mobileStep, setMobileStep] = useState<'worlds' | 'matches' | 'details'>('worlds');
+
+  useEffect(() => {
+    const mq = window.matchMedia('(max-width: 900px), (orientation: portrait)');
+    const sync = () => setIsMobileFlow(mq.matches);
+    sync();
+    mq.addEventListener('change', sync);
+    return () => mq.removeEventListener('change', sync);
+  }, []);
+
+  useEffect(() => {
+    const mq = window.matchMedia('(orientation: landscape) and (max-height: 520px)');
+    const sync = () => {
+      setShortLandscape(mq.matches);
+      setDetailsOpen(!mq.matches);
+    };
+    sync();
+    mq.addEventListener('change', sync);
+    return () => mq.removeEventListener('change', sync);
+  }, []);
+
   // Sync selection when tour switches
   useEffect(() => {
     setSelectedWorldNum(currentStage.world);
@@ -45,7 +70,7 @@ export const TourMapScreen: React.FC = () => {
     if (el) {
       el.scrollIntoView({ behavior: 'smooth', inline: 'center', block: 'nearest' });
     }
-  }, [selectedWorldNum, tourId]);
+  }, [selectedWorldNum, tourId, mobileStep, isMobileFlow]);
 
   const selectedWorld = mode.getWorld(selectedWorldNum);
   const worldStages = useMemo(
@@ -72,6 +97,18 @@ export const TourMapScreen: React.FC = () => {
     if (nextInWorld) {
       setSelectedStageId(nextInWorld.id);
     }
+    setMobileStep('matches');
+  };
+
+  const handleMobileBack = () => {
+    soundEngine.playUiTap();
+    if (mobileStep === 'details') {
+      setMobileStep('matches');
+    } else if (mobileStep === 'matches') {
+      setMobileStep('worlds');
+    } else {
+      navigate('menu');
+    }
   };
 
   const handlePlayStage = (stage: StageDef) => {
@@ -85,14 +122,26 @@ export const TourMapScreen: React.FC = () => {
   };
 
   return (
-    <div className="h-dvh w-dvw bg-[#F2F2F4] flex flex-col safe-area-landscape gap-2 h-compact:gap-1.5 overflow-hidden">
+    <div className="h-dvh w-dvw bg-[#F2F2F4] flex flex-col safe-area-landscape gap-2 h-compact:gap-1.5 h-short:gap-1.5 overflow-hidden">
       <TopBar
-        title="Tours"
+        title={
+          isMobileFlow
+            ? mobileStep === 'details'
+              ? selectedStage.title
+              : mobileStep === 'matches'
+              ? selectedWorld.name
+              : 'Tours'
+            : 'Tours'
+        }
         leftMode="back"
-        onLeftClick={() => {
-          soundEngine.playUiTap();
-          navigate('menu');
-        }}
+        onLeftClick={
+          isMobileFlow
+            ? handleMobileBack
+            : () => {
+                soundEngine.playUiTap();
+                navigate('menu');
+              }
+        }
         rightContent={
           <div className="flex items-center gap-1.5">
             {/* Tour Switcher */}
@@ -107,6 +156,7 @@ export const TourMapScreen: React.FC = () => {
                     onClick={() => {
                       soundEngine.playUiTap();
                       setSelectedMapTourId(tid);
+                      setMobileStep('worlds');
                     }}
                     className={`hit-expand min-h-[36px] px-2.5 sm:px-3 rounded-full text-[12px] font-semibold inline-flex items-center gap-1 cursor-pointer transition-colors whitespace-nowrap ${
                       active
@@ -142,54 +192,113 @@ export const TourMapScreen: React.FC = () => {
         }
       />
 
-      {/* Top Horizontal Strip of 10 Worlds */}
-      <div
-        {...worldStripSwipeGuard}
-        className="shrink-0 overflow-x-auto no-scrollbar pb-0.5"
-      >
-        <div className="flex items-stretch gap-2 min-w-max">
-          {mode.worlds.map((w) => (
-            <WorldCard
-              key={w.world}
-              world={w}
-              stars={prog.getWorldStars(tourId, w.world)}
-              clearedCount={prog.getWorldClearCount(tourId, w.world)}
-              unlockStatus={prog.getWorldUnlockStatus(tourId, w.world)}
-              selected={selectedWorld.world === w.world}
-              onSelect={() => handleSelectWorld(w.world)}
-              cardRef={(el) => {
-                worldCardRefs.current[w.world] = el;
+      {isMobileFlow ? (
+        <div className="flex-1 min-h-0 flex flex-col gap-2 h-short:gap-1.5">
+          {mobileStep === 'worlds' && (
+            <div className="flex-1 min-h-0 flex items-center overflow-x-auto no-scrollbar snap-x snap-mandatory gap-2 h-short:gap-1.5 px-1 py-1">
+              {mode.worlds.map((w) => (
+                <WorldCard
+                  key={w.world}
+                  world={w}
+                  stars={prog.getWorldStars(tourId, w.world)}
+                  clearedCount={prog.getWorldClearCount(tourId, w.world)}
+                  unlockStatus={prog.getWorldUnlockStatus(tourId, w.world)}
+                  selected={selectedWorld.world === w.world}
+                  onSelect={() => handleSelectWorld(w.world)}
+                  cardRef={(el) => {
+                    worldCardRefs.current[w.world] = el;
+                  }}
+                />
+              ))}
+            </div>
+          )}
+
+          {mobileStep === 'matches' && (
+            <WorldStagePath
+              world={selectedWorld}
+              stages={worldStages}
+              tourProgress={tourProgress}
+              isStageUnlocked={(id) => prog.isStageUnlocked(tourId, id)}
+              worldUnlockStatus={selectedWorldUnlock}
+              selectedStageId={selectedStage.id}
+              currentStageId={currentStage.id}
+              onSelectStage={(id) => {
+                soundEngine.playUiTap();
+                setSelectedStageId(id);
+              }}
+              onOpenStage={(id) => {
+                setSelectedStageId(id);
+                setMobileStep('details');
               }}
             />
-          ))}
+          )}
+
+          {mobileStep === 'details' && (
+            <StageDetailsPanel
+              fullWidth
+              stage={selectedStage}
+              record={selectedRecord}
+              unlocked={selectedStageUnlocked}
+              worldUnlockStatus={selectedWorldUnlock}
+              firstClearClaimed={firstClearClaimed}
+              onPlay={() => handlePlayStage(selectedStage)}
+            />
+          )}
         </div>
-      </div>
+      ) : (
+        <>
+          {/* Top Horizontal Strip of 10 Worlds */}
+          <div
+            {...worldStripSwipeGuard}
+            className="shrink-0 overflow-x-auto no-scrollbar pb-0.5 h-short:pb-0"
+          >
+            <div className="flex items-stretch gap-2 min-w-max">
+              {mode.worlds.map((w) => (
+                <WorldCard
+                  key={w.world}
+                  world={w}
+                  stars={prog.getWorldStars(tourId, w.world)}
+                  clearedCount={prog.getWorldClearCount(tourId, w.world)}
+                  unlockStatus={prog.getWorldUnlockStatus(tourId, w.world)}
+                  selected={selectedWorld.world === w.world}
+                  onSelect={() => handleSelectWorld(w.world)}
+                  cardRef={(el) => {
+                    worldCardRefs.current[w.world] = el;
+                  }}
+                />
+              ))}
+            </div>
+          </div>
 
-      {/* Bottom Split: 10-Stage Path + Stage Details Panel (Stacks vertically in portrait) */}
-      <div className="flex-1 min-h-0 flex portrait:flex-col portrait:overflow-y-auto landscape:flex-row landscape:overflow-hidden custom-scroll gap-2">
-        <WorldStagePath
-          world={selectedWorld}
-          stages={worldStages}
-          tourProgress={tourProgress}
-          isStageUnlocked={(id) => prog.isStageUnlocked(tourId, id)}
-          worldUnlockStatus={selectedWorldUnlock}
-          selectedStageId={selectedStage.id}
-          currentStageId={currentStage.id}
-          onSelectStage={(id) => {
-            soundEngine.playUiTap();
-            setSelectedStageId(id);
-          }}
-        />
+          {/* Bottom Split: 10-Stage Path + Stage Details Panel (Stacks vertically in portrait) */}
+          <div className="flex-1 min-h-0 flex portrait:flex-col portrait:overflow-y-auto landscape:flex-row landscape:overflow-hidden custom-scroll gap-2 h-short:gap-1.5">
+            <WorldStagePath
+              world={selectedWorld}
+              stages={worldStages}
+              tourProgress={tourProgress}
+              isStageUnlocked={(id) => prog.isStageUnlocked(tourId, id)}
+              worldUnlockStatus={selectedWorldUnlock}
+              selectedStageId={selectedStage.id}
+              currentStageId={currentStage.id}
+              onSelectStage={(id) => {
+                soundEngine.playUiTap();
+                setSelectedStageId(id);
+              }}
+            />
 
-        <StageDetailsPanel
-          stage={selectedStage}
-          record={selectedRecord}
-          unlocked={selectedStageUnlocked}
-          worldUnlockStatus={selectedWorldUnlock}
-          firstClearClaimed={firstClearClaimed}
-          onPlay={() => handlePlayStage(selectedStage)}
-        />
-      </div>
+            <StageDetailsPanel
+              stage={selectedStage}
+              record={selectedRecord}
+              unlocked={selectedStageUnlocked}
+              worldUnlockStatus={selectedWorldUnlock}
+              firstClearClaimed={firstClearClaimed}
+              onPlay={() => handlePlayStage(selectedStage)}
+              collapsed={shortLandscape && !detailsOpen}
+              onToggle={() => setDetailsOpen((v) => !v)}
+            />
+          </div>
+        </>
+      )}
 
       {pendingRuleModalStage && (
         <NewRuleModal

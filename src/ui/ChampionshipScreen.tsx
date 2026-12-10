@@ -5,15 +5,11 @@ import {
   Coins,
   Lock,
   Play,
-  Shield,
   Star,
   Trophy,
 } from 'lucide-react';
 import { soundEngine } from '../audio/soundEngine';
-import {
-  computeChampionshipDifficulty,
-  getChampionships,
-} from '../modes/championships';
+import { getChampionships } from '../modes/championships';
 import { useGameStore } from '../store/useGameStore';
 import { useProgressionStore } from '../store/useProgressionStore';
 import { Chip, NavRail, useSwipeGuard } from './components';
@@ -124,13 +120,6 @@ export const ChampionshipScreen: React.FC = () => {
     scrollToIndex(selectedIdx + dir);
   };
 
-  const activeChamp = championships[selectedIdx] ?? championships[0];
-  const activeRec = prog.getChampionshipRecord(activeChamp.id);
-  const activeLockReason = prog.getChampionshipUnlockReason(activeChamp.id);
-  const activeDiffPct = Math.round(
-    computeChampionshipDifficulty(activeChamp.index, activeRec.matchesPlayed) * 100
-  );
-
   return (
     <div className="h-dvh w-dvw bg-[#EFEFF2] flex portrait:flex-col-reverse landscape:flex-row safe-area-landscape gap-2 overflow-hidden">
       <NavRail activeTab="play" />
@@ -184,24 +173,6 @@ export const ChampionshipScreen: React.FC = () => {
               <Coins className="w-3.5 h-3.5 text-[#F05A1A]" strokeWidth={1.85} />
               <span className="font-num font-semibold text-[12px]">{prog.coins}</span>
             </Chip>
-            <button
-              type="button"
-              aria-label="Scroll left"
-              disabled={selectedIdx === 0}
-              onClick={() => stepChampionship(-1)}
-              className="hidden sm:flex press-feedback w-11 h-11 rounded-full bg-white border border-[#E4E4E8] text-[#111111] items-center justify-center cursor-pointer disabled:opacity-35"
-            >
-              <ChevronLeft className="w-5 h-5" strokeWidth={2.2} />
-            </button>
-            <button
-              type="button"
-              aria-label="Scroll right"
-              disabled={selectedIdx === championships.length - 1}
-              onClick={() => stepChampionship(1)}
-              className="hidden sm:flex press-feedback w-11 h-11 rounded-full bg-white border border-[#E4E4E8] text-[#111111] items-center justify-center cursor-pointer disabled:opacity-35"
-            >
-              <ChevronRight className="w-5 h-5" strokeWidth={2.2} />
-            </button>
           </div>
         </header>
 
@@ -255,7 +226,7 @@ export const ChampionshipScreen: React.FC = () => {
                     opacity,
                     zIndex: Math.round(20 - absOffset * 5),
                   }}
-                  className={`h-full max-h-[380px] portrait:max-h-[430px] shrink-0 snap-center rounded-[20px] p-3 h-compact:p-2.5 flex flex-col justify-between gap-1.5 transition-[box-shadow,border-color] duration-200 will-change-transform cursor-pointer border overflow-hidden ${
+                  className={`h-full max-h-[380px] portrait:max-h-[430px] shrink-0 snap-center rounded-[20px] p-3 h-compact:p-2.5 h-short:p-2 flex flex-col justify-between gap-1.5 h-short:gap-1 transition-[box-shadow,border-color] duration-200 will-change-transform cursor-pointer border overflow-hidden ${
                     isSelected
                       ? 'bg-[#141519] text-white border-[#F05A1A] ring-2 ring-[#F05A1A]/35 shadow-lg'
                       : 'bg-[#1B1C22] text-white border-white/10 shadow-sm'
@@ -263,12 +234,12 @@ export const ChampionshipScreen: React.FC = () => {
                 >
                   {/* Top Meta Row */}
                   <div className="flex items-center justify-between gap-2 shrink-0">
-                    <span className="px-2 py-0.5 rounded-full bg-[#F05A1A] text-white text-[12px] font-bold font-num">
+                    <span className="px-2 py-0.5 rounded-full bg-[#F05A1A] text-white text-[12px] h-short:text-[11px] font-bold font-num">
                       #{champ.index} · {champ.gameType === 'nineBall' ? '9-Ball' : '8-Ball'}
                     </span>
-                    <span className="text-[12px] font-num font-bold text-white/90 inline-flex items-center gap-1">
+                    <span className="text-[12px] h-short:text-[11px] font-num font-bold text-white/90 inline-flex items-center gap-1">
                       <Star
-                        className="w-3.5 h-3.5 text-[#F05A1A] fill-[#F05A1A]"
+                        className="w-3.5 h-3.5 h-short:w-3 h-short:h-3 text-[#F05A1A] fill-[#F05A1A]"
                         strokeWidth={1.85}
                       />
                       {rec.stars}/{target}
@@ -276,7 +247,7 @@ export const ChampionshipScreen: React.FC = () => {
                   </div>
 
                   {/* Table Visual */}
-                  <div className="relative flex-1 min-h-0 flex items-center justify-center rounded-[14px] overflow-hidden bg-black/40 border border-white/10 p-1">
+                  <div className="relative flex-1 min-h-0 flex items-center justify-center rounded-[14px] overflow-hidden bg-black/40 border border-white/10 p-1 h-short:p-0.5">
                     <div className="w-full max-w-full">
                       <TablePreviewCanvas table={champ.tableSkin} compact />
                     </div>
@@ -293,15 +264,15 @@ export const ChampionshipScreen: React.FC = () => {
                   {/* Title, Table Name & Progress */}
                   <div className="space-y-1.5 shrink-0">
                     <div className="min-w-0">
-                      <h3 className="text-[14px] font-bold text-white truncate leading-tight">
+                      <h3 className="text-[14px] h-short:text-[13px] font-bold text-white truncate leading-tight">
                         {champ.name}
                       </h3>
-                      <p className="text-[12px] text-white/65 truncate">
+                      <p className="text-[12px] h-short:text-[11px] text-white/65 truncate">
                         {champ.tableSkin.name} · {maxed ? 'Cleared' : champ.tableSkin.rarity}
                       </p>
                     </div>
 
-                    <div className="h-1.5 w-full rounded-full bg-white/10 overflow-hidden">
+                    <div className="h-1.5 h-short:h-1 w-full rounded-full bg-white/10 overflow-hidden">
                       <div
                         className="h-full rounded-full bg-[#F05A1A] transition-all duration-300"
                         style={{ width: `${pct}%` }}
@@ -322,13 +293,13 @@ export const ChampionshipScreen: React.FC = () => {
                           startChampionship(champ.id);
                         }
                       }}
-                      className="w-full min-h-[44px] shrink-0 rounded-[12px] px-3 bg-[#F05A1A] hover:bg-[#E14F12] text-white font-bold text-[13px] flex items-center justify-center gap-1.5 cursor-pointer transition-colors"
+                      className="w-full min-h-[44px] h-short:min-h-[34px] shrink-0 rounded-[12px] px-3 bg-[#F05A1A] hover:bg-[#E14F12] text-white font-bold text-[13px] h-short:text-[12px] flex items-center justify-center gap-1.5 cursor-pointer transition-colors"
                     >
                       <Play className="w-3.5 h-3.5 fill-white" strokeWidth={2} />
                       <span>{maxed ? 'Play (Coins only)' : 'Play match'}</span>
                     </button>
                   ) : (
-                    <div className="w-full min-h-[44px] shrink-0 rounded-[12px] bg-white/5 border border-white/10 px-3 flex items-center justify-center gap-1.5 text-[12px] font-medium text-white/65">
+                    <div className="w-full min-h-[44px] h-short:min-h-[32px] shrink-0 rounded-[12px] bg-white/5 border border-white/10 px-3 flex items-center justify-center gap-1.5 text-[12px] h-short:text-[11px] font-medium text-white/65">
                       <Lock className="w-3.5 h-3.5 shrink-0" strokeWidth={2} />
                       <span className="truncate">{lockReason ?? 'Locked'}</span>
                     </div>
@@ -337,47 +308,26 @@ export const ChampionshipScreen: React.FC = () => {
               );
             })}
           </div>
+
+          <button
+            type="button"
+            aria-label="Previous championship"
+            disabled={selectedIdx === 0}
+            onClick={() => stepChampionship(-1)}
+            className="absolute left-1.5 top-1/2 -translate-y-1/2 z-30 w-9 h-9 rounded-full bg-white/90 backdrop-blur border border-[#E4E4E8] text-[#111111] flex items-center justify-center cursor-pointer shadow-[0_2px_8px_rgba(17,17,17,0.14)] disabled:opacity-30 disabled:cursor-default"
+          >
+            <ChevronLeft className="w-4 h-4" strokeWidth={2.4} />
+          </button>
+          <button
+            type="button"
+            aria-label="Next championship"
+            disabled={selectedIdx === championships.length - 1}
+            onClick={() => stepChampionship(1)}
+            className="absolute right-1.5 top-1/2 -translate-y-1/2 z-30 w-9 h-9 rounded-full bg-white/90 backdrop-blur border border-[#E4E4E8] text-[#111111] flex items-center justify-center cursor-pointer shadow-[0_2px_8px_rgba(17,17,17,0.14)] disabled:opacity-30 disabled:cursor-default"
+          >
+            <ChevronRight className="w-4 h-4" strokeWidth={2.4} />
+          </button>
         </div>
-
-        {/* Bottom Dock: Active Championship Summary + Carousel Dots */}
-        <footer className="rounded-[16px] bg-white border border-[#E4E4E8] px-3 py-2 flex flex-wrap sm:flex-nowrap items-center justify-between gap-2 shrink-0">
-          <div className="flex items-center gap-2.5 min-w-0 text-[12px]">
-            <span className="font-bold text-[#111111] truncate">{activeChamp.name}</span>
-            <span className="text-[#8A8A8E] hidden sm:inline">·</span>
-            <span className="font-num text-[#6E6E73] inline-flex items-center gap-1 shrink-0">
-              <Shield className="w-3.5 h-3.5 text-[#F05A1A]" strokeWidth={2} />
-              AI {activeDiffPct}%
-            </span>
-            <span className="font-num font-semibold text-[#111111] shrink-0">
-              {activeRec.wins}/{activeRec.matchesPlayed} W
-            </span>
-            {!activeRec.unlocked && activeLockReason && (
-              <span className="text-[#F05A1A] font-medium truncate hidden md:inline">
-                {activeLockReason}
-              </span>
-            )}
-          </div>
-
-          <div className="flex items-center gap-2 shrink-0">
-            {championships.map((champ, idx) => {
-              const active = idx === selectedIdx;
-              return (
-                <button
-                  key={champ.id}
-                  type="button"
-                  aria-label={`Focus ${champ.name}`}
-                  onClick={() => {
-                    soundEngine.playUiTap();
-                    scrollToIndex(idx);
-                  }}
-                  className={`hit-expand h-2 rounded-full transition-all duration-200 cursor-pointer ${
-                    active ? 'w-5 bg-[#F05A1A]' : 'w-2 bg-[#111111]/20 hover:bg-[#111111]/40'
-                  }`}
-                />
-              );
-            })}
-          </div>
-        </footer>
       </div>
     </div>
   );
