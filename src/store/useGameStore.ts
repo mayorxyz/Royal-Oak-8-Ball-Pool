@@ -2,6 +2,7 @@ import { create } from 'zustand';
 import { getGameMode, getPoolMode } from '../modes';
 import { generateChallenge } from '../modes/challenges';
 import { getChampionshipById, getChampionships } from '../modes/championships';
+import { getEffectiveEventBotName, getEffectiveEventTier, getLiveEventById } from '../modes/events';
 import { MODES_CONFIG } from '../modes/modesConfig';
 import { BotTier, PlayKind, PlayerGroup, PoolVariant, TourId } from '../modes/types';
 import { useProgressionStore } from './useProgressionStore';
@@ -13,6 +14,10 @@ export type ScreenId =
   | 'tours'
   | 'championships'
   | 'challenges'
+  | 'events'
+  | 'clubs'
+  | 'lucky_spin'
+  | 'inventory'
   | 'loading'
   | 'game'
   | 'shop'
@@ -60,6 +65,13 @@ export interface MatchResultSummary {
   challengeLevel?: number;
   challengeTitle?: string;
   nextChallengeLevel?: number;
+  eventId?: string | null;
+  eventTitle?: string;
+  eventPointsEarned?: number;
+  eventTotalPoints?: number;
+  eventWonCup?: boolean;
+  clubName?: string;
+  clubXpAdded?: number;
 }
 
 export interface RecentMatchItem {
@@ -86,6 +98,8 @@ export interface GameSessionState {
   activeStageId: string | null;
   activeChampionshipId: string | null;
   activeChallengeLevel: number;
+  activeEventId: string | null;
+  activeClubName: string | null;
   activeEntryFee: number;
   playerNames: [string, string];
   currentPlayer: 0 | 1;
@@ -129,6 +143,8 @@ export interface GameSessionState {
   startTourStage: (tourId: TourId, stageId: string) => void;
   startChampionship: (champId: string) => void;
   startChallenge: (level: number) => void;
+  startEventMatch: (eventId: string) => void;
+  startClubMatch: () => void;
   restartCurrentMatch: () => boolean;
   setTurnPhase: (phase: TurnPhase) => void;
   setSpin: (x: number, y: number) => void;
@@ -194,6 +210,8 @@ export const useGameStore = create<GameSessionState>((set, get) => ({
   activeStageId: null,
   activeChampionshipId: null,
   activeChallengeLevel: 1,
+  activeEventId: null,
+  activeClubName: null,
   activeEntryFee: 0,
   playerNames: ['You', 'Marcus'],
   currentPlayer: 0,
@@ -298,6 +316,9 @@ export const useGameStore = create<GameSessionState>((set, get) => ({
       botDifficulty: difficulty,
       botName: BOT_NAMES[difficulty],
       activeStageId: null,
+      activeChampionshipId: null,
+      activeEventId: null,
+      activeClubName: null,
       activeEntryFee: charge.fee,
       playerNames: ['You', BOT_NAMES[difficulty]],
       currentPlayer: 0,
@@ -346,6 +367,9 @@ export const useGameStore = create<GameSessionState>((set, get) => ({
       botDifficulty: 'medium',
       botName: 'Player 2',
       activeStageId: null,
+      activeChampionshipId: null,
+      activeEventId: null,
+      activeClubName: null,
       activeEntryFee: 0,
       playerNames: ['Player 1', 'Player 2'],
       currentPlayer: 0,
@@ -392,6 +416,9 @@ export const useGameStore = create<GameSessionState>((set, get) => ({
       botDifficulty: 'medium',
       botName: 'Practice',
       activeStageId: null,
+      activeChampionshipId: null,
+      activeEventId: null,
+      activeClubName: null,
       activeEntryFee: 0,
       playerNames: ['Practice', 'Table'],
       currentPlayer: 0,
@@ -451,6 +478,9 @@ export const useGameStore = create<GameSessionState>((set, get) => ({
       botDifficulty: diff,
       botName: oppName,
       activeStageId: stage.id,
+      activeChampionshipId: null,
+      activeEventId: null,
+      activeClubName: null,
       activeEntryFee: 0,
       playerNames: ['You', oppName],
       currentPlayer: initialBreaker,
@@ -502,6 +532,8 @@ export const useGameStore = create<GameSessionState>((set, get) => ({
       botName: oppName,
       activeStageId: null,
       activeChampionshipId: champ.id,
+      activeEventId: null,
+      activeClubName: null,
       activeEntryFee: 0,
       playerNames: ['You', 'Opponent'],
       currentPlayer: 0,
@@ -552,6 +584,8 @@ export const useGameStore = create<GameSessionState>((set, get) => ({
       activeStageId: null,
       activeChampionshipId: null,
       activeChallengeLevel: safeLevel,
+      activeEventId: null,
+      activeClubName: null,
       activeEntryFee: 0,
       playerNames: ['You', `Level ${safeLevel}`],
       currentPlayer: 0,
@@ -584,6 +618,120 @@ export const useGameStore = create<GameSessionState>((set, get) => ({
     }));
   },
 
+  startEventMatch: (eventId) => {
+    const ev = getLiveEventById(eventId);
+    if (!ev) return;
+    const evProg = useProgressionStore.getState().getEventProgress(ev.id);
+    const tier = getEffectiveEventTier(ev, evProg.bracketRound);
+    const oppName = getEffectiveEventBotName(ev, evProg.bracketRound);
+    const roundBadge =
+      ev.bracketRounds > 1
+        ? `Round ${evProg.bracketRound}/${ev.bracketRounds} · `
+        : '';
+
+    set((s) => ({
+      screen: 'loading',
+      history: [...s.history, s.screen === 'loading' ? 'events' : s.screen].slice(-8),
+      paused: false,
+      exitConfirmOpen: false,
+      matchKey: s.matchKey + 1,
+      playKind: 'event',
+      poolVariant: ev.poolVariant,
+      tourId: ev.poolVariant,
+      botDifficulty: tier,
+      botName: oppName,
+      activeStageId: null,
+      activeChampionshipId: null,
+      activeEventId: ev.id,
+      activeClubName: null,
+      activeEntryFee: 0,
+      playerNames: ['You', oppName],
+      currentPlayer: 0,
+      playerGroups: [null, null],
+      isBreak: true,
+      turnPhase: 'aiming',
+      shotsTaken: 0,
+      userPocketedCount: 0,
+      currentStreak: 0,
+      maxStreak: 0,
+      pocketedIds: [],
+      statusMessage: `${roundBadge}${ev.title} · Break to open`,
+      foulMessage: null,
+      kitchenOnly: false,
+      spinX: 0,
+      spinY: 0,
+      power: 0,
+      rackScore: [0, 0],
+      raceTo: 1,
+      orderedIndex: 0,
+      foulsCommitted: 0,
+      consecutiveFouls: [0, 0],
+      shotTimeLimitSec: ev.shotTimeSec,
+      shotTimerRemainingSec: ev.shotTimeSec,
+      calledPocketId: null,
+      pushOutAvailable: false,
+      isPushOutShot: false,
+      pushOutRespondPending: false,
+      resultSummary: null,
+    }));
+  },
+
+  startClubMatch: () => {
+    const club = useProgressionStore.getState().getActiveClub();
+    if (!club) return;
+    const mode = getPoolMode(club.preferredVariant);
+    const shotLimit = mode.getQuickPlayShotTime('medium');
+    const sparName = club.isCustom
+      ? `${club.roster[0]?.name ?? 'Devon Brooks'} (${club.tag})`
+      : `${club.captainName} (${club.tag})`;
+
+    set((s) => ({
+      screen: 'loading',
+      history: [...s.history, s.screen === 'loading' ? 'clubs' : s.screen].slice(-8),
+      paused: false,
+      exitConfirmOpen: false,
+      matchKey: s.matchKey + 1,
+      playKind: 'club',
+      poolVariant: club.preferredVariant,
+      tourId: club.preferredVariant,
+      botDifficulty: 'medium',
+      botName: sparName,
+      activeStageId: null,
+      activeChampionshipId: null,
+      activeEventId: null,
+      activeClubName: club.name,
+      activeEntryFee: 0,
+      playerNames: ['You', sparName],
+      currentPlayer: 0,
+      playerGroups: [null, null],
+      isBreak: true,
+      turnPhase: 'aiming',
+      shotsTaken: 0,
+      userPocketedCount: 0,
+      currentStreak: 0,
+      maxStreak: 0,
+      pocketedIds: [],
+      statusMessage: `[${club.tag}] ${club.name} · Club Sparring`,
+      foulMessage: null,
+      kitchenOnly: false,
+      spinX: 0,
+      spinY: 0,
+      power: 0,
+      rackScore: [0, 0],
+      raceTo: 1,
+      orderedIndex: 0,
+      foulsCommitted: 0,
+      consecutiveFouls: [0, 0],
+      shotTimeLimitSec: shotLimit,
+      shotTimerRemainingSec: shotLimit,
+      calledPocketId: null,
+      pushOutAvailable: false,
+      isPushOutShot: false,
+      pushOutRespondPending: false,
+      resultSummary: null,
+    }));
+  },
+
   restartCurrentMatch: () => {
     const s = get();
     if (s.playKind === 'championship' && s.activeChampionshipId) {
@@ -591,6 +739,12 @@ export const useGameStore = create<GameSessionState>((set, get) => ({
       return true;
     } else if (s.playKind === 'challenge') {
       s.startChallenge(s.activeChallengeLevel);
+      return true;
+    } else if (s.playKind === 'event' && s.activeEventId) {
+      s.startEventMatch(s.activeEventId);
+      return true;
+    } else if (s.playKind === 'club') {
+      s.startClubMatch();
       return true;
     } else if (s.playKind === 'tour' && s.activeStageId) {
       s.startTourStage(s.tourId, s.activeStageId);
@@ -624,7 +778,12 @@ export const useGameStore = create<GameSessionState>((set, get) => ({
       const pushPlayer: 0 | 1 = responder === 0 ? 1 : 0;
       const nextShooter = acceptTable ? responder : pushPlayer;
       const isBotNext =
-        nextShooter === 1 && (s.playKind === 'vs_bot' || s.playKind === 'tour');
+        nextShooter === 1 &&
+        (s.playKind === 'vs_bot' ||
+          s.playKind === 'tour' ||
+          s.playKind === 'championship' ||
+          s.playKind === 'event' ||
+          s.playKind === 'club');
       return {
         currentPlayer: nextShooter,
         turnPhase: isBotNext ? 'bot_thinking' : 'aiming',
@@ -686,6 +845,12 @@ export const useGameStore = create<GameSessionState>((set, get) => ({
           ? summary.championshipName
           : summary.playKind === 'challenge' && summary.challengeLevel
           ? `Challenge Lv.${summary.challengeLevel} · ${summary.challengeTitle ?? ''}`
+          : summary.playKind === 'event' && summary.eventTitle
+          ? summary.eventTitle
+          : summary.playKind === 'club'
+          ? summary.clubName
+            ? `${summary.clubName} · Sparring`
+            : 'Club Sparring'
           : summary.isTour && summary.stageId
           ? `${mode.shortLabel} · ${mode.getStage(summary.stageId)?.title ?? 'Stage'}`
           : `${s.playerNames[0]} vs ${s.playerNames[1]}`;

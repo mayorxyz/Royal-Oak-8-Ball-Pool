@@ -48,6 +48,8 @@ export const ResultsScreen: React.FC = () => {
   const isVsBot = resultSummary.playKind === 'vs_bot';
   const isChampionship = resultSummary.playKind === 'championship';
   const isChallenge = resultSummary.playKind === 'challenge';
+  const isEvent = resultSummary.playKind === 'event';
+  const isClub = resultSummary.playKind === 'club';
   const replayFee = isVsBot ? entryFee(resultSummary.botDifficulty) : 0;
   const canReplayVsBot =
     !isVsBot ||
@@ -58,6 +60,8 @@ export const ResultsScreen: React.FC = () => {
     if (resultSummary.isTour) openTour(resultSummary.tourId);
     else if (isChampionship) navigate('championships');
     else if (isChallenge) navigate('challenges');
+    else if (isEvent) navigate('events');
+    else if (isClub) navigate('clubs');
     else navigate('menu');
   };
 
@@ -99,6 +103,10 @@ export const ResultsScreen: React.FC = () => {
                     ? resultSummary.championshipName ?? 'Championship'
                     : isChallenge
                     ? `Challenge Lv.${resultSummary.challengeLevel ?? 1}`
+                    : isEvent
+                    ? resultSummary.eventTitle ?? 'Live Event'
+                    : isClub
+                    ? resultSummary.clubName ?? 'Club Sparring'
                     : resultSummary.won
                     ? 'Complete'
                     : 'Frame ended'}
@@ -152,6 +160,26 @@ export const ResultsScreen: React.FC = () => {
                       Unlocked {resultSummary.unlockedChampionshipName}!
                     </div>
                   )}
+                </div>
+              )}
+
+              {isEvent && resultSummary.eventPointsEarned !== undefined && (
+                <div className="rounded-[14px] bg-[#FFF1EA] p-2.5 flex items-center justify-between text-[12px]">
+                  <span className="font-medium text-[#111111]">
+                    {resultSummary.eventWonCup ? 'Cup Champion!' : 'Event points'}
+                  </span>
+                  <span className="font-num font-bold text-[#F05A1A]">
+                    +{resultSummary.eventPointsEarned} pts ({resultSummary.eventTotalPoints ?? 0} total)
+                  </span>
+                </div>
+              )}
+
+              {isClub && resultSummary.clubXpAdded !== undefined && resultSummary.clubXpAdded > 0 && (
+                <div className="rounded-[14px] bg-[#FFF1EA] p-2.5 flex items-center justify-between text-[12px]">
+                  <span className="font-medium text-[#111111]">Club Chest XP</span>
+                  <span className="font-num font-bold text-[#F05A1A]">
+                    +{resultSummary.clubXpAdded} XP
+                  </span>
                 </div>
               )}
             </div>
@@ -282,6 +310,10 @@ export const ResultsScreen: React.FC = () => {
                 ? 'Championships'
                 : isChallenge
                 ? 'Challenges'
+                : isEvent
+                ? 'Events'
+                : isClub
+                ? 'Clubs'
                 : 'Home'}
             </Button>
 

@@ -3,7 +3,11 @@ import { useGameStore } from './store/useGameStore';
 import { TourMapScreen } from './ui/TourMapScreen';
 import { ChampionshipScreen } from './ui/ChampionshipScreen';
 import { ChallengesScreen } from './ui/ChallengesScreen';
+import { ClubsScreen } from './ui/ClubsScreen';
+import { EventsScreen } from './ui/EventsScreen';
 import { GameScreen } from './ui/GameScreen';
+import { InventoryScreen } from './ui/InventoryScreen';
+import { LuckySpinScreen } from './ui/LuckySpinScreen';
 import { MainMenu } from './ui/MainMenu';
 import { MatchLoadingScreen } from './ui/MatchLoadingScreen';
 import { ModeSelectScreen } from './ui/ModeSelectScreen';
@@ -104,6 +108,14 @@ export default function App() {
         return <ChampionshipScreen />;
       case 'challenges':
         return <ChallengesScreen />;
+      case 'events':
+        return <EventsScreen />;
+      case 'clubs':
+        return <ClubsScreen />;
+      case 'lucky_spin':
+        return <LuckySpinScreen />;
+      case 'inventory':
+        return <InventoryScreen />;
       case 'loading':
         return <MatchLoadingScreen />;
       case 'game':

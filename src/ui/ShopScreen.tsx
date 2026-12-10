@@ -1,5 +1,5 @@
 import React, { useEffect, useMemo, useState } from 'react';
-import { ArrowUpDown, Check, Coins, Filter } from 'lucide-react';
+import { ArrowUpDown, Backpack, Check, Coins, Filter } from 'lucide-react';
 import { soundEngine } from '../audio/soundEngine';
 import {
   BALL_SET_SKINS,
@@ -184,10 +184,23 @@ export const ShopScreen: React.FC = () => {
             navigate('menu');
           }}
           rightContent={
-            <Chip variant="neutral" className="py-2 px-3 rounded-full bg-white border border-[#ECECEE]">
-              <Coins className="w-4 h-4 text-[#F05A1A]" strokeWidth={1.75} />
-              <span className="font-num font-semibold text-[13px]">{prog.coins}</span>
-            </Chip>
+            <div className="flex items-center gap-2">
+              <button
+                type="button"
+                onClick={() => {
+                  soundEngine.playUiTap();
+                  navigate('inventory');
+                }}
+                className="press-feedback min-h-[38px] px-3 rounded-full bg-white border border-[#ECECEE] text-[12px] font-semibold text-[#111111] inline-flex items-center gap-1.5 cursor-pointer"
+              >
+                <Backpack className="w-3.5 h-3.5 text-[#F05A1A]" strokeWidth={1.75} />
+                Inventory
+              </button>
+              <Chip variant="neutral" className="py-2 px-3 rounded-full bg-white border border-[#ECECEE]">
+                <Coins className="w-4 h-4 text-[#F05A1A]" strokeWidth={1.75} />
+                <span className="font-num font-semibold text-[13px]">{prog.coins}</span>
+              </Chip>
+            </div>
           }
         />
 

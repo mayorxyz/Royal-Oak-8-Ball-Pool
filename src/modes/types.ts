@@ -10,7 +10,9 @@ export type PlayKind =
   | 'local_2p'
   | 'practice'
   | 'championship'
-  | 'challenge';
+  | 'challenge'
+  | 'event'
+  | 'club';
 
 export type PlayerGroup = 'solid' | 'stripe' | null;
 

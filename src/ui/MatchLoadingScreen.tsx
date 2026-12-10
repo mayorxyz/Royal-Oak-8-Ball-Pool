@@ -1,10 +1,13 @@
 import React, { useEffect, useState } from 'react';
 import { CheckCircle2, Clock, Loader2 } from 'lucide-react';
+import { getTableSkin } from '../data/skins';
 import { getWorldTableSkin } from '../data/worldTables';
 import { getGameMode, getPoolMode } from '../modes';
 import { generateChallenge } from '../modes/challenges';
 import { getChampionshipById } from '../modes/championships';
+import { getLiveEventById } from '../modes/events';
 import { useGameStore } from '../store/useGameStore';
+import { useProgressionStore } from '../store/useProgressionStore';
 import { Button, Card, Chip, ProgressCard } from './components';
 
 export const MatchLoadingScreen: React.FC = () => {
@@ -15,6 +18,7 @@ export const MatchLoadingScreen: React.FC = () => {
     activeStageId,
     activeChampionshipId,
     activeChallengeLevel,
+    activeEventId,
     playerNames,
     navigate,
   } = useGameStore();
@@ -29,6 +33,10 @@ export const MatchLoadingScreen: React.FC = () => {
       : undefined;
   const challenge =
     playKind === 'challenge' ? generateChallenge(activeChallengeLevel) : undefined;
+  const liveEvent =
+    playKind === 'event' && activeEventId ? getLiveEventById(activeEventId) : undefined;
+  const activeClub =
+    playKind === 'club' ? useProgressionStore.getState().getActiveClub() : null;
 
   const matchLabel = stage
     ? `${mode.shortLabel} W${stage.world} · Stage ${stage.stageNumber}: ${stage.title}`
@@ -36,6 +44,10 @@ export const MatchLoadingScreen: React.FC = () => {
     ? `${championship.name} · ${championship.gameType === 'nineBall' ? '9-Ball' : '8-Ball'}`
     : challenge
     ? `Level ${challenge.level} · ${challenge.title}`
+    : liveEvent
+    ? `${liveEvent.title} · ${liveEvent.cadenceLabel}`
+    : activeClub
+    ? `[${activeClub.tag}] ${activeClub.name} · Sparring`
     : playKind === 'practice'
     ? `Free ${mode.shortLabel} practice`
     : `${playerNames[0]} vs ${playerNames[1]}`;
@@ -88,6 +100,10 @@ export const MatchLoadingScreen: React.FC = () => {
       label: 'Cue & felt rendering',
       detail: championship
         ? `Championship table · ${championship.tableSkin.name}`
+        : liveEvent
+        ? `Event table · ${getTableSkin(liveEvent.tableSkinId).name}`
+        : activeClub
+        ? `Club table · ${getTableSkin(activeClub.tableSkinId).name}`
         : worldTable
         ? `World table · ${worldTable.name}`
         : 'Surface texture and pocket geometry',

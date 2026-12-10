@@ -29,6 +29,7 @@ export interface WalletState {
   claimedAchievementIds: string[];
   claimedFirstClearStageIds: string[];
   claimedWorldBonusIds: Array<number | string>;
+  lastFreeSpinDate: string | null;
 }
 
 function normalizeLegacyStageId(stageId: string): string {
@@ -100,6 +101,7 @@ function createDefaultWallet(initialCoins: number = ECONOMY_CONFIG.startingCoins
     claimedAchievementIds: [],
     claimedFirstClearStageIds: [],
     claimedWorldBonusIds: [],
+    lastFreeSpinDate: null,
   };
 }
 
@@ -221,6 +223,7 @@ export function loadWalletState(): WalletState {
         : [],
       claimedFirstClearStageIds: normalizedFirstClears,
       claimedWorldBonusIds: normalizedWorldBonuses,
+      lastFreeSpinDate: typeof parsed.lastFreeSpinDate === 'string' ? parsed.lastFreeSpinDate : null,
     };
   } catch {
     return createDefaultWallet();
@@ -343,6 +346,20 @@ class WalletManager {
       ),
     });
     return { coins: reward, streak: nextStreak };
+  }
+
+  canClaimFreeSpin(now: Date = new Date()): boolean {
+    return this.state.lastFreeSpinDate !== getLocalDayKey(now);
+  }
+
+  claimFreeSpin(now: Date = new Date()): boolean {
+    const today = getLocalDayKey(now);
+    if (this.state.lastFreeSpinDate === today) return false;
+    this.commit({
+      ...this.state,
+      lastFreeSpinDate: today,
+    });
+    return true;
   }
 
   hasClaimedAchievement(id: string): boolean {

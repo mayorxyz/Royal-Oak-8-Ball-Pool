@@ -22,6 +22,23 @@ import {
   validateChallengeLayout,
 } from './challenges';
 import { type ChallengeType, MODES_CONFIG } from './modesConfig';
+import {
+  getDailySpinWheel,
+  getUpcomingSpinPreview,
+  pickWeightedSpinSlice,
+} from '../economy/luckySpin';
+import {
+  computeEventMatchReward,
+  getEffectiveEventBotName,
+  getEffectiveEventTier,
+  getLiveEvents,
+} from './events';
+import {
+  buildClubRosterWithPlayer,
+  CLUB_CHEST_TIERS,
+  getDailyClubBounties,
+  PRESET_CLUBS,
+} from './clubs';
 
 function makeTelemetry(overrides: Partial<ShotTelemetry> = {}): ShotTelemetry {
   return {
@@ -441,4 +458,183 @@ const posInRes = evaluateChallengeShot({
 assert.equal(posInRes.finished, true);
 assert.equal(posInRes.won, true);
 
-console.log('All Championship & Challenge tests passed (500 challenge levels validated)!');
+// ============================================================================
+// 6. LUCKY SPIN: DAILY ROTATING REWARDS & SELECTION
+// ============================================================================
+
+const seenSpinThemes = new Set<string>();
+for (let offset = 0; offset < 7; offset++) {
+  const d = new Date(2026, 6, 5 + offset); // Sun..Sat
+  const wheel = getDailySpinWheel(d);
+  seenSpinThemes.add(wheel.themeTitle);
+  assert.equal(wheel.slices.length, 8, `Expected 8 slices on day offset ${offset}`);
+  const picked = pickWeightedSpinSlice(wheel, () => 0.42);
+  assert.ok(picked.index >= 0 && picked.index < 8);
+  assert.ok(picked.slice.label.length > 0);
+}
+assert.equal(seenSpinThemes.size, 7, 'Each day of the week must have a distinct Lucky Spin theme');
+
+const todaySpin = getDailySpinWheel(new Date(2026, 6, 6));
+const tomorrowSpin = getUpcomingSpinPreview(new Date(2026, 6, 6));
+assert.notEqual(todaySpin.dayKey, tomorrowSpin.dayKey);
+assert.notEqual(todaySpin.themeTitle, tomorrowSpin.themeTitle);
+
+// ============================================================================
+// 7. EVENTS & CLUBS PURE HELPERS
+// ============================================================================
+
+const liveEvents = getLiveEvents(new Date(2026, 6, 6, 14, 0, 0));
+assert.equal(liveEvents.length, 4);
+for (const ev of liveEvents) {
+  assert.equal(ev.milestones.length, 3, `Event ${ev.id} must have 3 milestones`);
+  assert.ok(ev.trophyName.length > 0);
+  const winR = computeEventMatchReward({
+    event: ev,
+    won: true,
+    ballsPocketedByUser: 6,
+    cleanClearance: true,
+    breakAndRun: false,
+    bracketRound: 1,
+  });
+  const lossR = computeEventMatchReward({
+    event: ev,
+    won: false,
+    ballsPocketedByUser: 2,
+    cleanClearance: false,
+    breakAndRun: false,
+    bracketRound: 1,
+  });
+  assert.ok(winR.totalCoins > lossR.totalCoins);
+  assert.ok(winR.pointsEarned > lossR.pointsEarned);
+}
+
+const cupEv = liveEvents.find((e) => e.format === 'knockout_cup');
+assert.ok(cupEv);
+assert.equal(getEffectiveEventTier(cupEv, 1), 'medium');
+assert.equal(getEffectiveEventTier(cupEv, 2), 'hard');
+assert.equal(getEffectiveEventTier(cupEv, 3), 'pro');
+assert.notEqual(getEffectiveEventBotName(cupEv, 1), getEffectiveEventBotName(cupEv, 3));
+
+assert.ok(PRESET_CLUBS.length >= 5);
+assert.equal(CLUB_CHEST_TIERS.length, 4);
+assert.equal(getDailyClubBounties().length, 3);
+const sampleRoster = buildClubRosterWithPlayer(PRESET_CLUBS[0], 999, 5);
+assert.equal(sampleRoster[0].isPlayer, true, 'Roster must sort player by highest XP');
+
+// ============================================================================
+// 8. STORE INTEGRATION: INVENTORY, BOOSTS, LUCKY SPIN, EVENTS & CLUBS
+// ============================================================================
+
+async function runProgressionIntegrationTests() {
+  if (typeof globalThis.localStorage === 'undefined') {
+    const storeMap = new Map<string, string>();
+    (globalThis as unknown as { localStorage: Storage }).localStorage = {
+      get length() {
+        return storeMap.size;
+      },
+      clear: () => storeMap.clear(),
+      getItem: (k: string) => storeMap.get(k) ?? null,
+      key: (idx: number) => Array.from(storeMap.keys())[idx] ?? null,
+      removeItem: (k: string) => {
+        storeMap.delete(k);
+      },
+      setItem: (k: string, v: string) => {
+        storeMap.set(k, v);
+      },
+    };
+  }
+
+  const { useProgressionStore } = await import('../store/useProgressionStore');
+  useProgressionStore.getState().resetSave();
+
+  let ps = useProgressionStore.getState();
+  assert.equal(ps.canClaimFreeSpin(), true);
+  assert.equal(ps.inventory.coinBoostPacks, 1);
+
+  // Spin daily free wheel with a boost slice + a coins slice via spin token
+  const spin1 = ps.performLuckySpin({
+    id: 't_token',
+    label: '+1 Spin Token',
+    shortLabel: '+1 Spin',
+    kind: 'spin_token',
+    amount: 1,
+    weight: 10,
+    color: '#F05A1A',
+    textColor: '#FFFFFF',
+  });
+  assert.equal(spin1.ok, true);
+  assert.equal(spin1.usedFreeSpin, true);
+  ps = useProgressionStore.getState();
+  assert.equal(ps.canClaimFreeSpin(), false);
+  assert.equal(ps.inventory.spinTokens, 1);
+  assert.equal(ps.canSpinWheel(), true);
+
+  const coinsBeforeSpin2 = ps.coins;
+  const spin2 = ps.performLuckySpin({
+    id: 't_coins',
+    label: '250 Coins',
+    shortLabel: '250',
+    kind: 'coins',
+    amount: 250,
+    weight: 10,
+    color: '#111111',
+    textColor: '#FFFFFF',
+  });
+  assert.equal(spin2.ok, true);
+  assert.equal(spin2.usedFreeSpin, false);
+  ps = useProgressionStore.getState();
+  assert.equal(ps.coins, coinsBeforeSpin2 + 250);
+  assert.equal(ps.inventory.spinTokens, 0);
+
+  // Activate 2x Coin Boost and verify match payout boost & crate opening
+  assert.equal(ps.activateCoinBoost(), true);
+  ps = useProgressionStore.getState();
+  assert.equal(ps.inventory.coinBoostPacks, 0);
+  assert.equal(ps.inventory.coinBoostWinsRemaining, 3);
+
+  // Create custom club, play event match, check club XP & daily bounty & milestone
+  ps.createCustomClub({
+    name: 'Test Cue Club',
+    tag: 'TCC',
+    motto: 'Testing runs',
+    emblem: 'crown',
+    accentColor: '#F05A1A',
+    preferredVariant: 'eightBall',
+  });
+  const activeClub = useProgressionStore.getState().getActiveClub();
+  assert.ok(activeClub && activeClub.tag === 'TCC');
+
+  const dailyEv = getLiveEvents()[0];
+  const evOut = useProgressionStore.getState().recordEventOutcome({
+    eventId: dailyEv.id,
+    won: true,
+    ballsPocketedByUser: 6,
+    maxStreakInMatch: 4,
+    cleanClearance: true,
+    breakAndRun: false,
+  });
+  assert.ok(evOut.pointsEarned >= dailyEv.winPoints + dailyEv.cleanBonusPoints);
+  assert.equal(useProgressionStore.getState().inventory.coinBoostWinsRemaining, 2);
+  assert.ok(useProgressionStore.getState().clubsProgress.clubXp > 0);
+  assert.equal(useProgressionStore.getState().clubsProgress.dailyStats.matches, 1);
+
+  const claimMs = useProgressionStore
+    .getState()
+    .claimEventMilestone(dailyEv.id, dailyEv.milestones[0].id);
+  assert.ok(claimMs && claimMs.ok);
+
+  const clubOut = useProgressionStore.getState().recordClubOutcome({
+    won: true,
+    ballsPocketedByUser: 5,
+    maxStreakInMatch: 3,
+    cleanClearance: true,
+    breakAndRun: false,
+  });
+  assert.ok(clubOut.clubXpAdded > 0);
+  assert.equal(useProgressionStore.getState().clubsProgress.dailyStats.matches, 2);
+}
+
+runProgressionIntegrationTests().then(() => {
+  console.log('All Championship, Challenge, Events, Clubs, Lucky Spin & Inventory tests passed!');
+});
+

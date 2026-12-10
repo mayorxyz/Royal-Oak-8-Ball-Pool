@@ -2,6 +2,7 @@ import React, { useState } from 'react';
 import {
   ArrowDownLeft,
   ArrowUpRight,
+  Backpack,
   ChevronRight,
   Coins,
   Gift,
@@ -146,6 +147,26 @@ export const SettingsScreen: React.FC = () => {
                   }`}
                 >
                   {canClaimDaily ? 'Claim' : 'Claimed'}
+                </button>
+              </div>
+
+              <div className="pt-2 border-t border-[#ECECEE] flex items-center justify-between gap-2">
+                <div className="flex items-center gap-2 text-[12px] text-[#111111]">
+                  <Backpack className="w-4 h-4 text-[#111111] shrink-0" strokeWidth={1.75} />
+                  <span>
+                    {prog.ownedCueIds.length + prog.ownedTableIds.length + prog.ownedBallSetIds.length}{' '}
+                    skins · {prog.inventory.coinBoostPacks} boosts · {prog.inventory.mysteryCrates} crates
+                  </span>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => {
+                    soundEngine.playUiTap();
+                    navigate('inventory');
+                  }}
+                  className="press-feedback min-h-[32px] px-3 rounded-full bg-[#111111] text-white text-[11px] font-semibold cursor-pointer shrink-0"
+                >
+                  Inventory
                 </button>
               </div>
             </Card>

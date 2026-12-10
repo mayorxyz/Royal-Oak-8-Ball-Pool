@@ -51,6 +51,7 @@ import {
   getChampionshipById,
   mapDifficultyToAIProfile,
 } from '../modes/championships';
+import { getLiveEventById } from '../modes/events';
 import {
   type RulesEngineAdapter,
   createRulesEngineAdapter,
@@ -169,6 +170,19 @@ export const GameScreen: React.FC = () => {
     [game.playKind, game.activeChallengeLevel]
   );
 
+  const liveEvent = useMemo(
+    () =>
+      game.playKind === 'event' && game.activeEventId
+        ? getLiveEventById(game.activeEventId)
+        : undefined,
+    [game.playKind, game.activeEventId]
+  );
+
+  const activeClub = useMemo(
+    () => (game.playKind === 'club' ? prog.getActiveClub() : null),
+    [game.playKind, prog]
+  );
+
   const ruleSet = useMemo(
     () => (stage ? stage.ruleSet : mode.getQuickPlayRuleSet()),
     [stage, mode]
@@ -176,6 +190,10 @@ export const GameScreen: React.FC = () => {
 
   const tableSkin = championship
     ? championship.tableSkin
+    : liveEvent
+    ? getTableSkin(liveEvent.tableSkinId)
+    : activeClub
+    ? getTableSkin(activeClub.tableSkinId)
     : stage
     ? getWorldTableSkin(stage.tableSkinId)
     : getTableSkin(prog.equippedTableId);
@@ -353,7 +371,14 @@ export const GameScreen: React.FC = () => {
   const isBotTurn = useCallback(
     (player: 0 | 1) => {
       if (player !== 1) return false;
-      if (game.playKind === 'vs_bot' || game.playKind === 'championship') return true;
+      if (
+        game.playKind === 'vs_bot' ||
+        game.playKind === 'championship' ||
+        game.playKind === 'event' ||
+        game.playKind === 'club'
+      ) {
+        return true;
+      }
       if (game.playKind === 'tour' && stage?.winCondition.type === 'match') {
         return true;
       }
@@ -463,6 +488,14 @@ export const GameScreen: React.FC = () => {
       } | null = null;
 
       let challengeNextLevel: number | undefined;
+      let eventMeta: {
+        eventId: string;
+        eventTitle: string;
+        pointsEarned: number;
+        totalPoints: number;
+        wonCupNow: boolean;
+      } | null = null;
+      let clubMeta: { clubName: string; clubXpAdded: number } | null = null;
 
       const outcome =
         store.playKind === 'championship' && championship
@@ -495,6 +528,40 @@ export const GameScreen: React.FC = () => {
                 maxStreakInMatch: params.maxStreak,
               });
               challengeNextLevel = res.nextLevel;
+              return res;
+            })()
+          : store.playKind === 'event' && liveEvent
+          ? (() => {
+              const res = progStore.recordEventOutcome({
+                eventId: liveEvent.id,
+                won: userWon,
+                ballsPocketedByUser: params.userPocketedCount,
+                maxStreakInMatch: params.maxStreak,
+                cleanClearance,
+                breakAndRun,
+              });
+              eventMeta = {
+                eventId: liveEvent.id,
+                eventTitle: liveEvent.title,
+                pointsEarned: res.pointsEarned,
+                totalPoints: res.totalPoints,
+                wonCupNow: res.wonCupNow,
+              };
+              return res;
+            })()
+          : store.playKind === 'club'
+          ? (() => {
+              const res = progStore.recordClubOutcome({
+                won: userWon,
+                ballsPocketedByUser: params.userPocketedCount,
+                maxStreakInMatch: params.maxStreak,
+                cleanClearance,
+                breakAndRun,
+              });
+              clubMeta = {
+                clubName: store.activeClubName ?? activeClub?.name ?? 'Pool Club',
+                clubXpAdded: res.clubXpAdded,
+              };
               return res;
             })()
           : store.playKind === 'vs_bot'
@@ -588,10 +655,17 @@ export const GameScreen: React.FC = () => {
           challengeLevel: challenge?.level,
           challengeTitle: challenge?.title,
           nextChallengeLevel: challengeNextLevel,
+          eventId: eventMeta?.eventId,
+          eventTitle: eventMeta?.eventTitle,
+          eventPointsEarned: eventMeta?.pointsEarned,
+          eventTotalPoints: eventMeta?.totalPoints,
+          eventWonCup: eventMeta?.wonCupNow,
+          clubName: clubMeta?.clubName,
+          clubXpAdded: clubMeta?.clubXpAdded,
         });
       }, 650);
     },
-    [mode, stage, championship, challenge]
+    [mode, stage, championship, challenge, liveEvent, activeClub]
   );
 
   const fireShot = useCallback(
@@ -2010,7 +2084,7 @@ export const GameScreen: React.FC = () => {
                 {game.foulMessage}
               </div>
             ) : (
-              (stage || challenge || championship) && (
+              (stage || challenge || championship || liveEvent || activeClub) && (
                 <div className="px-3 py-1 rounded-full bg-white/95 border border-[#ECECEE] text-[11px] font-medium text-[#111111] shadow-soft truncate">
                   {game.statusMessage}
                 </div>
@@ -2062,6 +2136,10 @@ export const GameScreen: React.FC = () => {
                     ? `${mode.shortLabel} · ${stage.title} · ${stage.subtitle}`
                     : championship
                     ? `${championship.name} · ${championship.tableSkin.name}`
+                    : liveEvent
+                    ? `${liveEvent.title} · ${liveEvent.cadenceLabel}`
+                    : activeClub
+                    ? `[${activeClub.tag}] ${activeClub.name} · Club Sparring`
                     : challenge
                     ? `Level ${challenge.level} · ${challenge.goalText}`
                     : `${game.playerNames[0]} vs ${game.playerNames[1]}`}
@@ -2121,6 +2199,10 @@ export const GameScreen: React.FC = () => {
                     game.navigate('championships');
                   } else if (game.playKind === 'challenge') {
                     game.navigate('challenges');
+                  } else if (game.playKind === 'event') {
+                    game.navigate('events');
+                  } else if (game.playKind === 'club') {
+                    game.navigate('clubs');
                   } else {
                     game.navigate('menu');
                   }
@@ -2133,6 +2215,10 @@ export const GameScreen: React.FC = () => {
                   ? 'championships'
                   : game.playKind === 'challenge'
                   ? 'challenges'
+                  : game.playKind === 'event'
+                  ? 'events'
+                  : game.playKind === 'club'
+                  ? 'clubs'
                   : 'home'}
               </Button>
             </div>

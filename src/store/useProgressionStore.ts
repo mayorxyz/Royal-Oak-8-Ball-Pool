@@ -15,7 +15,8 @@ import {
   stageReward,
   worldCompletionBonus,
 } from '../economy/formulas';
-import { WalletTransaction, wallet } from '../economy/wallet';
+import { WalletTransaction, getLocalDayKey, wallet } from '../economy/wallet';
+import { type SpinSlice } from '../economy/luckySpin';
 import { getGameMode } from '../modes';
 import { challengeRewardCoins } from '../modes/challenges';
 import {
@@ -27,8 +28,24 @@ import {
   getChampionships,
   normalizeChampionshipProgress,
 } from '../modes/championships';
+import {
+  type ClubDef,
+  type ClubEmblemId,
+  type ClubProgressState,
+  CLUB_CHEST_TIERS,
+  createInitialClubState,
+  getClubById,
+  getDailyClubBounties,
+  getWeeklyClubKey,
+} from '../modes/clubs';
+import {
+  type EventProgressRecord,
+  computeEventMatchReward,
+  getEventCycleKey,
+  getLiveEventById,
+} from '../modes/events';
 import { normalizeEightBallStageId } from '../modes/eightBall/stages';
-import { StageProgressRecord, TourId } from '../modes/types';
+import { PoolVariant, StageProgressRecord, TourId } from '../modes/types';
 
 const STORAGE_KEY = 'royal_oak_pool_save_v1';
 
@@ -88,6 +105,19 @@ interface DevUnlockBackup {
   unlockedAchievements: string[];
 }
 
+export interface PlayerInventoryState {
+  spinTokens: number;
+  coinBoostPacks: number;
+  coinBoostWinsRemaining: number;
+  mysteryCrates: number;
+  eventTrophies: string[];
+}
+
+export interface EventsProgressState {
+  cycleKey: string;
+  byEventId: Record<string, EventProgressRecord>;
+}
+
 interface NonWalletPersistedData {
   ownedCueIds: string[];
   ownedTableIds: string[];
@@ -98,6 +128,9 @@ interface NonWalletPersistedData {
   tours: ToursProgressMap;
   championships: Record<string, ChampionshipProgressRecord>;
   challengeProgress: ChallengeProgressState;
+  inventory: PlayerInventoryState;
+  eventsProgress: EventsProgressState;
+  clubsProgress: ClubProgressState;
   seenRuleLevels: SeenRuleLevelsMap;
   stats: PlayerStats;
   unlockedAchievements: string[];
@@ -116,6 +149,7 @@ export interface WalletMirrorState {
   lastDailyClaimDate: string | null;
   dailyStreak: number;
   practiceRemainingToday: number;
+  canFreeSpin: boolean;
 }
 
 export interface OutcomeBreakdown {
@@ -127,6 +161,16 @@ export interface OutcomeBreakdown {
   achievementCoins: number;
   coinsAwarded: number;
   newlyUnlocked: string[];
+}
+
+function getDefaultInventory(): PlayerInventoryState {
+  return {
+    spinTokens: 0,
+    coinBoostPacks: 1,
+    coinBoostWinsRemaining: 0,
+    mysteryCrates: 0,
+    eventTrophies: [],
+  };
 }
 
 function getDefaultNonWalletData(): NonWalletPersistedData {
@@ -147,6 +191,12 @@ function getDefaultNonWalletData(): NonWalletPersistedData {
       completedCount: 0,
       bestLevel: 1,
     },
+    inventory: getDefaultInventory(),
+    eventsProgress: {
+      cycleKey: getEventCycleKey(),
+      byEventId: {},
+    },
+    clubsProgress: createInitialClubState(),
     seenRuleLevels: {
       eightBall: [],
       nineBall: [],
@@ -179,6 +229,7 @@ function readWalletMirror(): WalletMirrorState {
     lastDailyClaimDate: w.lastDailyClaimDate,
     dailyStreak: w.dailyStreak,
     practiceRemainingToday: wallet.getPracticeRemainingToday(),
+    canFreeSpin: wallet.canClaimFreeSpin(),
   };
 }
 
@@ -309,6 +360,67 @@ function loadFromStorage(): NonWalletPersistedData {
       new Set([...(parsed.unlockedAchievements ?? []), ...walletClaimed])
     );
 
+    const defaultsClubs = createInitialClubState();
+    const rawClubs = parsed.clubsProgress;
+    const currentWeekKey = getWeeklyClubKey();
+    const currentDayKey = getLocalDayKey();
+    const clubsProgress: ClubProgressState = {
+      joinedClubId: typeof rawClubs?.joinedClubId === 'string' ? rawClubs.joinedClubId : null,
+      customClub:
+        rawClubs?.customClub && typeof rawClubs.customClub.id === 'string'
+          ? rawClubs.customClub
+          : null,
+      clubXp:
+        rawClubs?.weeklyXpKey === currentWeekKey && typeof rawClubs?.clubXp === 'number'
+          ? Math.max(0, Math.floor(rawClubs.clubXp))
+          : 0,
+      weeklyXpKey: currentWeekKey,
+      claimedChestIds:
+        rawClubs?.weeklyXpKey === currentWeekKey && Array.isArray(rawClubs?.claimedChestIds)
+          ? rawClubs.claimedChestIds.filter((x): x is string => typeof x === 'string')
+          : [],
+      dailyBountyDateKey: currentDayKey,
+      dailyStats:
+        rawClubs?.dailyBountyDateKey === currentDayKey && rawClubs?.dailyStats
+          ? {
+              wins: Math.max(0, Number(rawClubs.dailyStats.wins) || 0),
+              balls: Math.max(0, Number(rawClubs.dailyStats.balls) || 0),
+              matches: Math.max(0, Number(rawClubs.dailyStats.matches) || 0),
+              maxStreak: Math.max(0, Number(rawClubs.dailyStats.maxStreak) || 0),
+            }
+          : defaultsClubs.dailyStats,
+      claimedBountyIds:
+        rawClubs?.dailyBountyDateKey === currentDayKey && Array.isArray(rawClubs?.claimedBountyIds)
+          ? rawClubs.claimedBountyIds.filter((x): x is string => typeof x === 'string')
+          : [],
+    };
+
+    const currentCycleKey = getEventCycleKey();
+    const rawEvents = parsed.eventsProgress;
+    const eventsProgress: EventsProgressState = {
+      cycleKey: currentCycleKey,
+      byEventId:
+        rawEvents?.cycleKey === currentCycleKey && rawEvents?.byEventId && typeof rawEvents.byEventId === 'object'
+          ? rawEvents.byEventId
+          : {},
+    };
+
+    const rawInv = parsed.inventory;
+    const inventory: PlayerInventoryState = {
+      spinTokens: Math.max(0, Math.floor(Number(rawInv?.spinTokens) || 0)),
+      coinBoostPacks: Math.max(
+        0,
+        Math.floor(
+          rawInv?.coinBoostPacks !== undefined ? Number(rawInv.coinBoostPacks) || 0 : defaults.inventory.coinBoostPacks
+        )
+      ),
+      coinBoostWinsRemaining: Math.max(0, Math.floor(Number(rawInv?.coinBoostWinsRemaining) || 0)),
+      mysteryCrates: Math.max(0, Math.floor(Number(rawInv?.mysteryCrates) || 0)),
+      eventTrophies: Array.isArray(rawInv?.eventTrophies)
+        ? Array.from(new Set(rawInv.eventTrophies.filter((x): x is string => typeof x === 'string')))
+        : [],
+    };
+
     return {
       ownedCueIds,
       ownedTableIds,
@@ -329,6 +441,9 @@ function loadFromStorage(): NonWalletPersistedData {
           Math.floor(Number(parsed.challengeProgress?.bestLevel) || 1)
         ),
       },
+      inventory,
+      eventsProgress,
+      clubsProgress,
       seenRuleLevels,
       unlockedAchievements,
       stats: { ...defaults.stats, ...(parsed.stats ?? {}) },
@@ -493,6 +608,61 @@ export interface ProgressionStore extends NonWalletPersistedData, WalletMirrorSt
   }) => OutcomeBreakdown & {
     nextLevel: number;
   };
+  canClaimFreeSpin: () => boolean;
+  canSpinWheel: () => boolean;
+  performLuckySpin: (slice: SpinSlice) => {
+    ok: boolean;
+    usedFreeSpin: boolean;
+    headline: string;
+    detail: string;
+    unlockedSkinName?: string;
+    coinsGained: number;
+  };
+  activateCoinBoost: () => boolean;
+  openMysteryCrate: () => {
+    ok: boolean;
+    title: string;
+    detail: string;
+    coinsFallback: number;
+  };
+  getEventProgress: (eventId: string) => EventProgressRecord;
+  claimEventMilestone: (
+    eventId: string,
+    milestoneId: string
+  ) => { ok: boolean; label: string } | null;
+  recordEventOutcome: (params: {
+    eventId: string;
+    won: boolean;
+    ballsPocketedByUser: number;
+    maxStreakInMatch: number;
+    cleanClearance: boolean;
+    breakAndRun: boolean;
+  }) => OutcomeBreakdown & {
+    pointsEarned: number;
+    totalPoints: number;
+    bracketRoundAfter: number;
+    wonCupNow: boolean;
+  };
+  getActiveClub: () => ClubDef | null;
+  joinClub: (clubId: string) => void;
+  createCustomClub: (params: {
+    name: string;
+    tag: string;
+    motto: string;
+    emblem: ClubEmblemId;
+    accentColor: string;
+    preferredVariant: PoolVariant;
+  }) => void;
+  leaveClub: () => void;
+  claimClubChest: (chestId: string) => boolean;
+  claimClubBounty: (bountyId: string) => boolean;
+  recordClubOutcome: (params: {
+    won: boolean;
+    ballsPocketedByUser: number;
+    maxStreakInMatch: number;
+    cleanClearance: boolean;
+    breakAndRun: boolean;
+  }) => OutcomeBreakdown & { clubXpAdded: number };
   claimPracticeRackReward: () => { awarded: number; remainingToday: number };
   updateSettings: (partial: Partial<PlayerSettings>) => void;
   toggleMute: () => void;
@@ -560,6 +730,9 @@ function extractNonWallet(s: NonWalletPersistedData): NonWalletPersistedData {
     tours: s.tours,
     championships: s.championships,
     challengeProgress: s.challengeProgress,
+    inventory: s.inventory,
+    eventsProgress: s.eventsProgress,
+    clubsProgress: s.clubsProgress,
     seenRuleLevels: s.seenRuleLevels,
     stats: s.stats,
     unlockedAchievements: s.unlockedAchievements,
@@ -567,6 +740,142 @@ function extractNonWallet(s: NonWalletPersistedData): NonWalletPersistedData {
     debugEconomy: s.debugEconomy,
     devUnlockBackup: s.devUnlockBackup,
   };
+}
+
+function syncClubRollovers(clubs: ClubProgressState): ClubProgressState {
+  const weekKey = getWeeklyClubKey();
+  const dayKey = getLocalDayKey();
+  let next = clubs;
+  if (next.weeklyXpKey !== weekKey) {
+    next = {
+      ...next,
+      clubXp: 0,
+      weeklyXpKey: weekKey,
+      claimedChestIds: [],
+    };
+  }
+  if (next.dailyBountyDateKey !== dayKey) {
+    next = {
+      ...next,
+      dailyBountyDateKey: dayKey,
+      dailyStats: { wins: 0, balls: 0, matches: 0, maxStreak: 0 },
+      claimedBountyIds: [],
+    };
+  }
+  return next;
+}
+
+function applyMatchClubAndBoost(
+  draft: NonWalletPersistedData,
+  params: {
+    won: boolean;
+    ballsPocketedByUser: number;
+    maxStreakInMatch: number;
+    rawEarnCoins: number;
+    boostLabel: string;
+    clubXpOverride?: number;
+  }
+): { boostBonusCoins: number; clubXpAdded: number } {
+  let boostBonusCoins = 0;
+  if (
+    params.won &&
+    draft.inventory.coinBoostWinsRemaining > 0 &&
+    params.rawEarnCoins > 0
+  ) {
+    boostBonusCoins = wallet.credit(
+      params.rawEarnCoins,
+      `2x Coin Boost · ${params.boostLabel}`,
+      'earn'
+    );
+    draft.inventory = {
+      ...draft.inventory,
+      coinBoostWinsRemaining: Math.max(0, draft.inventory.coinBoostWinsRemaining - 1),
+    };
+  }
+
+  let clubXpAdded = 0;
+  const rolledClubs = syncClubRollovers(draft.clubsProgress);
+  if (rolledClubs.joinedClubId) {
+    clubXpAdded =
+      params.clubXpOverride ??
+      (params.won ? 30 : 10) + Math.min(20, Math.max(0, params.ballsPocketedByUser) * 2);
+    draft.clubsProgress = {
+      ...rolledClubs,
+      clubXp: rolledClubs.clubXp + clubXpAdded,
+      dailyStats: {
+        wins: rolledClubs.dailyStats.wins + (params.won ? 1 : 0),
+        balls: rolledClubs.dailyStats.balls + Math.max(0, params.ballsPocketedByUser),
+        matches: rolledClubs.dailyStats.matches + 1,
+        maxStreak: Math.max(rolledClubs.dailyStats.maxStreak, params.maxStreakInMatch),
+      },
+    };
+  } else {
+    draft.clubsProgress = rolledClubs;
+  }
+
+  return { boostBonusCoins, clubXpAdded };
+}
+
+function grantRandomUnownedSkin(
+  draft: NonWalletPersistedData,
+  preferredCategory?: 'cue' | 'table' | 'balls',
+  preferredRarity?: 'rare' | 'epic'
+): { unlocked: boolean; category?: 'cue' | 'table' | 'balls'; name?: string; id?: string } {
+  const tryUnlock = (
+    cat: 'cue' | 'table' | 'balls',
+    rarityFilter?: 'rare' | 'epic'
+  ): { unlocked: boolean; category?: 'cue' | 'table' | 'balls'; name?: string; id?: string } => {
+    if (cat === 'cue') {
+      const pool = CUE_SKINS.filter(
+        (c) =>
+          !draft.ownedCueIds.includes(c.id) &&
+          (!rarityFilter || c.rarity === rarityFilter)
+      );
+      if (pool.length === 0) return { unlocked: false };
+      const pick = pool[Math.floor(Math.random() * pool.length)];
+      draft.ownedCueIds = [...draft.ownedCueIds, pick.id];
+      return { unlocked: true, category: 'cue', name: pick.name, id: pick.id };
+    }
+    if (cat === 'table') {
+      const pool = TABLE_SKINS.filter(
+        (t) =>
+          !draft.ownedTableIds.includes(t.id) &&
+          (!rarityFilter || t.rarity === rarityFilter)
+      );
+      if (pool.length === 0) return { unlocked: false };
+      const pick = pool[Math.floor(Math.random() * pool.length)];
+      draft.ownedTableIds = [...draft.ownedTableIds, pick.id];
+      return { unlocked: true, category: 'table', name: pick.name, id: pick.id };
+    }
+    const pool = BALL_SET_SKINS.filter(
+      (b) =>
+        !draft.ownedBallSetIds.includes(b.id) &&
+        (!rarityFilter || b.rarity === rarityFilter)
+    );
+    if (pool.length === 0) return { unlocked: false };
+    const pick = pool[Math.floor(Math.random() * pool.length)];
+    draft.ownedBallSetIds = [...draft.ownedBallSetIds, pick.id];
+    return { unlocked: true, category: 'balls', name: pick.name, id: pick.id };
+  };
+
+  if (preferredCategory) {
+    const exact = tryUnlock(preferredCategory, preferredRarity);
+    if (exact.unlocked) return exact;
+    const anyRarity = tryUnlock(preferredCategory);
+    if (anyRarity.unlocked) return anyRarity;
+  }
+
+  const cats: Array<'cue' | 'table' | 'balls'> = ['cue', 'table', 'balls'];
+  const shuffled = [...cats].sort(() => Math.random() - 0.5);
+  for (const c of shuffled) {
+    const res = tryUnlock(c, preferredRarity);
+    if (res.unlocked) return res;
+  }
+  for (const c of shuffled) {
+    const res = tryUnlock(c);
+    if (res.unlocked) return res;
+  }
+  return { unlocked: false };
 }
 
 export const useProgressionStore = create<ProgressionStore>((set, get) => ({
@@ -771,6 +1080,14 @@ export const useProgressionStore = create<ProgressionStore>((set, get) => ({
       },
     };
 
+    const { boostBonusCoins } = applyMatchClubAndBoost(draft, {
+      won,
+      ballsPocketedByUser,
+      maxStreakInMatch,
+      rawEarnCoins: payout.total,
+      boostLabel: `vs Bot (${tier})`,
+    });
+
     const ach = evaluateAndClaimAchievements(draft);
     draft.unlockedAchievements = ach.unlocked;
 
@@ -778,11 +1095,11 @@ export const useProgressionStore = create<ProgressionStore>((set, get) => ({
     set({ ...draft, ...readWalletMirror() });
 
     const coinsAwarded =
-      payout.total + payout.prize + floorTopUp + ach.achievementCoins;
+      payout.total + payout.prize + boostBonusCoins + floorTopUp + ach.achievementCoins;
 
     return {
       base: payout.base,
-      bonuses: payout.bonuses,
+      bonuses: payout.bonuses + boostBonusCoins,
       prize: payout.prize,
       fee: entryFeePaid,
       floorTopUp,
@@ -857,6 +1174,14 @@ export const useProgressionStore = create<ProgressionStore>((set, get) => ({
       },
     };
 
+    const { boostBonusCoins } = applyMatchClubAndBoost(draft, {
+      won,
+      ballsPocketedByUser,
+      maxStreakInMatch,
+      rawEarnCoins: base,
+      boostLabel: `${mode.shortLabel} W${world}`,
+    });
+
     const ach = evaluateAndClaimAchievements(draft);
     draft.unlockedAchievements = ach.unlocked;
 
@@ -865,12 +1190,12 @@ export const useProgressionStore = create<ProgressionStore>((set, get) => ({
 
     return {
       base,
-      bonuses: worldBonus,
+      bonuses: worldBonus + boostBonusCoins,
       prize: 0,
       fee: 0,
       floorTopUp: 0,
       achievementCoins: ach.achievementCoins,
-      coinsAwarded: base + worldBonus + ach.achievementCoins,
+      coinsAwarded: base + worldBonus + boostBonusCoins + ach.achievementCoins,
       newlyUnlocked: ach.newlyUnlocked,
     };
   },
@@ -984,6 +1309,14 @@ export const useProgressionStore = create<ProgressionStore>((set, get) => ({
       },
     };
 
+    const { boostBonusCoins } = applyMatchClubAndBoost(draft, {
+      won,
+      ballsPocketedByUser,
+      maxStreakInMatch,
+      rawEarnCoins: coinBreakdown.total,
+      boostLabel: champ.name,
+    });
+
     const ach = evaluateAndClaimAchievements(draft);
     draft.unlockedAchievements = ach.unlocked;
 
@@ -992,12 +1325,12 @@ export const useProgressionStore = create<ProgressionStore>((set, get) => ({
 
     return {
       base: coinBreakdown.base,
-      bonuses: coinBreakdown.bonuses,
+      bonuses: coinBreakdown.bonuses + boostBonusCoins,
       prize: 0,
       fee: 0,
       floorTopUp: 0,
       achievementCoins: ach.achievementCoins,
-      coinsAwarded: coinBreakdown.total + ach.achievementCoins,
+      coinsAwarded: coinBreakdown.total + boostBonusCoins + ach.achievementCoins,
       newlyUnlocked: ach.newlyUnlocked,
       starsAdded: starResult.starsAdded,
       starsBefore: prevRec.stars,
@@ -1035,6 +1368,14 @@ export const useProgressionStore = create<ProgressionStore>((set, get) => ({
       },
     };
 
+    const { boostBonusCoins } = applyMatchClubAndBoost(draft, {
+      won,
+      ballsPocketedByUser,
+      maxStreakInMatch,
+      rawEarnCoins: reward,
+      boostLabel: `Challenge Lv.${level}`,
+    });
+
     const ach = evaluateAndClaimAchievements(draft);
     draft.unlockedAchievements = ach.unlocked;
 
@@ -1043,14 +1384,597 @@ export const useProgressionStore = create<ProgressionStore>((set, get) => ({
 
     return {
       base: reward,
-      bonuses: 0,
+      bonuses: boostBonusCoins,
       prize: 0,
       fee: 0,
       floorTopUp: 0,
       achievementCoins: ach.achievementCoins,
-      coinsAwarded: reward + ach.achievementCoins,
+      coinsAwarded: reward + boostBonusCoins + ach.achievementCoins,
       newlyUnlocked: ach.newlyUnlocked,
       nextLevel,
+    };
+  },
+
+  canClaimFreeSpin: () => wallet.canClaimFreeSpin(),
+
+  canSpinWheel: () => wallet.canClaimFreeSpin() || get().inventory.spinTokens > 0,
+
+  performLuckySpin: (slice: SpinSlice) => {
+    const state = get();
+    const freeAvailable = wallet.canClaimFreeSpin();
+    const hasTokens = state.inventory.spinTokens > 0;
+    if (!freeAvailable && !hasTokens) {
+      return {
+        ok: false,
+        usedFreeSpin: false,
+        headline: 'No spins remaining',
+        detail: 'Come back tomorrow for your daily free spin.',
+        coinsGained: 0,
+      };
+    }
+
+    if (freeAvailable) {
+      wallet.claimFreeSpin();
+    }
+
+    const draft: NonWalletPersistedData = {
+      ...extractNonWallet(state),
+      inventory: {
+        ...state.inventory,
+        spinTokens: freeAvailable
+          ? state.inventory.spinTokens
+          : Math.max(0, state.inventory.spinTokens - 1),
+      },
+    };
+
+    let headline = slice.label;
+    let detail = 'Added to your account';
+    let unlockedSkinName: string | undefined;
+    let coinsGained = 0;
+
+    if (slice.kind === 'coins') {
+      coinsGained = wallet.credit(slice.amount, `Lucky Spin · ${slice.label}`, 'prize');
+      detail = 'Credited to your bankroll';
+    } else if (slice.kind === 'boost_2x') {
+      draft.inventory = {
+        ...draft.inventory,
+        coinBoostPacks: draft.inventory.coinBoostPacks + slice.amount,
+      };
+      detail = `Stored in Inventory (${slice.amount * 3} boosted wins)`;
+    } else if (slice.kind === 'spin_token') {
+      draft.inventory = {
+        ...draft.inventory,
+        spinTokens: draft.inventory.spinTokens + slice.amount,
+      };
+      detail = 'Spin again or save for another day';
+    } else if (slice.kind === 'mystery_crate') {
+      draft.inventory = {
+        ...draft.inventory,
+        mysteryCrates: draft.inventory.mysteryCrates + slice.amount,
+      };
+      detail = 'Open anytime from your Inventory';
+    } else if (slice.kind === 'club_xp') {
+      const bonusCoins = Math.round(slice.amount * 0.5);
+      coinsGained = wallet.credit(bonusCoins, `Lucky Spin · Club Surge`, 'prize');
+      const rolled = syncClubRollovers(draft.clubsProgress);
+      draft.clubsProgress = {
+        ...rolled,
+        clubXp: rolled.joinedClubId ? rolled.clubXp + slice.amount : rolled.clubXp,
+      };
+      headline = rolled.joinedClubId
+        ? `+${slice.amount} Club XP & ${bonusCoins} Coins`
+        : `${bonusCoins} Coins`;
+      detail = rolled.joinedClubId
+        ? 'Applied to weekly Club Chest'
+        : 'Join a club to collect weekly Club XP';
+    } else if (slice.kind === 'spotlight_skin') {
+      const granted = grantRandomUnownedSkin(draft, slice.skinCategory, slice.skinRarity);
+      if (granted.unlocked && granted.name) {
+        unlockedSkinName = granted.name;
+        headline = granted.name;
+        detail = `New ${granted.category === 'cue' ? 'Cue' : granted.category === 'table' ? 'Table' : 'Ball Set'} added to Inventory`;
+      } else {
+        coinsGained = wallet.credit(350, 'Lucky Spin · Duplicate skin fallback', 'prize');
+        headline = '350 Coins';
+        detail = 'All featured skins already owned';
+      }
+    }
+
+    const ach = evaluateAndClaimAchievements(draft);
+    draft.unlockedAchievements = ach.unlocked;
+
+    saveToStorage(draft);
+    set({ ...draft, ...readWalletMirror() });
+
+    return {
+      ok: true,
+      usedFreeSpin: freeAvailable,
+      headline,
+      detail,
+      unlockedSkinName,
+      coinsGained: coinsGained + ach.achievementCoins,
+    };
+  },
+
+  activateCoinBoost: () => {
+    const state = get();
+    if (state.inventory.coinBoostPacks <= 0) return false;
+    const draft: NonWalletPersistedData = {
+      ...extractNonWallet(state),
+      inventory: {
+        ...state.inventory,
+        coinBoostPacks: state.inventory.coinBoostPacks - 1,
+        coinBoostWinsRemaining: state.inventory.coinBoostWinsRemaining + 3,
+      },
+    };
+    saveToStorage(draft);
+    set(draft);
+    return true;
+  },
+
+  openMysteryCrate: () => {
+    const state = get();
+    if (state.inventory.mysteryCrates <= 0) {
+      return {
+        ok: false,
+        title: 'No crates available',
+        detail: 'Earn Mystery Skin Crates from Events or Lucky Spin.',
+        coinsFallback: 0,
+      };
+    }
+
+    const draft: NonWalletPersistedData = {
+      ...extractNonWallet(state),
+      inventory: {
+        ...state.inventory,
+        mysteryCrates: state.inventory.mysteryCrates - 1,
+      },
+    };
+
+    const granted = grantRandomUnownedSkin(draft);
+    let title = '350 Coins';
+    let detail = 'All collection skins already owned — coin payout added';
+    let coinsFallback = 0;
+
+    if (granted.unlocked && granted.name) {
+      title = granted.name;
+      detail = `Unlocked new ${
+        granted.category === 'cue' ? 'Cue' : granted.category === 'table' ? 'Table' : 'Ball Set'
+      } in your Inventory`;
+    } else {
+      coinsFallback = wallet.credit(350, 'Mystery Crate · Coin payout', 'prize');
+    }
+
+    const ach = evaluateAndClaimAchievements(draft);
+    draft.unlockedAchievements = ach.unlocked;
+
+    saveToStorage(draft);
+    set({ ...draft, ...readWalletMirror() });
+
+    return {
+      ok: true,
+      title,
+      detail,
+      coinsFallback: coinsFallback + ach.achievementCoins,
+    };
+  },
+
+  getEventProgress: (eventId: string) => {
+    const st = get().eventsProgress;
+    const currentKey = getEventCycleKey();
+    const rec = st.cycleKey === currentKey ? st.byEventId[eventId] : undefined;
+    return (
+      rec ?? {
+        points: 0,
+        matchesPlayed: 0,
+        wins: 0,
+        bracketRound: 1,
+        claimedMilestoneIds: [],
+        trophyEarned: false,
+      }
+    );
+  },
+
+  claimEventMilestone: (eventId: string, milestoneId: string) => {
+    const ev = getLiveEventById(eventId);
+    if (!ev) return null;
+    const milestone = ev.milestones.find((m) => m.id === milestoneId);
+    if (!milestone) return null;
+
+    const state = get();
+    const currentKey = getEventCycleKey();
+    const baseMap =
+      state.eventsProgress.cycleKey === currentKey ? state.eventsProgress.byEventId : {};
+    const cur = baseMap[eventId] ?? {
+      points: 0,
+      matchesPlayed: 0,
+      wins: 0,
+      bracketRound: 1,
+      claimedMilestoneIds: [],
+      trophyEarned: false,
+    };
+
+    if (cur.points < milestone.pointsRequired || cur.claimedMilestoneIds.includes(milestoneId)) {
+      return null;
+    }
+
+    const draft: NonWalletPersistedData = {
+      ...extractNonWallet(state),
+      eventsProgress: {
+        cycleKey: currentKey,
+        byEventId: {
+          ...baseMap,
+          [eventId]: {
+            ...cur,
+            claimedMilestoneIds: [...cur.claimedMilestoneIds, milestoneId],
+          },
+        },
+      },
+    };
+
+    if (milestone.rewardType === 'coins') {
+      wallet.credit(milestone.rewardAmount, `Event · ${ev.title}`, 'prize');
+    } else if (milestone.rewardType === 'spin_token') {
+      draft.inventory = {
+        ...draft.inventory,
+        spinTokens: draft.inventory.spinTokens + milestone.rewardAmount,
+      };
+    } else if (milestone.rewardType === 'boost_2x') {
+      draft.inventory = {
+        ...draft.inventory,
+        coinBoostPacks: draft.inventory.coinBoostPacks + milestone.rewardAmount,
+      };
+    } else if (milestone.rewardType === 'mystery_crate') {
+      draft.inventory = {
+        ...draft.inventory,
+        mysteryCrates: draft.inventory.mysteryCrates + milestone.rewardAmount,
+      };
+    }
+
+    saveToStorage(draft);
+    set({ ...draft, ...readWalletMirror() });
+    return { ok: true, label: milestone.label };
+  },
+
+  recordEventOutcome: ({
+    eventId,
+    won,
+    ballsPocketedByUser,
+    maxStreakInMatch,
+    cleanClearance,
+    breakAndRun,
+  }) => {
+    const state = get();
+    const ev = getLiveEventById(eventId);
+    const currentKey = getEventCycleKey();
+    const baseMap =
+      state.eventsProgress.cycleKey === currentKey ? state.eventsProgress.byEventId : {};
+    const prevRec = baseMap[eventId] ?? {
+      points: 0,
+      matchesPlayed: 0,
+      wins: 0,
+      bracketRound: 1,
+      claimedMilestoneIds: [],
+      trophyEarned: false,
+    };
+
+    if (!ev) {
+      return {
+        base: 0,
+        bonuses: 0,
+        prize: 0,
+        fee: 0,
+        floorTopUp: 0,
+        achievementCoins: 0,
+        coinsAwarded: 0,
+        newlyUnlocked: [],
+        pointsEarned: 0,
+        totalPoints: prevRec.points,
+        bracketRoundAfter: prevRec.bracketRound,
+        wonCupNow: false,
+      };
+    }
+
+    const reward = computeEventMatchReward({
+      event: ev,
+      won,
+      ballsPocketedByUser,
+      cleanClearance,
+      breakAndRun,
+      bracketRound: prevRec.bracketRound,
+    });
+
+    if (reward.totalCoins > 0) {
+      wallet.credit(
+        reward.totalCoins,
+        `${ev.title} (${won ? 'Win' : 'Match'})`,
+        'earn'
+      );
+    }
+
+    let nextRound = prevRec.bracketRound;
+    let wonCupNow = false;
+    if (ev.bracketRounds > 1) {
+      if (won) {
+        if (prevRec.bracketRound >= ev.bracketRounds) {
+          wonCupNow = true;
+          nextRound = 1;
+        } else {
+          nextRound = prevRec.bracketRound + 1;
+        }
+      } else {
+        nextRound = 1;
+      }
+    }
+
+    const earnedTrophy =
+      prevRec.trophyEarned || wonCupNow || (ev.bracketRounds === 1 && won);
+
+    const nextMap: Record<string, EventProgressRecord> = {
+      ...baseMap,
+      [eventId]: {
+        points: prevRec.points + reward.pointsEarned,
+        matchesPlayed: prevRec.matchesPlayed + 1,
+        wins: prevRec.wins + (won ? 1 : 0),
+        bracketRound: nextRound,
+        claimedMilestoneIds: prevRec.claimedMilestoneIds,
+        trophyEarned: earnedTrophy,
+      },
+    };
+
+    const nextTrophies =
+      earnedTrophy && !state.inventory.eventTrophies.includes(ev.trophyName)
+        ? [...state.inventory.eventTrophies, ev.trophyName]
+        : state.inventory.eventTrophies;
+
+    const draft: NonWalletPersistedData = {
+      ...extractNonWallet(state),
+      inventory: {
+        ...state.inventory,
+        eventTrophies: nextTrophies,
+      },
+      eventsProgress: {
+        cycleKey: currentKey,
+        byEventId: nextMap,
+      },
+      stats: {
+        wins: state.stats.wins + (won ? 1 : 0),
+        gamesPlayed: state.stats.gamesPlayed + 1,
+        ballsPocketed: state.stats.ballsPocketed + ballsPocketedByUser,
+        bestStreak: Math.max(state.stats.bestStreak, maxStreakInMatch),
+      },
+    };
+
+    const { boostBonusCoins } = applyMatchClubAndBoost(draft, {
+      won,
+      ballsPocketedByUser,
+      maxStreakInMatch,
+      rawEarnCoins: reward.totalCoins,
+      boostLabel: ev.title,
+    });
+
+    const ach = evaluateAndClaimAchievements(draft);
+    draft.unlockedAchievements = ach.unlocked;
+
+    saveToStorage(draft);
+    set({ ...draft, ...readWalletMirror() });
+
+    return {
+      base: reward.baseCoins,
+      bonuses: reward.bonusCoins + boostBonusCoins,
+      prize: 0,
+      fee: 0,
+      floorTopUp: 0,
+      achievementCoins: ach.achievementCoins,
+      coinsAwarded: reward.totalCoins + boostBonusCoins + ach.achievementCoins,
+      newlyUnlocked: ach.newlyUnlocked,
+      pointsEarned: reward.pointsEarned,
+      totalPoints: prevRec.points + reward.pointsEarned,
+      bracketRoundAfter: nextRound,
+      wonCupNow,
+    };
+  },
+
+  getActiveClub: () => {
+    const cp = get().clubsProgress;
+    return getClubById(cp.joinedClubId, cp.customClub);
+  },
+
+  joinClub: (clubId: string) => {
+    const state = get();
+    const rolled = syncClubRollovers(state.clubsProgress);
+    const next: NonWalletPersistedData = {
+      ...extractNonWallet(state),
+      clubsProgress: {
+        ...rolled,
+        joinedClubId: clubId,
+      },
+    };
+    saveToStorage(next);
+    set(next);
+  },
+
+  createCustomClub: ({ name, tag, motto, emblem, accentColor, preferredVariant }) => {
+    const state = get();
+    const cleanName = name.trim().slice(0, 28) || 'Apex Billiards';
+    const cleanTag =
+      tag
+        .trim()
+        .toUpperCase()
+        .replace(/[^A-Z0-9]/g, '')
+        .slice(0, 4) || 'APX';
+    const cleanMotto = motto.trim().slice(0, 72) || 'Clean runs, smart safeties, daily frames.';
+    const custom: ClubDef = {
+      id: `club_custom_${Date.now()}`,
+      name: cleanName,
+      tag: cleanTag,
+      motto: cleanMotto,
+      emblem,
+      accentColor,
+      preferredVariant,
+      tableSkinId: state.equippedTableId,
+      captainName: 'You',
+      membersCount: 5,
+      baseMembersXp: 240,
+      roster: [
+        { id: 'cm1', name: 'Devon Brooks', role: 'Officer', wins: 19 },
+        { id: 'cm2', name: 'Tessa Reed', role: 'Member', wins: 14 },
+        { id: 'cm3', name: 'Kofi Mensah', role: 'Member', wins: 11 },
+      ],
+      isCustom: true,
+    };
+    const rolled = syncClubRollovers(state.clubsProgress);
+    const next: NonWalletPersistedData = {
+      ...extractNonWallet(state),
+      clubsProgress: {
+        ...rolled,
+        joinedClubId: custom.id,
+        customClub: custom,
+      },
+    };
+    saveToStorage(next);
+    set(next);
+  },
+
+  leaveClub: () => {
+    const state = get();
+    const next: NonWalletPersistedData = {
+      ...extractNonWallet(state),
+      clubsProgress: {
+        ...state.clubsProgress,
+        joinedClubId: null,
+      },
+    };
+    saveToStorage(next);
+    set(next);
+  },
+
+  claimClubChest: (chestId: string) => {
+    const state = get();
+    const rolled = syncClubRollovers(state.clubsProgress);
+    const club = getClubById(rolled.joinedClubId, rolled.customClub);
+    if (!club) return false;
+    const chest = CLUB_CHEST_TIERS.find((c) => c.id === chestId);
+    if (!chest) return false;
+    const totalClubXp = club.baseMembersXp + rolled.clubXp;
+    if (totalClubXp < chest.xpRequired || rolled.claimedChestIds.includes(chestId)) {
+      return false;
+    }
+
+    if (chest.coins > 0) {
+      wallet.credit(chest.coins, `Club ${chest.name} · ${club.name}`, 'prize');
+    }
+
+    const draft: NonWalletPersistedData = {
+      ...extractNonWallet(state),
+      inventory: {
+        ...state.inventory,
+        spinTokens: state.inventory.spinTokens + chest.spinTokens,
+        coinBoostPacks: state.inventory.coinBoostPacks + chest.boostPacks,
+      },
+      clubsProgress: {
+        ...rolled,
+        claimedChestIds: [...rolled.claimedChestIds, chestId],
+      },
+    };
+
+    saveToStorage(draft);
+    set({ ...draft, ...readWalletMirror() });
+    return true;
+  },
+
+  claimClubBounty: (bountyId: string) => {
+    const state = get();
+    const rolled = syncClubRollovers(state.clubsProgress);
+    if (!rolled.joinedClubId) return false;
+    const bounties = getDailyClubBounties();
+    const bounty = bounties.find((b) => b.id === bountyId);
+    if (!bounty || rolled.claimedBountyIds.includes(bountyId)) return false;
+
+    const currentVal =
+      bounty.metric === 'wins'
+        ? rolled.dailyStats.wins
+        : bounty.metric === 'balls'
+        ? rolled.dailyStats.balls
+        : bounty.metric === 'matches'
+        ? rolled.dailyStats.matches
+        : rolled.dailyStats.maxStreak;
+
+    if (currentVal < bounty.target) return false;
+
+    wallet.credit(bounty.rewardCoins, `Club Bounty · ${bounty.title}`, 'earn');
+
+    const draft: NonWalletPersistedData = {
+      ...extractNonWallet(state),
+      clubsProgress: {
+        ...rolled,
+        clubXp: rolled.clubXp + bounty.rewardXp,
+        claimedBountyIds: [...rolled.claimedBountyIds, bountyId],
+      },
+    };
+
+    saveToStorage(draft);
+    set({ ...draft, ...readWalletMirror() });
+    return true;
+  },
+
+  recordClubOutcome: ({
+    won,
+    ballsPocketedByUser,
+    maxStreakInMatch,
+    cleanClearance,
+    breakAndRun,
+  }) => {
+    const state = get();
+    const payout = matchPayout(won ? 'win' : 'loss', 'medium', {
+      ballsPotted: ballsPocketedByUser,
+      cleanClearance,
+      breakAndRun,
+    });
+
+    if (payout.total > 0) {
+      wallet.credit(
+        payout.total,
+        won ? 'Club Sparring · Victory' : 'Club Sparring · Match',
+        'earn'
+      );
+    }
+
+    const draft: NonWalletPersistedData = {
+      ...extractNonWallet(state),
+      stats: {
+        wins: state.stats.wins + (won ? 1 : 0),
+        gamesPlayed: state.stats.gamesPlayed + 1,
+        ballsPocketed: state.stats.ballsPocketed + ballsPocketedByUser,
+        bestStreak: Math.max(state.stats.bestStreak, maxStreakInMatch),
+      },
+    };
+
+    const { boostBonusCoins, clubXpAdded } = applyMatchClubAndBoost(draft, {
+      won,
+      ballsPocketedByUser,
+      maxStreakInMatch,
+      rawEarnCoins: payout.total,
+      boostLabel: 'Club Sparring',
+      clubXpOverride: won ? 65 : 22,
+    });
+
+    const ach = evaluateAndClaimAchievements(draft);
+    draft.unlockedAchievements = ach.unlocked;
+
+    saveToStorage(draft);
+    set({ ...draft, ...readWalletMirror() });
+
+    return {
+      base: payout.base,
+      bonuses: payout.bonuses + boostBonusCoins,
+      prize: 0,
+      fee: 0,
+      floorTopUp: 0,
+      achievementCoins: ach.achievementCoins,
+      coinsAwarded: payout.total + boostBonusCoins + ach.achievementCoins,
+      newlyUnlocked: ach.newlyUnlocked,
+      clubXpAdded,
     };
   },
 

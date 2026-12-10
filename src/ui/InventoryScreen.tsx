@@ -1,0 +1,714 @@
+import React, { useMemo, useState } from 'react';
+import {
+  Check,
+  Coins,
+  Disc,
+  Gift,
+  ShoppingBag,
+  Sparkles,
+  Trophy,
+  Zap,
+} from 'lucide-react';
+import { soundEngine } from '../audio/soundEngine';
+import {
+  BALL_SET_SKINS,
+  CUE_SKINS,
+  getCueSkin,
+  TABLE_SKINS,
+} from '../data/skins';
+import { useGameStore } from '../store/useGameStore';
+import { useProgressionStore } from '../store/useProgressionStore';
+import { Button, Chip, NavRail, TopBar } from './components';
+import {
+  BallSetPreviewCanvas,
+  CueComparisonBars,
+  CuePreviewCanvas,
+  RarityChip,
+  TablePreviewCanvas,
+} from './shop';
+
+type InventoryTab = 'items' | 'cues' | 'tables' | 'balls';
+type ItemKind = 'boost_2x' | 'spin_token' | 'mystery_crate' | 'trophies';
+
+export const InventoryScreen: React.FC = () => {
+  const navigate = useGameStore((s) => s.navigate);
+  const prog = useProgressionStore();
+
+  const [tab, setTab] = useState<InventoryTab>('items');
+  const [selectedItemKind, setSelectedItemKind] = useState<ItemKind>('boost_2x');
+  const [selectedSkinIds, setSelectedSkinIds] = useState<{
+    cues: string;
+    tables: string;
+    balls: string;
+  }>({
+    cues: prog.equippedCueId,
+    tables: prog.equippedTableId,
+    balls: prog.equippedBallSetId,
+  });
+
+  const [crateModal, setCrateModal] = useState<{ title: string; detail: string } | null>(null);
+  const [actionNotice, setActionNotice] = useState<string | null>(null);
+
+  const ownedCues = useMemo(
+    () => CUE_SKINS.filter((c) => prog.ownedCueIds.includes(c.id)),
+    [prog.ownedCueIds]
+  );
+  const ownedTables = useMemo(
+    () => TABLE_SKINS.filter((t) => prog.ownedTableIds.includes(t.id)),
+    [prog.ownedTableIds]
+  );
+  const ownedBalls = useMemo(
+    () => BALL_SET_SKINS.filter((b) => prog.ownedBallSetIds.includes(b.id)),
+    [prog.ownedBallSetIds]
+  );
+
+  const equippedCue = getCueSkin(prog.equippedCueId);
+  const activeCue =
+    ownedCues.find((c) => c.id === selectedSkinIds.cues) ?? ownedCues[0] ?? equippedCue;
+  const activeTable =
+    ownedTables.find((t) => t.id === selectedSkinIds.tables) ?? ownedTables[0] ?? TABLE_SKINS[0];
+  const activeBalls =
+    ownedBalls.find((b) => b.id === selectedSkinIds.balls) ?? ownedBalls[0] ?? BALL_SET_SKINS[0];
+
+  const totalConsumables =
+    prog.inventory.coinBoostPacks +
+    prog.inventory.spinTokens +
+    prog.inventory.mysteryCrates +
+    prog.inventory.eventTrophies.length;
+
+  const flashNotice = (msg: string) => {
+    setActionNotice(msg);
+    window.setTimeout(() => setActionNotice(null), 2400);
+  };
+
+  return (
+    <div className="h-dvh w-screen bg-[#F2F2F4] flex safe-area-landscape gap-3 overflow-hidden">
+      <NavRail activeTab="home" />
+
+      <div className="flex-1 min-w-0 h-full flex flex-col gap-2.5 h-compact:gap-2 overflow-hidden">
+        <TopBar
+          title="Inventory"
+          leftMode="back"
+          onLeftClick={() => {
+            soundEngine.playUiTap();
+            navigate('menu');
+          }}
+          rightContent={
+            <div className="flex items-center gap-2">
+              {actionNotice && (
+                <Chip variant="accent" className="py-1.5 px-3">
+                  {actionNotice}
+                </Chip>
+              )}
+              {prog.inventory.coinBoostWinsRemaining > 0 && (
+                <Chip variant="accent" className="py-1.5 px-3">
+                  <Zap className="w-3.5 h-3.5" strokeWidth={2} />
+                  <span className="font-num">
+                    2x Coins ({prog.inventory.coinBoostWinsRemaining} wins)
+                  </span>
+                </Chip>
+              )}
+              <button
+                type="button"
+                onClick={() => {
+                  soundEngine.playUiTap();
+                  navigate('shop');
+                }}
+                className="press-feedback min-h-[38px] px-3 rounded-full bg-white border border-[#ECECEE] text-[12px] font-semibold text-[#111111] inline-flex items-center gap-1.5 cursor-pointer"
+              >
+                <ShoppingBag className="w-3.5 h-3.5 text-[#F05A1A]" strokeWidth={1.75} />
+                Pro shop
+              </button>
+              <Chip variant="neutral" className="py-2 px-3 rounded-full bg-white border border-[#ECECEE]">
+                <Coins className="w-4 h-4 text-[#F05A1A]" strokeWidth={1.75} />
+                <span className="font-num font-semibold text-[13px]">{prog.coins}</span>
+              </Chip>
+            </div>
+          }
+        />
+
+        <div className="flex-1 min-h-0 flex gap-2.5 overflow-hidden">
+          {/* Left Vertical Category Rail */}
+          <div className="w-[86px] sm:w-[98px] shrink-0 h-full flex flex-col justify-between gap-2">
+            <div className="bg-white border border-[#ECECEE] rounded-[18px] p-1.5 flex flex-col gap-1 shadow-soft">
+              {(
+                [
+                  { id: 'items', label: 'Items', count: totalConsumables },
+                  { id: 'cues', label: 'Cues', count: ownedCues.length },
+                  { id: 'tables', label: 'Tables', count: ownedTables.length },
+                  { id: 'balls', label: 'Balls', count: ownedBalls.length },
+                ] as { id: InventoryTab; label: string; count: number }[]
+              ).map((c) => {
+                const active = tab === c.id;
+                return (
+                  <button
+                    key={c.id}
+                    type="button"
+                    onClick={() => {
+                      soundEngine.playUiTap();
+                      setTab(c.id);
+                    }}
+                    className={`press-feedback min-h-[46px] h-compact:min-h-[40px] px-2 rounded-[14px] flex flex-col items-center justify-center cursor-pointer transition-colors ${
+                      active
+                        ? 'bg-[#111111] text-white'
+                        : 'text-[#8A8A8E] hover:bg-[#F4F4F6] hover:text-[#111111]'
+                    }`}
+                  >
+                    <span className="text-[12px] font-semibold leading-none">{c.label}</span>
+                    <span className="text-[10px] font-num opacity-75 mt-1 leading-none">
+                      {c.count}
+                    </span>
+                  </button>
+                );
+              })}
+            </div>
+
+            <div className="bg-white border border-[#ECECEE] rounded-[16px] p-2.5 text-center shadow-soft">
+              <div className="text-[10px] text-[#8A8A8E]">Collection</div>
+              <div className="text-[13px] font-num font-bold text-[#111111] mt-0.5">
+                {ownedCues.length + ownedTables.length + ownedBalls.length}/
+                {CUE_SKINS.length + TABLE_SKINS.length + BALL_SET_SKINS.length}
+              </div>
+            </div>
+          </div>
+
+          {/* Center Pane */}
+          <div className="flex-1 min-w-0 h-full flex flex-col gap-2 overflow-hidden">
+            {tab === 'items' ? (
+              <>
+                <div className="rounded-[18px] bg-[#111111] text-white p-3.5 h-compact:p-2.5 flex items-center justify-between gap-3 shrink-0">
+                  <div>
+                    <div className="text-[11px] text-white/70">Active match modifier</div>
+                    <div className="text-[16px] font-bold mt-0.5">
+                      {prog.inventory.coinBoostWinsRemaining > 0
+                        ? `2x Coin Boost active · ${prog.inventory.coinBoostWinsRemaining} wins left`
+                        : 'No active coin boost'}
+                    </div>
+                  </div>
+                  <span className="px-3 py-1 rounded-full bg-[#F05A1A] text-white text-[11px] font-semibold font-num shrink-0">
+                    {prog.inventory.coinBoostWinsRemaining > 0 ? '2x ON' : '1x'}
+                  </span>
+                </div>
+
+                <div className="flex-1 min-h-0 grid grid-cols-2 gap-2.5 overflow-y-auto custom-scroll pr-0.5">
+                  {(
+                    [
+                      {
+                        kind: 'boost_2x' as ItemKind,
+                        name: '2x Coin Boost Pack',
+                        qty: `${prog.inventory.coinBoostPacks} packs`,
+                        subtitle: 'Doubles coin payout on next 3 wins',
+                        Icon: Zap,
+                        highlight: prog.inventory.coinBoostPacks > 0,
+                      },
+                      {
+                        kind: 'spin_token' as ItemKind,
+                        name: 'Lucky Spin Token',
+                        qty: `${prog.inventory.spinTokens} tokens`,
+                        subtitle: 'Extra spin on the Daily Lucky Wheel',
+                        Icon: Disc,
+                        highlight: prog.inventory.spinTokens > 0,
+                      },
+                      {
+                        kind: 'mystery_crate' as ItemKind,
+                        name: 'Mystery Skin Crate',
+                        qty: `${prog.inventory.mysteryCrates} crates`,
+                        subtitle: 'Drops a random unowned cue, table, or ball set',
+                        Icon: Gift,
+                        highlight: prog.inventory.mysteryCrates > 0,
+                      },
+                      {
+                        kind: 'trophies' as ItemKind,
+                        name: 'Event Trophies',
+                        qty: `${prog.inventory.eventTrophies.length} earned`,
+                        subtitle: 'Medallions & cups won in live pool events',
+                        Icon: Trophy,
+                        highlight: prog.inventory.eventTrophies.length > 0,
+                      },
+                    ] as const
+                  ).map((item) => {
+                    const selected = selectedItemKind === item.kind;
+                    const Icon = item.Icon;
+                    return (
+                      <button
+                        key={item.kind}
+                        type="button"
+                        onClick={() => {
+                          soundEngine.playUiTap();
+                          setSelectedItemKind(item.kind);
+                        }}
+                        className={`press-feedback text-left rounded-[18px] bg-white p-3.5 h-compact:p-2.5 shadow-soft flex flex-col justify-between gap-2 cursor-pointer ${
+                          selected
+                            ? 'border-[1.5px] border-[#111111]'
+                            : 'border border-[#ECECEE]'
+                        }`}
+                      >
+                        <div className="flex items-center justify-between gap-2">
+                          <div
+                            className={`w-9 h-9 rounded-full flex items-center justify-center shrink-0 ${
+                              item.highlight
+                                ? 'bg-[#FFF1EA] text-[#F05A1A]'
+                                : 'bg-[#F4F4F6] text-[#8A8A8E]'
+                            }`}
+                          >
+                            <Icon className="w-4 h-4" strokeWidth={1.75} />
+                          </div>
+                          <Chip variant={item.highlight ? 'accent' : 'neutral'}>{item.qty}</Chip>
+                        </div>
+                        <div>
+                          <div className="text-[14px] font-semibold text-[#111111]">
+                            {item.name}
+                          </div>
+                          <div className="text-[11px] text-[#8A8A8E] mt-0.5 leading-snug">
+                            {item.subtitle}
+                          </div>
+                        </div>
+                      </button>
+                    );
+                  })}
+                </div>
+              </>
+            ) : (
+              <>
+                <div className="bg-white border border-[#ECECEE] rounded-[18px] p-2.5 shrink-0 shadow-soft">
+                  {tab === 'cues' && <CuePreviewCanvas cue={activeCue} />}
+                  {tab === 'tables' && (
+                    <div className="max-w-[340px] mx-auto">
+                      <TablePreviewCanvas table={activeTable} />
+                    </div>
+                  )}
+                  {tab === 'balls' && <BallSetPreviewCanvas ballSet={activeBalls} />}
+                </div>
+
+                <div className="flex-1 min-h-0 overflow-y-auto custom-scroll pr-0.5">
+                  {tab === 'cues' && (
+                    <div className="grid grid-cols-2 md:grid-cols-3 xl:grid-cols-4 gap-2">
+                      {ownedCues.map((cue) => {
+                        const equipped = prog.equippedCueId === cue.id;
+                        const selected = activeCue.id === cue.id;
+                        return (
+                          <button
+                            key={cue.id}
+                            type="button"
+                            onClick={() => {
+                              soundEngine.playUiTap();
+                              setSelectedSkinIds((p) => ({ ...p, cues: cue.id }));
+                            }}
+                            className={`press-feedback text-left bg-white rounded-[16px] p-2.5 shadow-soft flex flex-col justify-between gap-2 cursor-pointer min-h-[78px] ${
+                              selected ? 'border-[1.5px] border-[#111111]' : 'border border-[#ECECEE]'
+                            }`}
+                          >
+                            <div className="flex items-center justify-between gap-1">
+                              <span
+                                className="w-6 h-2 rounded-full border border-black/10"
+                                style={{ backgroundColor: cue.buttColor }}
+                              />
+                              <Chip variant={equipped ? 'accent' : 'neutral'}>
+                                {equipped ? 'Eqp' : 'Owned'}
+                              </Chip>
+                            </div>
+                            <div>
+                              <div className="text-[12px] font-semibold text-[#111111] truncate">
+                                {cue.name}
+                              </div>
+                              <div className="text-[10px] text-[#8A8A8E] capitalize">
+                                {cue.rarity}
+                              </div>
+                            </div>
+                          </button>
+                        );
+                      })}
+                    </div>
+                  )}
+
+                  {tab === 'tables' && (
+                    <div className="grid grid-cols-2 md:grid-cols-3 xl:grid-cols-4 gap-2">
+                      {ownedTables.map((tbl) => {
+                        const equipped = prog.equippedTableId === tbl.id;
+                        const selected = activeTable.id === tbl.id;
+                        return (
+                          <button
+                            key={tbl.id}
+                            type="button"
+                            onClick={() => {
+                              soundEngine.playUiTap();
+                              setSelectedSkinIds((p) => ({ ...p, tables: tbl.id }));
+                            }}
+                            className={`press-feedback text-left bg-white rounded-[16px] p-2.5 shadow-soft flex flex-col justify-between gap-2 cursor-pointer min-h-[78px] ${
+                              selected ? 'border-[1.5px] border-[#111111]' : 'border border-[#ECECEE]'
+                            }`}
+                          >
+                            <div className="flex items-center justify-between gap-1">
+                              <span
+                                className="w-5 h-5 rounded-full border border-black/15"
+                                style={{ backgroundColor: tbl.feltPrimary }}
+                              />
+                              <Chip variant={equipped ? 'accent' : 'neutral'}>
+                                {equipped ? 'Eqp' : 'Owned'}
+                              </Chip>
+                            </div>
+                            <div>
+                              <div className="text-[12px] font-semibold text-[#111111] truncate">
+                                {tbl.name}
+                              </div>
+                              <div className="text-[10px] text-[#8A8A8E] capitalize">
+                                {tbl.rarity}
+                              </div>
+                            </div>
+                          </button>
+                        );
+                      })}
+                    </div>
+                  )}
+
+                  {tab === 'balls' && (
+                    <div className="grid grid-cols-2 md:grid-cols-3 xl:grid-cols-4 gap-2">
+                      {ownedBalls.map((bs) => {
+                        const equipped = prog.equippedBallSetId === bs.id;
+                        const selected = activeBalls.id === bs.id;
+                        return (
+                          <button
+                            key={bs.id}
+                            type="button"
+                            onClick={() => {
+                              soundEngine.playUiTap();
+                              setSelectedSkinIds((p) => ({ ...p, balls: bs.id }));
+                            }}
+                            className={`press-feedback text-left bg-white rounded-[16px] p-2.5 shadow-soft flex flex-col justify-between gap-2 cursor-pointer min-h-[78px] ${
+                              selected ? 'border-[1.5px] border-[#111111]' : 'border border-[#ECECEE]'
+                            }`}
+                          >
+                            <div className="flex items-center justify-between gap-1">
+                              <div className="flex items-center -space-x-1">
+                                {[1, 2, 3].map((idx) => (
+                                  <span
+                                    key={idx}
+                                    className="w-3.5 h-3.5 rounded-full border border-white"
+                                    style={{ backgroundColor: bs.colors[idx] }}
+                                  />
+                                ))}
+                              </div>
+                              <Chip variant={equipped ? 'accent' : 'neutral'}>
+                                {equipped ? 'Eqp' : 'Owned'}
+                              </Chip>
+                            </div>
+                            <div>
+                              <div className="text-[12px] font-semibold text-[#111111] truncate">
+                                {bs.name}
+                              </div>
+                              <div className="text-[10px] text-[#8A8A8E] capitalize">
+                                {bs.rarity}
+                              </div>
+                            </div>
+                          </button>
+                        );
+                      })}
+                    </div>
+                  )}
+                </div>
+              </>
+            )}
+          </div>
+
+          {/* Right Inspector Panel */}
+          <aside className="w-[215px] sm:w-[250px] lg:w-[285px] shrink-0 h-full bg-white border border-[#ECECEE] rounded-[20px] p-3.5 shadow-soft flex flex-col justify-between gap-2.5 overflow-hidden">
+            {tab === 'items' ? (
+              <>
+                <div className="space-y-2.5 min-h-0 overflow-y-auto custom-scroll pr-0.5">
+                  <Chip variant="accent">Inventory item</Chip>
+                  {selectedItemKind === 'boost_2x' && (
+                    <>
+                      <div>
+                        <h2 className="text-[16px] font-semibold text-[#111111]">
+                          2x Coin Boost Pack
+                        </h2>
+                        <p className="text-[12px] text-[#8A8A8E] mt-1 leading-snug">
+                          Activating a pack adds 3 boosted wins. Works across Quick Play, Tours,
+                          Championships, Challenges, Events, and Clubs.
+                        </p>
+                      </div>
+                      <div className="rounded-[12px] bg-[#F4F4F6] p-2.5 text-[11px] space-y-1">
+                        <div className="flex justify-between">
+                          <span className="text-[#8A8A8E]">Owned packs</span>
+                          <span className="font-num font-semibold text-[#111111]">
+                            {prog.inventory.coinBoostPacks}
+                          </span>
+                        </div>
+                        <div className="flex justify-between">
+                          <span className="text-[#8A8A8E]">Active wins left</span>
+                          <span className="font-num font-semibold text-[#F05A1A]">
+                            {prog.inventory.coinBoostWinsRemaining}
+                          </span>
+                        </div>
+                      </div>
+                    </>
+                  )}
+
+                  {selectedItemKind === 'spin_token' && (
+                    <>
+                      <div>
+                        <h2 className="text-[16px] font-semibold text-[#111111]">
+                          Lucky Spin Token
+                        </h2>
+                        <p className="text-[12px] text-[#8A8A8E] mt-1 leading-snug">
+                          Spin the Daily Lucky Wheel again after claiming your daily free spin.
+                          Save tokens for high-roller Fridays or Sunday Showcase wheels!
+                        </p>
+                      </div>
+                      <div className="rounded-[12px] bg-[#F4F4F6] p-2.5 text-[11px] flex justify-between">
+                        <span className="text-[#8A8A8E]">Tokens ready</span>
+                        <span className="font-num font-semibold text-[#111111]">
+                          {prog.inventory.spinTokens}
+                        </span>
+                      </div>
+                    </>
+                  )}
+
+                  {selectedItemKind === 'mystery_crate' && (
+                    <>
+                      <div>
+                        <h2 className="text-[16px] font-semibold text-[#111111]">
+                          Mystery Skin Crate
+                        </h2>
+                        <p className="text-[12px] text-[#8A8A8E] mt-1 leading-snug">
+                          Unlocks a guaranteed unowned Cue, Table, or Ball Set from the Pro Shop.
+                          Pays 350 coins if every collection item is already owned.
+                        </p>
+                      </div>
+                      <div className="rounded-[12px] bg-[#F4F4F6] p-2.5 text-[11px] flex justify-between">
+                        <span className="text-[#8A8A8E]">Unopened crates</span>
+                        <span className="font-num font-semibold text-[#111111]">
+                          {prog.inventory.mysteryCrates}
+                        </span>
+                      </div>
+                    </>
+                  )}
+
+                  {selectedItemKind === 'trophies' && (
+                    <>
+                      <div>
+                        <h2 className="text-[16px] font-semibold text-[#111111]">
+                          Event Trophies
+                        </h2>
+                        <p className="text-[12px] text-[#8A8A8E] mt-1 leading-snug">
+                          Earned by winning Daily Spotlights, Speed Blitzes, or Weekly Knockout
+                          Cups in Live Events.
+                        </p>
+                      </div>
+                      <div className="space-y-1.5">
+                        {prog.inventory.eventTrophies.length === 0 ? (
+                          <div className="rounded-[12px] bg-[#F4F4F6] p-2.5 text-[11px] text-[#8A8A8E]">
+                            No event trophies yet. Win an event match to earn your first!
+                          </div>
+                        ) : (
+                          prog.inventory.eventTrophies.map((t) => (
+                            <div
+                              key={t}
+                              className="rounded-[10px] bg-[#FFF1EA] px-2.5 py-1.5 text-[11px] font-semibold text-[#F05A1A] flex items-center gap-1.5"
+                            >
+                              <Trophy className="w-3.5 h-3.5 shrink-0" strokeWidth={1.75} />
+                              <span className="truncate">{t}</span>
+                            </div>
+                          ))
+                        )}
+                      </div>
+                    </>
+                  )}
+                </div>
+
+                {selectedItemKind === 'boost_2x' && (
+                  <Button
+                    fullWidth
+                    variant={prog.inventory.coinBoostPacks > 0 ? 'primary' : 'secondary'}
+                    disabled={prog.inventory.coinBoostPacks <= 0}
+                    onClick={() => {
+                      soundEngine.playUiTap();
+                      if (prog.activateCoinBoost()) {
+                        soundEngine.playWin();
+                        flashNotice('2x Coin Boost activated (+3 wins)');
+                      }
+                    }}
+                  >
+                    {prog.inventory.coinBoostPacks > 0
+                      ? 'Activate 2x Boost'
+                      : 'No packs owned'}
+                  </Button>
+                )}
+
+                {selectedItemKind === 'spin_token' && (
+                  <Button
+                    fullWidth
+                    variant="primary"
+                    onClick={() => {
+                      soundEngine.playUiTap();
+                      navigate('lucky_spin');
+                    }}
+                  >
+                    Open Lucky Spin
+                  </Button>
+                )}
+
+                {selectedItemKind === 'mystery_crate' && (
+                  <Button
+                    fullWidth
+                    variant={prog.inventory.mysteryCrates > 0 ? 'primary' : 'secondary'}
+                    disabled={prog.inventory.mysteryCrates <= 0}
+                    onClick={() => {
+                      soundEngine.playUiTap();
+                      const res = prog.openMysteryCrate();
+                      if (res.ok) {
+                        soundEngine.playWin();
+                        setCrateModal({ title: res.title, detail: res.detail });
+                      }
+                    }}
+                  >
+                    {prog.inventory.mysteryCrates > 0 ? 'Open Mystery Crate' : 'No crates owned'}
+                  </Button>
+                )}
+
+                {selectedItemKind === 'trophies' && (
+                  <Button
+                    fullWidth
+                    variant="primary"
+                    onClick={() => {
+                      soundEngine.playUiTap();
+                      navigate('events');
+                    }}
+                  >
+                    Play Live Events
+                  </Button>
+                )}
+              </>
+            ) : (
+              <>
+                <div className="space-y-2.5 min-h-0 overflow-y-auto custom-scroll pr-0.5">
+                  {tab === 'cues' && (
+                    <>
+                      <RarityChip rarity={activeCue.rarity} />
+                      <div>
+                        <h2 className="text-[16px] font-semibold text-[#111111]">
+                          {activeCue.name}
+                        </h2>
+                        <p className="text-[12px] text-[#8A8A8E] mt-1 leading-snug">
+                          {activeCue.description}
+                        </p>
+                      </div>
+                      <CueComparisonBars cue={activeCue} equippedCue={equippedCue} />
+                    </>
+                  )}
+                  {tab === 'tables' && (
+                    <>
+                      <RarityChip rarity={activeTable.rarity} />
+                      <div>
+                        <h2 className="text-[16px] font-semibold text-[#111111]">
+                          {activeTable.name}
+                        </h2>
+                        <p className="text-[12px] text-[#8A8A8E] mt-1 leading-snug">
+                          {activeTable.description}
+                        </p>
+                      </div>
+                      <div className="rounded-[12px] bg-[#F4F4F6] p-2.5 space-y-1.5 text-[11px]">
+                        <div className="flex justify-between">
+                          <span className="text-[#8A8A8E]">Pockets</span>
+                          <span className="font-medium text-[#111111] capitalize">
+                            {activeTable.pocketType}
+                          </span>
+                        </div>
+                        <div className="flex justify-between">
+                          <span className="text-[#8A8A8E]">Center mark</span>
+                          <span className="font-medium text-[#111111] truncate max-w-[120px]">
+                            {activeTable.centerLogo ?? 'Clean felt'}
+                          </span>
+                        </div>
+                      </div>
+                    </>
+                  )}
+                  {tab === 'balls' && (
+                    <>
+                      <RarityChip rarity={activeBalls.rarity} />
+                      <div>
+                        <h2 className="text-[16px] font-semibold text-[#111111]">
+                          {activeBalls.name}
+                        </h2>
+                        <p className="text-[12px] text-[#8A8A8E] mt-1 leading-snug">
+                          {activeBalls.description}
+                        </p>
+                      </div>
+                      <div className="rounded-[12px] bg-[#F4F4F6] p-2.5 space-y-1.5 text-[11px]">
+                        <div className="flex justify-between">
+                          <span className="text-[#8A8A8E]">Finish</span>
+                          <span className="font-medium text-[#111111] capitalize">
+                            {activeBalls.finish}
+                          </span>
+                        </div>
+                        <div className="flex justify-between">
+                          <span className="text-[#8A8A8E]">Cue ball</span>
+                          <span className="font-medium text-[#111111]">
+                            {activeBalls.cueBallMark === 'red-dot' ? 'Pro red dot' : 'Classic'}
+                          </span>
+                        </div>
+                      </div>
+                    </>
+                  )}
+                </div>
+
+                {(() => {
+                  const isEquipped =
+                    tab === 'cues'
+                      ? prog.equippedCueId === activeCue.id
+                      : tab === 'tables'
+                      ? prog.equippedTableId === activeTable.id
+                      : prog.equippedBallSetId === activeBalls.id;
+                  return (
+                    <Button
+                      fullWidth
+                      variant={isEquipped ? 'secondary' : 'dark'}
+                      disabled={isEquipped}
+                      icon={isEquipped ? <Check className="w-4 h-4" strokeWidth={1.75} /> : undefined}
+                      onClick={() => {
+                        soundEngine.playUiTap();
+                        if (tab === 'cues') prog.equipCue(activeCue.id);
+                        else if (tab === 'tables') prog.equipTable(activeTable.id);
+                        else prog.equipBallSet(activeBalls.id);
+                      }}
+                    >
+                      {isEquipped ? 'Equipped' : 'Equip'}
+                    </Button>
+                  );
+                })()}
+              </>
+            )}
+          </aside>
+        </div>
+      </div>
+
+      {/* Mystery Crate Opening Modal */}
+      {crateModal && (
+        <div className="fixed inset-0 z-50 bg-black/45 flex items-center justify-center p-4">
+          <div className="w-full max-w-sm rounded-[22px] bg-white border border-[#ECECEE] p-5 text-center space-y-3 animate-card-enter">
+            <div className="w-12 h-12 rounded-full bg-[#FFF1EA] text-[#F05A1A] flex items-center justify-center mx-auto">
+              <Sparkles className="w-6 h-6" strokeWidth={1.75} />
+            </div>
+            <div>
+              <div className="text-[11px] font-semibold text-[#F05A1A] uppercase tracking-wider">
+                Mystery crate unlocked
+              </div>
+              <h3 className="text-[20px] font-bold text-[#111111] mt-1">{crateModal.title}</h3>
+              <p className="text-[12px] text-[#8A8A8E] mt-1">{crateModal.detail}</p>
+            </div>
+            <Button
+              fullWidth
+              variant="primary"
+              onClick={() => {
+                soundEngine.playUiTap();
+                setCrateModal(null);
+              }}
+            >
+              Awesome
+            </Button>
+          </div>
+        </div>
+      )}
+    </div>
+  );
+};

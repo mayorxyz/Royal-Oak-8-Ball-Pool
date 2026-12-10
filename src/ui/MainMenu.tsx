@@ -1,8 +1,11 @@
 import React, { useMemo, useState } from 'react';
 import {
+  Backpack,
   Bell,
+  Calendar,
   Compass,
   Coins,
+  Disc,
   Gift,
   Lock,
   Map,
@@ -11,6 +14,8 @@ import {
   Star,
   Target,
   Trophy,
+  Users,
+  Zap,
 } from 'lucide-react';
 import { soundEngine } from '../audio/soundEngine';
 import { dailyLoginReward } from '../economy/formulas';
@@ -27,6 +32,8 @@ export const MainMenu: React.FC = () => {
   const [dailyNotice, setDailyNotice] = useState<string | null>(null);
 
   const canClaimDaily = prog.canClaimDaily();
+  const canFreeSpin = prog.canClaimFreeSpin();
+  const activeClub = prog.getActiveClub();
   const nineBallUnlocked = prog.isNineBallTourUnlocked();
 
   const eightCount = prog.getTourCompletedCount('eightBall');
@@ -250,8 +257,8 @@ export const MainMenu: React.FC = () => {
             </Card>
           )}
 
-          {/* Quick-Action Tiles */}
-          <div className="grid grid-cols-6 gap-2 shrink-0">
+          {/* Quick-Action Tiles (2x5 compact landscape grid) */}
+          <div className="grid grid-cols-5 gap-1.5 shrink-0">
             {(
               [
                 {
@@ -275,6 +282,27 @@ export const MainMenu: React.FC = () => {
                   onClick: () => navigate('challenges'),
                 },
                 {
+                  label: 'Events',
+                  icon: Calendar,
+                  onClick: () => navigate('events'),
+                },
+                {
+                  label: activeClub ? `[${activeClub.tag}] Club` : 'Clubs',
+                  icon: Users,
+                  onClick: () => navigate('clubs'),
+                },
+                {
+                  label: 'Lucky Spin',
+                  icon: Disc,
+                  highlight: canFreeSpin || prog.inventory.spinTokens > 0,
+                  onClick: () => navigate('lucky_spin'),
+                },
+                {
+                  label: 'Inventory',
+                  icon: Backpack,
+                  onClick: () => navigate('inventory'),
+                },
+                {
                   label: 'Shop',
                   icon: ShoppingBag,
                   onClick: () => navigate('shop'),
@@ -284,7 +312,12 @@ export const MainMenu: React.FC = () => {
                   icon: Compass,
                   onClick: () => startPractice('eightBall'),
                 },
-              ] as const
+              ] as Array<{
+                label: string;
+                icon: React.ComponentType<{ className?: string; strokeWidth?: number }>;
+                highlight?: boolean;
+                onClick: () => void;
+              }>
             ).map((tile) => {
               const Icon = tile.icon;
               return (
@@ -295,10 +328,23 @@ export const MainMenu: React.FC = () => {
                     soundEngine.playUiTap();
                     tile.onClick();
                   }}
-                  className="press-feedback bg-white border border-[#ECECEE] rounded-[16px] min-h-[64px] h-compact:min-h-[54px] px-1.5 py-2 flex flex-col items-center justify-center gap-1 shadow-soft cursor-pointer"
+                  className={`press-feedback rounded-[14px] min-h-[46px] h-compact:min-h-[38px] px-1.5 py-1.5 flex flex-col items-center justify-center gap-0.5 shadow-soft cursor-pointer border ${
+                    tile.highlight
+                      ? 'bg-[#FFF1EA] border-[#F05A1A]/40'
+                      : 'bg-white border-[#ECECEE]'
+                  }`}
                 >
-                  <Icon className="w-4 h-4 text-[#111111]" strokeWidth={1.75} />
-                  <span className="text-[11px] font-medium text-[#111111] whitespace-nowrap truncate max-w-full">
+                  <Icon
+                    className={`w-3.5 h-3.5 ${
+                      tile.highlight ? 'text-[#F05A1A]' : 'text-[#111111]'
+                    }`}
+                    strokeWidth={1.85}
+                  />
+                  <span
+                    className={`text-[10.5px] font-medium whitespace-nowrap truncate max-w-full leading-tight ${
+                      tile.highlight ? 'text-[#F05A1A] font-semibold' : 'text-[#111111]'
+                    }`}
+                  >
                     {tile.label}
                   </span>
                 </button>
@@ -323,27 +369,36 @@ export const MainMenu: React.FC = () => {
                 </div>
               </div>
 
-              <button
-                type="button"
-                onClick={handleDailyClick}
-                className={`press-feedback min-h-[38px] px-3 rounded-full text-[12px] font-semibold inline-flex items-center gap-1.5 cursor-pointer shrink-0 ${
-                  canClaimDaily
-                    ? 'bg-[#F05A1A] text-white'
-                    : 'bg-[#F4F4F6] text-[#111111]'
-                }`}
-              >
-                {canClaimDaily ? (
-                  <>
-                    <Gift className="w-3.5 h-3.5" strokeWidth={1.75} />
-                    +{dailyLoginReward(prog.dailyStreak + 1)}
-                  </>
-                ) : (
-                  <>
-                    <Bell className="w-3.5 h-3.5 text-[#8A8A8E]" strokeWidth={1.75} />
-                    {prog.dailyStreak}d streak
-                  </>
+              <div className="flex items-center gap-1.5 shrink-0">
+                {prog.inventory.coinBoostWinsRemaining > 0 && (
+                  <Chip variant="accent" className="py-1.5 px-2.5">
+                    <Zap className="w-3 h-3" strokeWidth={2} />
+                    <span className="font-num">2x ({prog.inventory.coinBoostWinsRemaining})</span>
+                  </Chip>
                 )}
-              </button>
+
+                <button
+                  type="button"
+                  onClick={handleDailyClick}
+                  className={`press-feedback min-h-[38px] px-3 rounded-full text-[12px] font-semibold inline-flex items-center gap-1.5 cursor-pointer shrink-0 ${
+                    canClaimDaily
+                      ? 'bg-[#F05A1A] text-white'
+                      : 'bg-[#F4F4F6] text-[#111111]'
+                  }`}
+                >
+                  {canClaimDaily ? (
+                    <>
+                      <Gift className="w-3.5 h-3.5" strokeWidth={1.75} />
+                      +{dailyLoginReward(prog.dailyStreak + 1)}
+                    </>
+                  ) : (
+                    <>
+                      <Bell className="w-3.5 h-3.5 text-[#8A8A8E]" strokeWidth={1.75} />
+                      {prog.dailyStreak}d streak
+                    </>
+                  )}
+                </button>
+              </div>
             </div>
 
             {dailyNotice && (
