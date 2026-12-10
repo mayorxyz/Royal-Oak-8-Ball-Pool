@@ -63,9 +63,9 @@ export const WorldStagePath: React.FC<WorldStagePathProps> = ({
   };
 
   return (
-    <section className="flex-1 min-w-0 h-full bg-white border border-[#ECECEE] rounded-[20px] p-3.5 h-compact:p-2.5 shadow-soft flex flex-col justify-between gap-2.5 overflow-hidden">
+    <section className="landscape:flex-1 min-w-0 portrait:h-auto landscape:h-full portrait:shrink-0 bg-white border border-[#ECECEE] rounded-[20px] p-3 h-compact:p-2.5 shadow-soft flex flex-col justify-between gap-2 overflow-hidden">
       {/* Header + World Progress */}
-      <div className="shrink-0 space-y-2">
+      <div className="shrink-0 space-y-1.5">
         <div className="flex items-start justify-between gap-2">
           <div className="min-w-0">
             <div className="flex items-center gap-2">
@@ -113,9 +113,9 @@ export const WorldStagePath: React.FC<WorldStagePathProps> = ({
         </div>
       </div>
 
-      {/* 5x2 Stage Matrix (All 10 stages visible & depth-scaled on selection) */}
-      <div className="flex-1 min-h-0 overflow-y-auto custom-scroll py-0.5">
-        <div className="h-full min-h-[176px] grid grid-cols-5 grid-rows-2 gap-2">
+      {/* Stage Matrix: 2-col spacious grid in Portrait, 5x2 in Landscape */}
+      <div className="landscape:flex-1 landscape:min-h-0 landscape:overflow-y-auto custom-scroll py-0.5">
+        <div className="landscape:h-full landscape:min-h-[146px] h-compact:min-h-[124px] grid portrait:grid-cols-2 landscape:grid-cols-5 landscape:grid-rows-2 gap-2">
           {stages.map((stage) => {
             const unlocked = isStageUnlocked(stage.id);
             const rec = tourProgress[stage.id];
@@ -135,10 +135,10 @@ export const WorldStagePath: React.FC<WorldStagePathProps> = ({
                 }}
                 type="button"
                 onClick={() => onSelectStage(stage.id)}
-                className={`press-feedback relative rounded-[16px] p-2 text-left flex flex-col justify-between border cursor-pointer transition-all duration-200 will-change-transform overflow-hidden ${
+                className={`press-feedback relative min-h-[64px] landscape:min-h-0 rounded-[16px] p-2 text-left flex flex-col justify-between border cursor-pointer transition-all duration-200 will-change-transform overflow-hidden ${
                   isSelected
                     ? 'scale-100 z-10 shadow-md ring-2 ring-[#F05A1A]'
-                    : 'scale-[0.96] opacity-90 hover:opacity-100 hover:scale-[0.98]'
+                    : 'scale-[0.97] opacity-90 hover:opacity-100 hover:scale-[0.99]'
                 } ${
                   completed
                     ? 'bg-[#111111] text-white border-[#111111]'
@@ -170,7 +170,7 @@ export const WorldStagePath: React.FC<WorldStagePathProps> = ({
 
                   {isBoss ? (
                     <span
-                      className={`px-1.5 py-0.5 rounded-[6px] text-[9px] font-semibold leading-none inline-flex items-center gap-0.5 ${
+                      className={`px-1.5 py-0.5 rounded-[6px] text-[10px] font-semibold leading-none inline-flex items-center gap-0.5 ${
                         completed || unlocked
                           ? 'bg-[#F05A1A] text-white'
                           : 'bg-[#E4E4E8] text-[#8A8A8E]'
@@ -187,7 +187,7 @@ export const WorldStagePath: React.FC<WorldStagePathProps> = ({
                 {/* Middle: Objective Label */}
                 <div className="min-w-0 my-0.5">
                   <div
-                    className={`text-[11px] font-semibold truncate leading-tight ${
+                    className={`text-[12px] font-semibold truncate leading-tight ${
                       isSelected && !completed
                         ? 'text-[#F05A1A]'
                         : completed
@@ -206,7 +206,7 @@ export const WorldStagePath: React.FC<WorldStagePathProps> = ({
                   {[1, 2, 3].map((n) => (
                     <Star
                       key={n}
-                      className={`w-2.5 h-2.5 ${
+                      className={`w-3 h-3 ${
                         n <= nodeStars
                           ? 'text-[#F05A1A] fill-[#F05A1A]'
                           : completed
@@ -225,15 +225,15 @@ export const WorldStagePath: React.FC<WorldStagePathProps> = ({
 
       {/* Footer Strip: Quick Stage Stepper + Range */}
       <div className="flex items-center justify-between gap-2 text-[12px] text-[#8A8A8E] shrink-0 pt-1.5 border-t border-[#F4F4F6]">
-        <div className="flex items-center gap-1.5">
+        <div className="flex items-center gap-2">
           <button
             type="button"
             aria-label="Previous stage"
             disabled={selectedIndex <= 0}
             onClick={() => stepStage(-1)}
-            className="w-6 h-6 rounded-full bg-[#F4F4F6] text-[#111111] flex items-center justify-center cursor-pointer disabled:opacity-35"
+            className="hit-expand w-9 h-9 rounded-full bg-[#F4F4F6] text-[#111111] flex items-center justify-center cursor-pointer disabled:opacity-35"
           >
-            <ChevronLeft className="w-3.5 h-3.5" strokeWidth={2} />
+            <ChevronLeft className="w-4 h-4" strokeWidth={2} />
           </button>
           <span className="font-num font-medium text-[#111111]">
             Stage {selectedIndex + 1} of {stages.length}
@@ -243,9 +243,9 @@ export const WorldStagePath: React.FC<WorldStagePathProps> = ({
             aria-label="Next stage"
             disabled={selectedIndex >= stages.length - 1}
             onClick={() => stepStage(1)}
-            className="w-6 h-6 rounded-full bg-[#F4F4F6] text-[#111111] flex items-center justify-center cursor-pointer disabled:opacity-35"
+            className="hit-expand w-9 h-9 rounded-full bg-[#F4F4F6] text-[#111111] flex items-center justify-center cursor-pointer disabled:opacity-35"
           >
-            <ChevronRight className="w-3.5 h-3.5" strokeWidth={2} />
+            <ChevronRight className="w-4 h-4" strokeWidth={2} />
           </button>
         </div>
 

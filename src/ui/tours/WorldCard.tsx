@@ -35,7 +35,7 @@ export const WorldCard: React.FC<WorldCardProps> = ({
       ref={cardRef}
       type="button"
       onClick={onSelect}
-      className={`press-feedback relative w-[clamp(188px,28dvw,230px)] h-[96px] h-compact:h-[82px] shrink-0 rounded-[18px] overflow-hidden border text-left transition-all duration-200 cursor-pointer flex flex-col justify-between p-2.5 h-compact:p-2 will-change-transform ${
+      className={`press-feedback relative w-[clamp(174px,26dvw,224px)] portrait:w-[clamp(180px,48dvw,220px)] h-[84px] h-compact:h-[74px] portrait:h-[88px] shrink-0 rounded-[18px] overflow-hidden border text-left transition-all duration-200 cursor-pointer flex flex-col justify-between p-2.5 h-compact:p-2 will-change-transform ${
         selected
           ? 'border-[#F05A1A] ring-2 ring-[#F05A1A]/35 scale-100 opacity-100 shadow-md z-10'
           : unlocked
@@ -76,7 +76,7 @@ export const WorldCard: React.FC<WorldCardProps> = ({
         </span>
 
         <span
-          className={`px-1.5 py-0.5 rounded-[6px] text-[11px] font-bold font-num bg-black/55 border border-white/10 ${
+          className={`px-1.5 py-0.5 rounded-[6px] text-[12px] font-bold font-num bg-black/55 border border-white/10 ${
             clearedCount === 10 ? 'text-[#F05A1A]' : 'text-white/90'
           }`}
         >
@@ -91,18 +91,18 @@ export const WorldCard: React.FC<WorldCardProps> = ({
             {world.name}
           </div>
           {!unlocked ? (
-            <div className="text-[11px] font-semibold text-[#FDBA74] truncate leading-tight mt-0.5">
+            <div className="text-[12px] font-semibold text-[#FDBA74] truncate leading-tight mt-0.5">
               {lockText}
             </div>
           ) : (
-            <div className="text-[11px] text-white/65 truncate leading-tight mt-0.5">
+            <div className="text-[12px] text-white/70 truncate leading-tight mt-0.5">
               {world.worldTable.feltStyle} felt
             </div>
           )}
         </div>
 
         {unlocked && (
-          <span className="shrink-0 inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-black/60 border border-white/15 text-[11px] font-bold font-num text-white">
+          <span className="shrink-0 inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-black/60 border border-white/15 text-[12px] font-bold font-num text-white">
             <Star
               className="w-3 h-3 text-[#F05A1A] fill-[#F05A1A] shrink-0"
               strokeWidth={1.75}

@@ -154,13 +154,13 @@ export const LuckySpinScreen: React.FC = () => {
   const hasAvailableSpin = canFree || prog.inventory.spinTokens > 0;
 
   return (
-    <div className="h-dvh w-screen bg-[#ECECEF] flex safe-area-landscape gap-2.5 overflow-hidden p-2">
+    <div className="h-dvh w-dvw bg-[#ECECEF] flex portrait:flex-col-reverse landscape:flex-row safe-area-landscape gap-2 overflow-hidden">
       <NavRail activeTab="home" />
 
-      <div className="flex-1 min-w-0 h-full flex flex-col gap-2 overflow-hidden">
+      <div className="flex-1 min-w-0 min-h-0 flex flex-col gap-2 overflow-hidden">
         {/* Header Bar */}
-        <header className="flex items-center justify-between gap-2 px-1 shrink-0">
-          <div className="flex items-center gap-2.5 min-w-0">
+        <header className="flex items-center justify-between gap-2 px-0.5 shrink-0">
+          <div className="flex items-center gap-2 min-w-0">
             <button
               type="button"
               aria-label="Back to menu"
@@ -168,28 +168,29 @@ export const LuckySpinScreen: React.FC = () => {
                 soundEngine.playUiTap();
                 navigate('menu');
               }}
-              className="press-feedback w-10 h-10 rounded-full bg-white border border-[#E2E2E7] text-[#111111] flex items-center justify-center cursor-pointer shrink-0"
+              className="press-feedback w-11 h-11 rounded-full bg-white border border-[#E2E2E7] text-[#111111] flex items-center justify-center cursor-pointer shrink-0"
             >
-              <ChevronLeft className="w-4 h-4" strokeWidth={2.2} />
+              <ChevronLeft className="w-5 h-5" strokeWidth={2.2} />
             </button>
             <div className="min-w-0">
-              <h1 className="text-[clamp(16px,2.2dvw,20px)] font-bold text-[#111111] tracking-tight leading-none">
+              <h1 className="text-[clamp(16px,2.2dvw,20px)] font-bold text-[#111111] tracking-tight leading-none truncate">
                 Daily Lucky Spin
               </h1>
-              <p className="text-[12px] text-[#7A7A82] mt-1 leading-none truncate">
+              <p className="hidden sm:block text-[12px] text-[#7A7A82] mt-1 leading-none truncate">
                 Spin for coins, tokens, boosts &amp; spotlight skins
               </p>
             </div>
           </div>
 
-          <div className="flex items-center gap-2 shrink-0">
+          <div className="flex items-center gap-1.5 shrink-0">
             <Chip
               variant="neutral"
               className="py-1.5 px-2.5 rounded-full bg-white border border-[#E2E2E7]"
             >
               <Disc className="w-3.5 h-3.5 text-[#F05A1A]" strokeWidth={1.85} />
               <span className="font-num font-semibold text-[12px]">
-                {prog.inventory.spinTokens} tokens
+                {prog.inventory.spinTokens}
+                <span className="hidden sm:inline"> tokens</span>
               </span>
             </Chip>
             <Chip
@@ -203,10 +204,10 @@ export const LuckySpinScreen: React.FC = () => {
         </header>
 
         {/* Split Stage: Left Interactive 3D Wheel + Right Theme & Rewards Board */}
-        <div className="flex-1 min-h-0 grid grid-cols-12 gap-2.5 overflow-hidden">
-          {/* Left Wheel Stage (6 cols) */}
-          <section className="col-span-6 h-full min-h-0 rounded-[22px] bg-white border border-[#E2E2E7] p-3 flex flex-col items-center justify-between gap-2 overflow-hidden">
-            <div className="relative flex-1 min-h-0 w-full flex items-center justify-center">
+        <div className="flex-1 min-h-0 flex portrait:flex-col portrait:overflow-y-auto landscape:grid landscape:grid-cols-12 landscape:overflow-hidden gap-2.5 custom-scroll">
+          {/* Left Wheel Stage (6 cols in landscape, full width in portrait) */}
+          <section className="landscape:col-span-6 landscape:h-full portrait:shrink-0 min-h-0 rounded-[22px] bg-white border border-[#E2E2E7] p-3 flex flex-col items-center justify-between gap-2 landscape:overflow-hidden">
+            <div className="relative landscape:flex-1 min-h-0 w-full flex items-center justify-center py-1">
               {/* Top Pointer Peg with Tick Nudge */}
               <div
                 style={{
@@ -224,7 +225,7 @@ export const LuckySpinScreen: React.FC = () => {
 
               <svg
                 viewBox="0 0 320 320"
-                className="max-h-full max-w-full aspect-square select-none drop-shadow-[0_12px_20px_rgba(17,17,17,0.18)]"
+                className="w-[min(250px,68dvw)] landscape:w-auto landscape:h-full landscape:max-h-full max-w-full aspect-square select-none drop-shadow-[0_12px_20px_rgba(17,17,17,0.18)]"
                 aria-label="Daily lucky spin wheel"
               >
                 <circle cx="160" cy="160" r="153" fill="#121318" />
@@ -327,7 +328,7 @@ export const LuckySpinScreen: React.FC = () => {
                 type="button"
                 disabled={!canSpin}
                 onClick={handleSpin}
-                className={`press-feedback shrink-0 min-h-[42px] px-4 rounded-[12px] text-[13px] font-bold inline-flex items-center justify-center gap-1.5 transition-all cursor-pointer disabled:cursor-not-allowed disabled:opacity-45 ${
+                className={`press-feedback shrink-0 min-h-[44px] px-4 rounded-[12px] text-[13px] font-bold inline-flex items-center justify-center gap-1.5 transition-all cursor-pointer disabled:cursor-not-allowed disabled:opacity-45 ${
                   hasAvailableSpin
                     ? 'bg-[#F05A1A] hover:bg-[#E14F12] text-white shadow-sm'
                     : 'bg-[#E5E5EA] text-[#6E6E73]'
@@ -347,36 +348,36 @@ export const LuckySpinScreen: React.FC = () => {
             </div>
           </section>
 
-          {/* Right Theme & Rewards Column (6 cols) */}
-          <div className="col-span-6 h-full min-h-0 flex flex-col gap-2 overflow-hidden">
+          {/* Right Theme & Rewards Column (6 cols in landscape, full width in portrait) */}
+          <div className="landscape:col-span-6 landscape:h-full portrait:shrink-0 min-h-0 flex flex-col gap-2 landscape:overflow-hidden">
             {/* Dark Theme Banner */}
             <div className="rounded-[20px] bg-[#121318] text-white p-3.5 h-compact:p-2.5 flex items-center justify-between gap-3 shrink-0 border border-black/10">
               <div className="min-w-0">
                 <div className="flex items-center gap-2">
-                  <span className="px-2.5 py-0.5 rounded-full bg-[#F05A1A] text-white text-[11px] font-bold">
+                  <span className="px-2.5 py-0.5 rounded-full bg-[#F05A1A] text-white text-[12px] font-bold">
                     Today&apos;s Wheel
                   </span>
-                  <span className="text-[11px] text-white/65 font-num">{wheel.dayKey}</span>
+                  <span className="text-[12px] text-white/70 font-num">{wheel.dayKey}</span>
                 </div>
                 <h2 className="text-[clamp(15px,2.1dvw,18px)] font-bold truncate mt-1">
                   {wheel.themeTitle}
                 </h2>
-                <p className="text-[12px] text-white/65 truncate">{wheel.themeSubtitle}</p>
+                <p className="text-[12px] text-white/70 truncate">{wheel.themeSubtitle}</p>
               </div>
             </div>
 
             {/* 8-Slice Reward Breakdown */}
-            <section className="flex-1 min-h-0 rounded-[20px] bg-white border border-[#E2E2E7] p-3 flex flex-col justify-between gap-2 overflow-hidden">
+            <section className="landscape:flex-1 min-h-0 rounded-[20px] bg-white border border-[#E2E2E7] p-3 flex flex-col justify-between gap-2 landscape:overflow-hidden">
               <div className="flex items-center justify-between shrink-0 gap-2">
                 <span className="text-[13px] font-bold text-[#111111] truncate">
                   8 Rewards on Today&apos;s Board
                 </span>
-                <span className="text-[11px] font-medium text-[#8A8A8E] shrink-0">
+                <span className="text-[12px] font-medium text-[#7A7A82] shrink-0">
                   Rotates daily
                 </span>
               </div>
 
-              <div className="flex-1 min-h-0 grid grid-cols-2 gap-2 overflow-y-auto custom-scroll pr-0.5">
+              <div className="landscape:flex-1 min-h-0 grid grid-cols-2 gap-2 landscape:overflow-y-auto custom-scroll pr-0.5">
                 {wheel.slices.map((slice, idx) => {
                   const Icon = sliceIcon(slice.kind);
                   const pct = Math.max(1, Math.round((slice.weight / totalWeight) * 100));
@@ -401,7 +402,7 @@ export const LuckySpinScreen: React.FC = () => {
                           <div className="text-[12px] font-bold text-[#111111] truncate">
                             {slice.label}
                           </div>
-                          <div className="text-[11px] font-num text-[#8A8A8E]">{pct}%</div>
+                          <div className="text-[12px] font-num text-[#7A7A82]">{pct}%</div>
                         </div>
                       </div>
                     </div>
@@ -410,7 +411,7 @@ export const LuckySpinScreen: React.FC = () => {
               </div>
 
               <div className="pt-1.5 border-t border-[#ECECEE] flex items-center justify-between gap-2 text-[12px] shrink-0">
-                <span className="text-[#8A8A8E]">Tomorrow&apos;s theme</span>
+                <span className="text-[#7A7A82]">Tomorrow&apos;s theme</span>
                 <span className="font-bold text-[#111111] truncate">
                   {tomorrowWheel.themeTitle}
                 </span>

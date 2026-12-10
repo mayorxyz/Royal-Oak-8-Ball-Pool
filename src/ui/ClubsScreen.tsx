@@ -136,10 +136,10 @@ export const ClubsScreen: React.FC = () => {
   const showDirectory = !activeClub || browsing;
 
   return (
-    <div className="h-dvh w-screen bg-[#F2F2F4] flex safe-area-landscape gap-2 overflow-hidden">
+    <div className="h-dvh w-dvw bg-[#F2F2F4] flex portrait:flex-col-reverse landscape:flex-row safe-area-landscape gap-2 overflow-hidden">
       <NavRail activeTab="home" />
 
-      <div className="flex-1 min-w-0 h-full flex flex-col gap-2 overflow-hidden">
+      <div className="flex-1 min-w-0 min-h-0 flex flex-col gap-2 overflow-hidden">
         <TopBar
           title="Pool clubs"
           leftMode="back"
@@ -152,7 +152,7 @@ export const ClubsScreen: React.FC = () => {
             }
           }}
           rightContent={
-            <div className="flex items-center gap-2">
+            <div className="flex items-center gap-1.5 sm:gap-2">
               {notice && (
                 <Chip variant="accent" className="py-1.5 px-2.5 hidden sm:inline-flex">
                   {notice}
@@ -164,10 +164,11 @@ export const ClubsScreen: React.FC = () => {
                   soundEngine.playUiTap();
                   setCreateOpen(true);
                 }}
-                className="press-feedback hit-expand min-h-[38px] px-3 rounded-full bg-white border border-[#ECECEE] text-[12px] font-semibold text-[#111111] inline-flex items-center gap-1.5 cursor-pointer"
+                className="press-feedback hit-expand min-h-[40px] px-2.5 sm:px-3 rounded-full bg-white border border-[#ECECEE] text-[12px] font-semibold text-[#111111] inline-flex items-center gap-1.5 cursor-pointer"
               >
                 <Plus className="w-3.5 h-3.5 text-[#F05A1A]" strokeWidth={2} />
-                Create club
+                <span>Create</span>
+                <span className="hidden sm:inline">club</span>
               </button>
               <Chip variant="neutral" className="py-1.5 px-2.5 rounded-full bg-white border border-[#ECECEE]">
                 <Coins className="w-3.5 h-3.5 text-[#F05A1A]" strokeWidth={1.75} />
@@ -179,8 +180,8 @@ export const ClubsScreen: React.FC = () => {
 
         {showDirectory ? (
           /* CLUB DIRECTORY & JOIN VIEW */
-          <div className="flex-1 min-h-0 grid grid-cols-12 gap-3 overflow-hidden">
-            <div className="col-span-5 h-full min-h-0 overflow-y-auto custom-scroll pr-0.5 space-y-2">
+          <div className="flex-1 min-h-0 flex portrait:flex-col portrait:overflow-y-auto landscape:grid landscape:grid-cols-12 landscape:overflow-hidden gap-2.5 custom-scroll">
+            <div className="landscape:col-span-5 landscape:h-full portrait:max-h-[240px] portrait:shrink-0 min-h-0 overflow-y-auto custom-scroll pr-0.5 space-y-2">
               {availableClubs.map((club) => {
                 const selected = club.id === browseClub.id;
                 const isMember = activeClub?.id === club.id;
@@ -240,8 +241,8 @@ export const ClubsScreen: React.FC = () => {
               })}
             </div>
 
-            <div className="col-span-7 h-full min-h-0 flex flex-col gap-2.5 overflow-hidden">
-              <div className="rounded-[20px] bg-[#111111] text-white p-4 h-compact:p-3 space-y-3 shrink-0">
+            <div className="landscape:col-span-7 landscape:h-full portrait:shrink-0 min-h-0 flex flex-col gap-2.5 landscape:overflow-hidden">
+              <div className="rounded-[20px] bg-[#111111] text-white p-3.5 sm:p-4 h-compact:p-3 space-y-3 shrink-0">
                 <div className="flex items-start justify-between gap-3">
                   <div className="flex items-center gap-3 min-w-0">
                     <ClubEmblemBadge emblem={browseClub.emblem} accent={browseClub.accentColor} />
@@ -250,16 +251,16 @@ export const ClubsScreen: React.FC = () => {
                         <span className="px-2 py-0.5 rounded-full bg-white/12 text-[12px] font-num font-bold">
                           {browseClub.tag}
                         </span>
-                        <span className="text-[12px] text-white/70">
+                        <span className="text-[12px] text-white/70 truncate">
                           {browseClub.preferredVariant === 'nineBall' ? '9-Ball focus' : '8-Ball focus'}
                         </span>
                       </div>
-                      <h2 className="text-[18px] h-compact:text-[16px] font-bold truncate mt-1">
+                      <h2 className="text-[17px] sm:text-[18px] h-compact:text-[16px] font-bold truncate mt-1">
                         {browseClub.name}
                       </h2>
                     </div>
                   </div>
-                  <div className="text-right shrink-0">
+                  <div className="text-right shrink-0 hidden sm:block">
                     <div className="text-[12px] text-white/60">Club home table</div>
                     <div className="text-[12px] font-semibold">
                       {getTableSkin(browseClub.tableSkinId).name}
@@ -287,7 +288,7 @@ export const ClubsScreen: React.FC = () => {
                 </div>
               </div>
 
-              <Card padding="sm" className="flex-1 min-h-0 flex flex-col justify-between gap-2 overflow-hidden">
+              <Card padding="sm" className="landscape:flex-1 portrait:max-h-[220px] min-h-0 flex flex-col justify-between gap-2 overflow-hidden">
                 <div className="text-[13px] font-semibold text-[#111111] shrink-0">
                   Club perks · Earn weekly chests & daily bounties automatically in any mode
                 </div>
@@ -317,7 +318,7 @@ export const ClubsScreen: React.FC = () => {
                       soundEngine.playUiTap();
                       setBrowsing(false);
                     }}
-                    className="min-h-[44px] h-compact:min-h-[40px]"
+                    className="min-h-[44px]"
                   >
                     Back to my club
                   </Button>
@@ -331,7 +332,7 @@ export const ClubsScreen: React.FC = () => {
                     setBrowsing(false);
                     flashNotice(`Joined ${browseClub.name}`);
                   }}
-                  className="min-h-[44px] h-compact:min-h-[40px]"
+                  className="min-h-[44px]"
                 >
                   {activeClub?.id === browseClub.id ? 'Already a member' : `Join ${browseClub.tag}`}
                 </Button>
@@ -340,9 +341,9 @@ export const ClubsScreen: React.FC = () => {
           </div>
         ) : (
           /* ACTIVE CLUB HUB VIEW */
-          <div className="flex-1 min-h-0 grid grid-cols-12 gap-3 overflow-hidden">
+          <div className="flex-1 min-h-0 flex portrait:flex-col portrait:overflow-y-auto landscape:grid landscape:grid-cols-12 landscape:overflow-hidden gap-2.5 custom-scroll">
             {/* Left Column: Club Identity + Weekly Chests + Sparring CTA */}
-            <div className="col-span-6 h-full min-h-0 flex flex-col gap-2.5 h-compact:gap-2 overflow-hidden">
+            <div className="landscape:col-span-6 landscape:h-full portrait:shrink-0 min-h-0 flex flex-col gap-2.5 h-compact:gap-2 landscape:overflow-hidden">
               <div className="rounded-[20px] bg-[#111111] text-white p-3.5 h-compact:p-3 space-y-2.5 shrink-0">
                 <div className="flex items-center justify-between gap-2">
                   <div className="flex items-center gap-2.5 min-w-0">
@@ -364,14 +365,14 @@ export const ClubsScreen: React.FC = () => {
                     </div>
                   </div>
 
-                  <div className="flex items-center gap-2 shrink-0">
+                  <div className="flex items-center gap-1.5 shrink-0">
                     <button
                       type="button"
                       onClick={() => {
                         soundEngine.playUiTap();
                         setBrowsing(true);
                       }}
-                      className="press-feedback hit-expand min-h-[38px] px-2.5 rounded-full bg-white/12 hover:bg-white/20 text-white text-[12px] font-semibold inline-flex items-center gap-1.5 cursor-pointer"
+                      className="press-feedback hit-expand min-h-[40px] px-2.5 rounded-full bg-white/12 hover:bg-white/20 text-white text-[12px] font-semibold inline-flex items-center gap-1.5 cursor-pointer"
                     >
                       <Users className="w-3.5 h-3.5" strokeWidth={1.75} />
                       Switch
@@ -392,7 +393,7 @@ export const ClubsScreen: React.FC = () => {
                   </div>
                 </div>
 
-                <div className="flex items-center justify-between gap-2 pt-1 border-t border-white/10">
+                <div className="flex flex-wrap sm:flex-nowrap items-center justify-between gap-2 pt-1.5 border-t border-white/10">
                   <div className="text-[12px] text-white/75 truncate">
                     {activeClub.preferredVariant === 'nineBall' ? '9-Ball' : '8-Ball'} ·{' '}
                     {getTableSkin(activeClub.tableSkinId).name}
@@ -404,7 +405,7 @@ export const ClubsScreen: React.FC = () => {
                       soundEngine.playUiTap();
                       startClubMatch();
                     }}
-                    className="min-h-[44px] px-3.5 text-[12px] shrink-0"
+                    className="min-h-[44px] px-3.5 text-[12px] shrink-0 w-full sm:w-auto"
                   >
                     Spar vs Captain
                   </Button>
@@ -412,7 +413,7 @@ export const ClubsScreen: React.FC = () => {
               </div>
 
               {/* Weekly Club Chests */}
-              <Card padding="sm" className="flex-1 min-h-0 flex flex-col justify-between gap-2 overflow-hidden">
+              <Card padding="sm" className="landscape:flex-1 min-h-0 flex flex-col justify-between gap-2 landscape:overflow-hidden">
                 <div className="flex items-center justify-between gap-2 shrink-0">
                   <div className="flex items-center gap-1.5">
                     <Trophy className="w-4 h-4 text-[#F05A1A]" strokeWidth={1.75} />
@@ -430,7 +431,7 @@ export const ClubsScreen: React.FC = () => {
                   />
                 </div>
 
-                <div className="flex-1 min-h-0 grid grid-cols-2 gap-2 overflow-y-auto custom-scroll pr-0.5">
+                <div className="landscape:flex-1 min-h-0 grid grid-cols-2 gap-2 landscape:overflow-y-auto custom-scroll pr-0.5">
                   {CLUB_CHEST_TIERS.map((tier) => {
                     const unlocked = totalClubXp >= tier.xpRequired;
                     const claimed = clubsProg.claimedChestIds.includes(tier.id);
@@ -492,7 +493,7 @@ export const ClubsScreen: React.FC = () => {
             </div>
 
             {/* Right Column: Daily Bounties / Roster Tabs */}
-            <Card padding="none" className="col-span-6 h-full min-h-0 flex flex-col overflow-hidden">
+            <Card padding="none" className="landscape:col-span-6 landscape:h-full portrait:shrink-0 min-h-0 flex flex-col landscape:overflow-hidden">
               <div className="px-3 py-2 border-b border-[#ECECEE] flex items-center justify-between gap-2 shrink-0">
                 <div className="flex items-center gap-1 p-1 rounded-full bg-[#F4F4F6]">
                   <button
@@ -530,7 +531,7 @@ export const ClubsScreen: React.FC = () => {
                 </span>
               </div>
 
-              <div className="flex-1 min-h-0 overflow-y-auto custom-scroll p-3 space-y-2">
+              <div className="landscape:flex-1 min-h-0 landscape:overflow-y-auto custom-scroll p-3 space-y-2">
                 {rightTab === 'bounties'
                   ? dailyBounties.map((b) => {
                       const val =
@@ -647,7 +648,7 @@ export const ClubsScreen: React.FC = () => {
         }
       >
         <form id="create-club-form" onSubmit={handleCreateClub} className="grid grid-cols-12 gap-2.5">
-          <div className="col-span-8">
+          <div className="col-span-12 sm:col-span-8">
             <label className="text-[12px] font-medium text-[#8A8A8E] block mb-1">
               Club name
             </label>
@@ -661,7 +662,7 @@ export const ClubsScreen: React.FC = () => {
             />
           </div>
 
-          <div className="col-span-4">
+          <div className="col-span-12 sm:col-span-4">
             <label className="text-[12px] font-medium text-[#8A8A8E] block mb-1">
               Tag (2–4)
             </label>
@@ -689,7 +690,7 @@ export const ClubsScreen: React.FC = () => {
             />
           </div>
 
-          <div className="col-span-6">
+          <div className="col-span-12 sm:col-span-6">
             <label className="text-[12px] font-medium text-[#8A8A8E] block mb-1">Emblem</label>
             <div className="flex items-center gap-2 flex-wrap">
               {EMBLEM_OPTIONS.map(({ id, Icon }) => (
@@ -709,7 +710,7 @@ export const ClubsScreen: React.FC = () => {
             </div>
           </div>
 
-          <div className="col-span-6 space-y-2">
+          <div className="col-span-12 sm:col-span-6 space-y-2">
             <div>
               <label className="text-[12px] font-medium text-[#8A8A8E] block mb-1">
                 Badge color

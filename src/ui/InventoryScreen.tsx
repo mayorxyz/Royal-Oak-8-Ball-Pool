@@ -85,10 +85,10 @@ export const InventoryScreen: React.FC = () => {
   };
 
   return (
-    <div className="h-dvh w-screen bg-[#F2F2F4] flex safe-area-landscape gap-2 overflow-hidden">
+    <div className="h-dvh w-dvw bg-[#F2F2F4] flex portrait:flex-col-reverse landscape:flex-row safe-area-landscape gap-2 overflow-hidden">
       <NavRail activeTab="home" />
 
-      <div className="flex-1 min-w-0 h-full flex flex-col gap-2 overflow-hidden">
+      <div className="flex-1 min-w-0 min-h-0 flex flex-col gap-2 overflow-hidden">
         <TopBar
           title="Inventory"
           leftMode="back"
@@ -97,17 +97,18 @@ export const InventoryScreen: React.FC = () => {
             navigate('menu');
           }}
           rightContent={
-            <div className="flex items-center gap-2">
+            <div className="flex items-center gap-1.5 sm:gap-2">
               <button
                 type="button"
                 onClick={() => {
                   soundEngine.playUiTap();
                   navigate('shop');
                 }}
-                className="press-feedback hit-expand min-h-[38px] px-3 rounded-full bg-white border border-[#ECECEE] text-[12px] font-semibold text-[#111111] inline-flex items-center gap-1.5 cursor-pointer"
+                className="press-feedback hit-expand min-h-[40px] px-2.5 sm:px-3 rounded-full bg-white border border-[#ECECEE] text-[12px] font-semibold text-[#111111] inline-flex items-center gap-1.5 cursor-pointer"
               >
                 <ShoppingBag className="w-3.5 h-3.5 text-[#F05A1A]" strokeWidth={1.75} />
-                Pro shop
+                <span>Shop</span>
+                <span className="hidden sm:inline">pro</span>
               </button>
               <Chip variant="neutral" className="py-1.5 px-2.5 rounded-full bg-white border border-[#ECECEE]">
                 <Coins className="w-3.5 h-3.5 text-[#F05A1A]" strokeWidth={1.75} />
@@ -117,12 +118,12 @@ export const InventoryScreen: React.FC = () => {
           }
         />
 
-        <div className="flex-1 min-h-0 flex gap-2 overflow-hidden">
+        <div className="flex-1 min-h-0 flex portrait:flex-col portrait:overflow-y-auto landscape:flex-row landscape:overflow-hidden gap-2 custom-scroll">
           {/* Center Pane */}
-          <div className="flex-1 min-w-0 h-full flex flex-col gap-2 overflow-hidden">
+          <div className="landscape:flex-1 min-w-0 landscape:h-full portrait:shrink-0 flex flex-col gap-2 landscape:overflow-hidden">
             {/* Horizontal Category Strip + Collection Count */}
             <div className="shrink-0 flex items-center justify-between gap-2 flex-wrap">
-              <div className="flex items-center gap-1 bg-white border border-[#ECECEE] rounded-[14px] p-1 shadow-soft">
+              <div className="flex items-center gap-1 bg-white border border-[#ECECEE] rounded-[14px] p-1 shadow-soft overflow-x-auto no-scrollbar max-w-full">
                 {(
                   [
                     { id: 'items', label: 'Items', count: totalConsumables },
@@ -140,7 +141,7 @@ export const InventoryScreen: React.FC = () => {
                         soundEngine.playUiTap();
                         setTab(c.id);
                       }}
-                      className={`press-feedback hit-expand min-h-[36px] px-2.5 rounded-[10px] inline-flex items-center gap-1.5 text-[12px] font-semibold cursor-pointer transition-colors ${
+                      className={`press-feedback hit-expand min-h-[38px] px-2.5 rounded-[10px] inline-flex items-center gap-1.5 text-[12px] font-semibold cursor-pointer transition-colors shrink-0 ${
                         active
                           ? 'bg-[#111111] text-white'
                           : 'text-[#8A8A8E] hover:bg-[#F4F4F6] hover:text-[#111111]'
@@ -182,7 +183,7 @@ export const InventoryScreen: React.FC = () => {
                   </span>
                 </div>
 
-                <div className="flex-1 min-h-0 grid grid-cols-2 gap-2 overflow-y-auto custom-scroll pr-0.5">
+                <div className="landscape:flex-1 min-h-0 grid grid-cols-2 gap-2 landscape:overflow-y-auto custom-scroll pr-0.5">
                   {(
                     [
                       {
@@ -275,7 +276,7 @@ export const InventoryScreen: React.FC = () => {
                   {tab === 'balls' && <BallSetPreviewCanvas ballSet={activeBalls} />}
                 </div>
 
-                <div className="flex-1 min-h-0 overflow-y-auto custom-scroll pr-0.5">
+                <div className="landscape:flex-1 min-h-0 landscape:overflow-y-auto custom-scroll pr-0.5">
                   {tab === 'cues' && (
                     <div className="grid grid-cols-2 md:grid-cols-3 xl:grid-cols-4 gap-2">
                       {ownedCues.map((cue) => {
@@ -406,10 +407,10 @@ export const InventoryScreen: React.FC = () => {
           </div>
 
           {/* Right Inspector Panel */}
-          <aside className="w-[clamp(195px,33dvw,285px)] shrink-0 h-full bg-white border border-[#ECECEE] rounded-[20px] p-3 h-compact:p-2.5 shadow-soft flex flex-col justify-between gap-2 overflow-hidden">
+          <aside className="w-full landscape:w-[clamp(195px,33dvw,285px)] shrink-0 landscape:h-full bg-white border border-[#ECECEE] rounded-[20px] p-3 h-compact:p-2.5 shadow-soft flex flex-col justify-between gap-2 landscape:overflow-hidden">
             {tab === 'items' ? (
               <>
-                <div className="space-y-2.5 min-h-0 overflow-y-auto custom-scroll pr-0.5">
+                <div className="space-y-2.5 min-h-0 landscape:overflow-y-auto custom-scroll pr-0.5">
                   <Chip variant="accent">Inventory item</Chip>
                   {selectedItemKind === 'boost_2x' && (
                     <>
@@ -542,6 +543,7 @@ export const InventoryScreen: React.FC = () => {
                     fullWidth
                     variant={prog.inventory.coinBoostPacks > 0 ? 'primary' : 'secondary'}
                     disabled={prog.inventory.coinBoostPacks <= 0}
+                    className="min-h-[44px]"
                     onClick={() => {
                       soundEngine.playUiTap();
                       if (prog.activateCoinBoost()) {
@@ -560,6 +562,7 @@ export const InventoryScreen: React.FC = () => {
                   <Button
                     fullWidth
                     variant="primary"
+                    className="min-h-[44px]"
                     onClick={() => {
                       soundEngine.playUiTap();
                       navigate('lucky_spin');
@@ -574,6 +577,7 @@ export const InventoryScreen: React.FC = () => {
                     fullWidth
                     variant={prog.inventory.mysteryCrates > 0 ? 'primary' : 'secondary'}
                     disabled={prog.inventory.mysteryCrates <= 0}
+                    className="min-h-[44px]"
                     onClick={() => {
                       soundEngine.playUiTap();
                       const res = prog.openMysteryCrate();
@@ -616,7 +620,7 @@ export const InventoryScreen: React.FC = () => {
               </>
             ) : (
               <>
-                <div className="space-y-2.5 min-h-0 overflow-y-auto custom-scroll pr-0.5">
+                <div className="space-y-2.5 min-h-0 landscape:overflow-y-auto custom-scroll pr-0.5">
                   {tab === 'cues' && (
                     <>
                       <RarityChip rarity={activeCue.rarity} />
@@ -699,6 +703,7 @@ export const InventoryScreen: React.FC = () => {
                       fullWidth
                       variant={isEquipped ? 'secondary' : 'dark'}
                       disabled={isEquipped}
+                      className="min-h-[44px]"
                       icon={isEquipped ? <Check className="w-4 h-4" strokeWidth={1.75} /> : undefined}
                       onClick={() => {
                         soundEngine.playUiTap();

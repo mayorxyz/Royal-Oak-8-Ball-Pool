@@ -44,6 +44,7 @@ export const EventsScreen: React.FC = () => {
   const [selectedIdx, setSelectedIdx] = useState<number>(0);
   const [cardOffsets, setCardOffsets] = useState<number[]>([]);
   const [claimNotice, setClaimNotice] = useState<string | null>(null);
+  const [scrollerWidth, setScrollerWidth] = useState<number>(640);
 
   const selectedEvent = events[selectedIdx] ?? events[0];
   const evProg = prog.getEventProgress(selectedEvent.id);
@@ -54,6 +55,16 @@ export const EventsScreen: React.FC = () => {
     0,
     Math.min(100, Math.round((evProg.points / maxTargetPts) * 100))
   );
+
+  const cardWidth = useMemo(() => {
+    if (scrollerWidth <= 0) return 320;
+    if (scrollerWidth < 520) {
+      return Math.round(Math.max(255, Math.min(350, scrollerWidth * 0.86)));
+    }
+    return Math.round(Math.max(300, Math.min(430, scrollerWidth * 0.54)));
+  }, [scrollerWidth]);
+
+  const sidePadding = Math.max(12, Math.round(scrollerWidth / 2 - cardWidth / 2));
 
   const update3DTransforms = useCallback(() => {
     const scroller = scrollerRef.current;
@@ -85,9 +96,25 @@ export const EventsScreen: React.FC = () => {
   }, []);
 
   useEffect(() => {
-    update3DTransforms();
-    window.addEventListener('resize', update3DTransforms);
-    return () => window.removeEventListener('resize', update3DTransforms);
+    const scroller = scrollerRef.current;
+    if (!scroller) return;
+
+    const measure = () => {
+      const rect = scroller.getBoundingClientRect();
+      if (rect.width > 0) {
+        setScrollerWidth(rect.width);
+      }
+      update3DTransforms();
+    };
+
+    const observer = new ResizeObserver(measure);
+    observer.observe(scroller);
+    measure();
+    window.addEventListener('resize', measure);
+    return () => {
+      observer.disconnect();
+      window.removeEventListener('resize', measure);
+    };
   }, [update3DTransforms]);
 
   const scrollToIndex = (index: number) => {
@@ -119,13 +146,13 @@ export const EventsScreen: React.FC = () => {
   };
 
   return (
-    <div className="h-dvh w-screen bg-[#ECECEF] flex safe-area-landscape gap-2.5 overflow-hidden p-2">
+    <div className="h-dvh w-dvw bg-[#ECECEF] flex portrait:flex-col-reverse landscape:flex-row safe-area-landscape gap-2 overflow-hidden">
       <NavRail activeTab="home" />
 
-      <div className="flex-1 min-w-0 h-full flex flex-col gap-2 overflow-hidden">
+      <div className="flex-1 min-w-0 min-h-0 flex flex-col gap-2 overflow-hidden">
         {/* Top Bar */}
-        <header className="flex items-center justify-between gap-2 px-1 shrink-0">
-          <div className="flex items-center gap-2.5 min-w-0">
+        <header className="flex items-center justify-between gap-2 px-0.5 shrink-0">
+          <div className="flex items-center gap-2 min-w-0">
             <button
               type="button"
               aria-label="Back to menu"
@@ -133,15 +160,15 @@ export const EventsScreen: React.FC = () => {
                 soundEngine.playUiTap();
                 navigate('menu');
               }}
-              className="press-feedback w-10 h-10 rounded-full bg-white border border-[#E2E2E7] text-[#111111] flex items-center justify-center cursor-pointer shrink-0"
+              className="press-feedback w-11 h-11 rounded-full bg-white border border-[#E2E2E7] text-[#111111] flex items-center justify-center cursor-pointer shrink-0"
             >
-              <ChevronLeft className="w-4 h-4" strokeWidth={2.2} />
+              <ChevronLeft className="w-5 h-5" strokeWidth={2.2} />
             </button>
             <div className="min-w-0">
-              <h1 className="text-[clamp(16px,2.2dvw,20px)] font-bold text-[#111111] tracking-tight leading-none">
+              <h1 className="text-[clamp(16px,2.2dvw,20px)] font-bold text-[#111111] tracking-tight leading-none truncate">
                 Live Events
               </h1>
-              <p className="text-[12px] text-[#7A7A82] mt-1 leading-none truncate">
+              <p className="hidden sm:block text-[12px] text-[#7A7A82] mt-1 leading-none truncate">
                 Scroll left &amp; right to browse active cups
               </p>
             </div>
@@ -154,7 +181,8 @@ export const EventsScreen: React.FC = () => {
             >
               <Trophy className="w-3.5 h-3.5 text-[#F05A1A]" strokeWidth={1.85} />
               <span className="font-num font-semibold text-[12px]">
-                {prog.inventory.eventTrophies.length} trophies
+                {prog.inventory.eventTrophies.length}
+                <span className="hidden sm:inline"> trophies</span>
               </span>
             </Chip>
             <Chip
@@ -169,18 +197,18 @@ export const EventsScreen: React.FC = () => {
               aria-label="Previous event"
               disabled={selectedIdx === 0}
               onClick={() => stepEvent(-1)}
-              className="press-feedback w-9 h-9 rounded-full bg-white border border-[#E2E2E7] text-[#111111] flex items-center justify-center cursor-pointer disabled:opacity-35"
+              className="hidden sm:flex press-feedback w-11 h-11 rounded-full bg-white border border-[#E2E2E7] text-[#111111] items-center justify-center cursor-pointer disabled:opacity-35"
             >
-              <ChevronLeft className="w-4 h-4" strokeWidth={2.2} />
+              <ChevronLeft className="w-5 h-5" strokeWidth={2.2} />
             </button>
             <button
               type="button"
               aria-label="Next event"
               disabled={selectedIdx === events.length - 1}
               onClick={() => stepEvent(1)}
-              className="press-feedback w-9 h-9 rounded-full bg-white border border-[#E2E2E7] text-[#111111] flex items-center justify-center cursor-pointer disabled:opacity-35"
+              className="hidden sm:flex press-feedback w-11 h-11 rounded-full bg-white border border-[#E2E2E7] text-[#111111] items-center justify-center cursor-pointer disabled:opacity-35"
             >
-              <ChevronRight className="w-4 h-4" strokeWidth={2.2} />
+              <ChevronRight className="w-5 h-5" strokeWidth={2.2} />
             </button>
           </div>
         </header>
@@ -196,9 +224,9 @@ export const EventsScreen: React.FC = () => {
             {...swipeGuard}
             style={{
               transformStyle: 'preserve-3d',
-              paddingInline: 'calc(50% - 210px)',
+              paddingInline: `${sidePadding}px`,
             }}
-            className="w-full h-full flex items-center gap-4 overflow-x-auto snap-x snap-mandatory custom-scroll py-1"
+            className="w-full h-full flex items-center gap-4 overflow-x-auto snap-x snap-mandatory no-scrollbar py-1"
           >
             {events.map((ev, idx) => {
               const rec = prog.getEventProgress(ev.id);
@@ -229,11 +257,12 @@ export const EventsScreen: React.FC = () => {
                     if (!isSelected) scrollToIndex(idx);
                   }}
                   style={{
+                    width: `${cardWidth}px`,
                     transform: `perspective(1100px) translate3d(0, 0, ${translateZ}px) rotateY(${rotateY}deg) scale(${scale})`,
                     opacity,
                     zIndex: Math.round(20 - absOffset * 5),
                   }}
-                  className={`w-[clamp(330px,48dvw,440px)] h-full shrink-0 snap-center rounded-[22px] p-4 h-compact:p-3 flex flex-col justify-between gap-2 transition-[box-shadow,border-color] duration-200 will-change-transform cursor-pointer border relative overflow-hidden ${
+                  className={`h-full max-h-[380px] portrait:max-h-[400px] shrink-0 snap-center rounded-[22px] p-3.5 h-compact:p-2.5 flex flex-col justify-between gap-2 transition-[box-shadow,border-color] duration-200 will-change-transform cursor-pointer border relative overflow-y-auto custom-scroll ${
                     isSelected
                       ? 'bg-[#121318] text-white border-[#F05A1A] ring-2 ring-[#F05A1A]/35 shadow-lg'
                       : 'bg-[#1A1C23] text-white border-white/10 shadow-sm'
@@ -249,23 +278,23 @@ export const EventsScreen: React.FC = () => {
                   {/* Top Badges */}
                   <div className="flex items-center justify-between gap-2 shrink-0">
                     <div className="flex items-center gap-1.5 min-w-0">
-                      <span className="px-2.5 py-0.5 rounded-full bg-[#F05A1A] text-white text-[11px] font-bold shrink-0">
+                      <span className="px-2.5 py-0.5 rounded-full bg-[#F05A1A] text-white text-[12px] font-bold shrink-0">
                         {ev.cadenceLabel}
                       </span>
-                      <span className="text-[11px] text-white/70 font-num truncate">
+                      <span className="text-[12px] text-white/75 font-num truncate">
                         {ev.poolVariant === 'nineBall' ? '9-Ball' : '8-Ball'} · {ev.shotTimeSec}s ·{' '}
-                        {ev.winCoinMultiplier}x coins
+                        {ev.winCoinMultiplier}x
                       </span>
                     </div>
 
                     <div className="flex items-center gap-1.5 shrink-0">
                       {claimable > 0 && (
-                        <span className="px-2 py-0.5 rounded-full bg-[#FFF1EA] text-[#F05A1A] text-[11px] font-bold">
+                        <span className="px-2 py-0.5 rounded-full bg-[#FFF1EA] text-[#F05A1A] text-[12px] font-bold">
                           {claimable} reward{claimable > 1 ? 's' : ''}
                         </span>
                       )}
-                      <span className="text-[11px] font-num text-white/75 inline-flex items-center gap-1">
-                        <Clock className="w-3 h-3 text-[#F05A1A]" strokeWidth={2} />
+                      <span className="text-[12px] font-num text-white/80 inline-flex items-center gap-1">
+                        <Clock className="w-3.5 h-3.5 text-[#F05A1A]" strokeWidth={2} />
                         {ev.endsInLabel}
                       </span>
                     </div>
@@ -285,18 +314,19 @@ export const EventsScreen: React.FC = () => {
                           className="w-3 h-3 rounded-full border border-white/30 shrink-0"
                           style={{ backgroundColor: table.feltPrimary }}
                         />
-                        <span className="text-[11px] font-medium text-white/85 max-w-[92px] truncate">
+                        <span className="text-[12px] font-medium text-white/85 max-w-[92px] truncate">
                           {table.name}
                         </span>
                       </div>
                     </div>
-                    <p className="text-[12px] text-white/65 truncate mt-0.5">{ev.subtitle}</p>
+                    <p className="text-[12px] text-white/70 truncate mt-0.5">{ev.subtitle}</p>
                   </div>
 
                   {/* Bracket Stepper (if bracket event) or Rules Note */}
                   {ev.bracketRounds > 1 ? (
                     <div className="rounded-[12px] bg-white/6 px-2.5 py-1.5 shrink-0">
                       <Stepper
+                        dark
                         steps={[
                           {
                             label: 'Quarterfinal',
@@ -324,21 +354,21 @@ export const EventsScreen: React.FC = () => {
                       />
                     </div>
                   ) : (
-                    <div className="rounded-[12px] bg-white/6 px-3 py-1.5 text-[11px] text-white/75 truncate shrink-0">
+                    <div className="rounded-[12px] bg-white/6 px-3 py-1.5 text-[12px] text-white/80 truncate shrink-0">
                       {ev.rulesNote}
                     </div>
                   )}
 
                   {/* Matchup Info + Play Trigger */}
-                  <div className="flex items-center justify-between gap-3 pt-1.5 border-t border-white/10 shrink-0">
-                    <div className="min-w-0 space-y-0.5 text-[11px]">
+                  <div className="flex items-center justify-between gap-2.5 pt-1.5 border-t border-white/10 shrink-0">
+                    <div className="min-w-0 space-y-0.5 text-[12px]">
                       <div className="text-white/85 truncate">
                         vs <strong className="text-white">{opp}</strong> ({tier})
                       </div>
-                      <div className="text-white/65 inline-flex items-center gap-1 truncate">
+                      <div className="text-white/70 inline-flex items-center gap-1 truncate max-w-full">
                         <Award
-                          className={`w-3 h-3 shrink-0 ${
-                            rec.trophyEarned ? 'text-[#F05A1A]' : 'text-white/45'
+                          className={`w-3.5 h-3.5 shrink-0 ${
+                            rec.trophyEarned ? 'text-[#F05A1A]' : 'text-white/50'
                           }`}
                           strokeWidth={2}
                         />
@@ -359,10 +389,10 @@ export const EventsScreen: React.FC = () => {
                           startEventMatch(ev.id);
                         }
                       }}
-                      className="press-feedback shrink-0 min-h-[40px] px-4 rounded-[12px] bg-[#F05A1A] hover:bg-[#E14F12] text-white font-bold text-[12px] inline-flex items-center gap-1.5 cursor-pointer transition-colors"
+                      className="press-feedback shrink-0 min-h-[44px] px-4 rounded-[12px] bg-[#F05A1A] hover:bg-[#E14F12] text-white font-bold text-[13px] inline-flex items-center gap-1.5 cursor-pointer transition-colors"
                     >
                       <Play className="w-3.5 h-3.5 fill-white" strokeWidth={2} />
-                      <span>Play match</span>
+                      <span>Play</span>
                     </button>
                   </div>
                 </div>
@@ -372,9 +402,9 @@ export const EventsScreen: React.FC = () => {
         </div>
 
         {/* Bottom Milestone Bar for Active Event */}
-        <footer className="rounded-[18px] bg-white border border-[#E2E2E7] px-3.5 py-2.5 flex items-center justify-between gap-3 shrink-0">
-          <div className="min-w-0 w-[clamp(145px,22dvw,220px)] shrink-0 space-y-1">
-            <div className="flex items-center justify-between gap-1 text-[11px]">
+        <footer className="rounded-[18px] bg-white border border-[#E2E2E7] px-3 py-2 flex flex-col sm:flex-row sm:items-center justify-between gap-2 shrink-0">
+          <div className="min-w-0 w-full sm:w-[clamp(145px,22dvw,220px)] shrink-0 space-y-1">
+            <div className="flex items-center justify-between gap-1 text-[12px]">
               <span className="font-bold text-[#111111] truncate">
                 {claimNotice ?? 'Milestones'}
               </span>
@@ -388,7 +418,7 @@ export const EventsScreen: React.FC = () => {
                 style={{ width: `${overallPct}%` }}
               />
             </div>
-            <div className="text-[10px] text-[#8A8A8E] flex items-center gap-1 truncate">
+            <div className="text-[12px] text-[#7A7A82] flex items-center gap-1 truncate">
               <Sparkles className="w-3 h-3 text-[#F05A1A] shrink-0" />
               <span className="truncate">
                 +{selectedEvent.winPoints} pts (+{selectedEvent.cleanBonusPoints} clean) / win
@@ -396,7 +426,7 @@ export const EventsScreen: React.FC = () => {
             </div>
           </div>
 
-          <div className="flex-1 min-w-0 grid grid-cols-3 gap-2">
+          <div className="flex-1 min-w-0 flex overflow-x-auto no-scrollbar sm:grid sm:grid-cols-3 gap-2">
             {selectedEvent.milestones.map((ms) => {
               const Icon = milestoneIcon(ms.rewardType);
               const reached = evProg.points >= ms.pointsRequired;
@@ -405,7 +435,7 @@ export const EventsScreen: React.FC = () => {
               return (
                 <div
                   key={ms.id}
-                  className={`rounded-[12px] px-2.5 py-1.5 border flex items-center justify-between gap-2 min-w-0 ${
+                  className={`rounded-[12px] px-2.5 py-1.5 border flex items-center justify-between gap-2 min-w-[205px] sm:min-w-0 shrink-0 ${
                     claimed
                       ? 'bg-[#F8F8FA] border-[#ECECEE]'
                       : reached
@@ -426,17 +456,17 @@ export const EventsScreen: React.FC = () => {
                       <Icon className="w-3.5 h-3.5" strokeWidth={1.85} />
                     </div>
                     <div className="min-w-0">
-                      <div className="text-[11px] font-bold text-[#111111] truncate">
+                      <div className="text-[12px] font-bold text-[#111111] truncate">
                         {ms.label}
                       </div>
-                      <div className="text-[10px] font-num text-[#8A8A8E] truncate">
+                      <div className="text-[12px] font-num text-[#7A7A82] truncate">
                         {ms.pointsRequired} pts
                       </div>
                     </div>
                   </div>
 
                   {claimed ? (
-                    <span className="shrink-0 px-2 py-1 rounded-full bg-[#E6E6EB] text-[#8A8A8E] text-[10px] font-bold inline-flex items-center gap-0.5">
+                    <span className="shrink-0 px-2 py-1 rounded-full bg-[#E6E6EB] text-[#7A7A82] text-[12px] font-bold inline-flex items-center gap-0.5">
                       <Check className="w-3 h-3" strokeWidth={2.2} />
                       Done
                     </span>
@@ -444,12 +474,12 @@ export const EventsScreen: React.FC = () => {
                     <button
                       type="button"
                       onClick={() => handleClaimMilestone(ms)}
-                      className="press-feedback shrink-0 px-2.5 py-1 rounded-full bg-[#F05A1A] text-white text-[11px] font-bold cursor-pointer"
+                      className="hit-expand press-feedback shrink-0 px-3 min-h-[36px] rounded-full bg-[#F05A1A] text-white text-[12px] font-bold cursor-pointer"
                     >
                       Claim
                     </button>
                   ) : (
-                    <span className="shrink-0 text-[10px] font-num font-semibold text-[#8A8A8E]">
+                    <span className="shrink-0 text-[12px] font-num font-semibold text-[#7A7A82]">
                       -{Math.max(0, ms.pointsRequired - evProg.points)}
                     </span>
                   )}

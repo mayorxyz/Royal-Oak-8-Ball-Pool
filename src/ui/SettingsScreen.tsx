@@ -68,25 +68,25 @@ export const SettingsScreen: React.FC = () => {
   const table = getTableSkin(prog.equippedTableId);
 
   return (
-    <div className="h-dvh w-screen bg-[#F2F2F4] flex safe-area-landscape gap-3 overflow-hidden">
+    <div className="h-dvh w-dvw bg-[#F2F2F4] flex portrait:flex-col-reverse landscape:flex-row safe-area-landscape gap-2.5 overflow-hidden">
       <NavRail activeTab="profile" />
 
-      <div className="flex-1 min-w-0 h-full flex flex-col gap-2.5 h-compact:gap-2 overflow-hidden">
+      <div className="flex-1 min-w-0 min-h-0 flex flex-col gap-2.5 h-compact:gap-2 overflow-hidden">
         <TopBar
           title="More & settings"
           leftMode="none"
           rightContent={
-            <Chip variant="neutral" className="py-2 px-3 rounded-full bg-white border border-[#ECECEE]">
+            <Chip variant="neutral" className="py-1.5 px-3 rounded-full bg-white border border-[#ECECEE]">
               <Coins className="w-4 h-4 text-[#F05A1A]" strokeWidth={1.75} />
               <span className="font-num font-semibold text-[13px]">{prog.coins}</span>
             </Chip>
           }
         />
 
-        {/* Two-Column Landscape Layout: Left Grouped Settings | Right Wallet History Panel */}
-        <div className="flex-1 min-h-0 grid grid-cols-12 gap-3 overflow-hidden">
-          {/* Left Column: Profile + Controls + Debug + Reset (scrolls inside its own column) */}
-          <div className="col-span-6 h-full min-h-0 overflow-y-auto custom-scroll pr-1 space-y-2.5">
+        {/* Two-Column Landscape Layout / Stacked Portrait Layout */}
+        <div className="flex-1 min-h-0 flex portrait:flex-col portrait:overflow-y-auto landscape:grid landscape:grid-cols-12 landscape:overflow-hidden gap-2.5 custom-scroll">
+          {/* Left Column: Profile + Controls + Debug + Reset */}
+          <div className="landscape:col-span-6 landscape:h-full portrait:shrink-0 min-h-0 landscape:overflow-y-auto custom-scroll landscape:pr-1 space-y-2.5">
             {/* Profile & More Shortcuts */}
             <Card padding="sm" className="space-y-2.5">
               <div className="flex items-center justify-between gap-2.5">
@@ -118,7 +118,7 @@ export const SettingsScreen: React.FC = () => {
                     soundEngine.playUiTap();
                     navigate('inventory');
                   }}
-                  className="press-feedback hit-expand relative min-h-[36px] px-3 rounded-full bg-[#111111] text-white text-[12px] font-semibold cursor-pointer shrink-0"
+                  className="press-feedback hit-expand relative min-h-[38px] px-3 rounded-full bg-[#111111] text-white text-[12px] font-semibold cursor-pointer shrink-0"
                 >
                   Inventory
                 </button>
@@ -196,14 +196,14 @@ export const SettingsScreen: React.FC = () => {
                 />
               </div>
 
-              <div className="p-3.5 flex items-center justify-between gap-3">
+              <div className="p-3.5 flex flex-wrap sm:flex-nowrap items-center justify-between gap-2.5">
                 <div>
                   <div className="text-[14px] font-semibold text-[#111111]">Aiming guideline</div>
                   <div className="text-[12px] text-[#8A8A8E]">
                     Pro shortens sightline and deflection lines
                   </div>
                 </div>
-                <div className="flex items-center gap-2 p-1 rounded-full bg-[#F4F4F6] shrink-0">
+                <div className="flex items-center gap-1.5 p-1 rounded-full bg-[#F4F4F6] shrink-0">
                   {(['standard', 'pro'] as const).map((g) => (
                     <button
                       key={g}
@@ -224,14 +224,14 @@ export const SettingsScreen: React.FC = () => {
                 </div>
               </div>
 
-              <div className="p-3.5 flex items-center justify-between gap-3">
+              <div className="p-3.5 flex flex-wrap sm:flex-nowrap items-center justify-between gap-2.5">
                 <div>
                   <div className="text-[14px] font-semibold text-[#111111]">Graphics quality</div>
                   <div className="text-[12px] text-[#8A8A8E]">
                     High adds 3D rolling balls, bevels, and table shadows
                   </div>
                 </div>
-                <div className="flex items-center gap-2 p-1 rounded-full bg-[#F4F4F6] shrink-0">
+                <div className="flex items-center gap-1.5 p-1 rounded-full bg-[#F4F4F6] shrink-0">
                   {(['low', 'medium', 'high'] as const).map((q) => (
                     <button
                       key={q}
@@ -416,7 +416,10 @@ export const SettingsScreen: React.FC = () => {
           </div>
 
           {/* Right Column: Wallet History Panel */}
-          <Card padding="none" className="col-span-6 h-full min-h-0 flex flex-col overflow-hidden">
+          <Card
+            padding="none"
+            className="landscape:col-span-6 landscape:h-full portrait:shrink-0 portrait:max-h-[340px] min-h-0 flex flex-col overflow-hidden"
+          >
             <div className="px-4 py-3 border-b border-[#ECECEE] flex items-center justify-between gap-2 shrink-0">
               <div className="min-w-0">
                 <h2 className="text-[15px] font-semibold text-[#111111]">Wallet history</h2>
@@ -431,7 +434,7 @@ export const SettingsScreen: React.FC = () => {
                   soundEngine.playUiTap();
                   navigate('wallet');
                 }}
-                className="hit-expand relative min-h-[36px] px-3 rounded-full bg-[#FFF1EA] text-[12px] font-semibold text-[#F05A1A] cursor-pointer shrink-0"
+                className="hit-expand relative min-h-[38px] px-3.5 rounded-full bg-[#FFF1EA] text-[12px] font-semibold text-[#F05A1A] cursor-pointer shrink-0"
               >
                 Expand
               </button>

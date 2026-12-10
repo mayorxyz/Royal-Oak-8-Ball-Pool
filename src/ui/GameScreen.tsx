@@ -1,4 +1,4 @@
-import React, { useCallback, useEffect, useMemo, useRef } from 'react';
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   Check,
   Hand,
@@ -127,7 +127,7 @@ const PlayerAvatarTimer: React.FC<PlayerAvatarTimerProps> = ({
         </svg>
       )}
       <div
-        className={`w-6 h-6 rounded-full flex items-center justify-center text-[10px] font-bold transition-colors ${
+        className={`w-6 h-6 rounded-full flex items-center justify-center text-[11px] font-bold transition-colors ${
           isActive
             ? 'bg-[#F05A1A] text-white'
             : 'bg-[#F4F4F6] text-[#111111]'
@@ -144,6 +144,22 @@ export const GameScreen: React.FC = () => {
   const prog = useProgressionStore();
   const paused = game.paused;
   const setPaused = game.setPaused;
+  const [isPortrait, setIsPortrait] = useState<boolean>(
+    () => typeof window !== 'undefined' && window.innerHeight > window.innerWidth
+  );
+
+  useEffect(() => {
+    const syncOrientation = () => {
+      setIsPortrait(window.innerHeight > window.innerWidth);
+    };
+    syncOrientation();
+    window.addEventListener('resize', syncOrientation);
+    window.addEventListener('orientationchange', syncOrientation);
+    return () => {
+      window.removeEventListener('resize', syncOrientation);
+      window.removeEventListener('orientationchange', syncOrientation);
+    };
+  }, []);
 
   const mode = useMemo(
     () =>
@@ -2136,121 +2152,164 @@ export const GameScreen: React.FC = () => {
     ? `Level ${challenge.level} · ${challenge.goalText}`
     : `${game.playerNames[0]} vs ${game.playerNames[1]}`;
 
+  const p1Badge = (
+    <div
+      className={`flex items-center gap-1.5 px-2 py-1 rounded-full bg-white/95 shadow-soft min-w-0 transition-colors ${
+        p1Active ? 'border-[1.5px] border-[#F05A1A]' : 'border border-[#ECECEE]'
+      }`}
+    >
+      <PlayerAvatarTimer
+        label="P1"
+        isActive={p1Active}
+        showTimer={
+          showShotClock &&
+          p1Active &&
+          (game.turnPhase === 'aiming' || game.turnPhase === 'ball_in_hand')
+        }
+        remainingSec={game.shotTimerRemainingSec}
+        limitSec={game.shotTimeLimitSec}
+      />
+      <span className="text-[12px] font-semibold text-[#111111] truncate max-w-[60px] sm:max-w-[82px] leading-none">
+        {game.playerNames[0]}
+      </span>
+      {showShotClock && p1Active && (
+        <span
+          className={`text-[12px] font-semibold font-num leading-none shrink-0 ${
+            clockUrgent ? 'text-[#F05A1A]' : 'text-[#8A8A8E]'
+          }`}
+        >
+          {Math.max(0, Math.ceil(game.shotTimerRemainingSec))}s
+        </span>
+      )}
+      {isOpponentMatch && (
+        <div className={game.turnPhase === 'ball_in_hand' ? 'hidden sm:flex' : 'flex'}>
+          <BallTray
+            group={game.playerGroups[0]}
+            pocketedIds={game.pocketedIds}
+            ballSkin={ballSkin}
+            poolVariant={game.poolVariant}
+            isActivePlayer={p1Active}
+          />
+        </div>
+      )}
+    </div>
+  );
+
+  const p2Badge = isOpponentMatch ? (
+    <div
+      className={`flex items-center gap-1.5 px-2 py-1 rounded-full bg-white/95 shadow-soft min-w-0 transition-colors ${
+        p2Active ? 'border-[1.5px] border-[#F05A1A]' : 'border border-[#ECECEE]'
+      }`}
+    >
+      {!isPortrait && (
+        <div className={game.turnPhase === 'ball_in_hand' ? 'hidden sm:flex' : 'flex'}>
+          <BallTray
+            group={game.playerGroups[1]}
+            pocketedIds={game.pocketedIds}
+            ballSkin={ballSkin}
+            poolVariant={game.poolVariant}
+            isActivePlayer={p2Active}
+          />
+        </div>
+      )}
+      {showShotClock && p2Active && !isBotTurn(1) && (
+        <span
+          className={`text-[12px] font-semibold font-num leading-none shrink-0 ${
+            clockUrgent ? 'text-[#F05A1A]' : 'text-[#8A8A8E]'
+          }`}
+        >
+          {Math.max(0, Math.ceil(game.shotTimerRemainingSec))}s
+        </span>
+      )}
+      <span className="text-[12px] font-semibold text-[#111111] truncate max-w-[60px] sm:max-w-[82px] leading-none">
+        {game.playerNames[1]}
+      </span>
+      <PlayerAvatarTimer
+        label={game.playKind === 'local_2p' ? 'P2' : 'AI'}
+        isActive={p2Active}
+        showTimer={
+          showShotClock &&
+          p2Active &&
+          !isBotTurn(1) &&
+          (game.turnPhase === 'aiming' || game.turnPhase === 'ball_in_hand')
+        }
+        remainingSec={game.shotTimerRemainingSec}
+        limitSec={game.shotTimeLimitSec}
+      />
+      {isPortrait && (
+        <div className={game.turnPhase === 'ball_in_hand' ? 'hidden sm:flex' : 'flex'}>
+          <BallTray
+            group={game.playerGroups[1]}
+            pocketedIds={game.pocketedIds}
+            ballSkin={ballSkin}
+            poolVariant={game.poolVariant}
+            isActivePlayer={p2Active}
+          />
+        </div>
+      )}
+    </div>
+  ) : null;
+
+  const pauseButton = (
+    <button
+      type="button"
+      onClick={() => {
+        soundEngine.playUiTap();
+        setPaused(true);
+      }}
+      aria-label="Pause match"
+      className="press-feedback w-11 h-11 rounded-full bg-white border border-[#ECECEE] flex items-center justify-center text-[#111111] cursor-pointer shadow-soft shrink-0"
+    >
+      <Pause className="w-5 h-5" strokeWidth={1.75} />
+    </button>
+  );
+
+  const centerActionNode = renderCenterAction();
+
   return (
     <div
       style={tournament ? { background: tournament.theme.arenaBackground } : undefined}
-      className="h-dvh w-dvw bg-[#F2F2F4] flex flex-col gap-1 safe-area-landscape overflow-hidden select-none relative"
+      className="h-dvh w-dvw bg-[#F2F2F4] flex flex-col gap-1.5 safe-area-landscape overflow-hidden select-none relative"
     >
-      {/* Compact Single-Row Top Strip ABOVE the Table (Never overlaps canvas) */}
-      <header className="z-20 w-full min-h-[44px] flex items-center justify-between gap-2 shrink-0">
-        {/* Player 1 */}
-        <div
-          className={`flex items-center gap-1.5 px-2 py-1 rounded-full bg-white/95 shadow-soft min-w-0 transition-colors ${
-            p1Active ? 'border-[1.5px] border-[#F05A1A]' : 'border border-[#ECECEE]'
-          }`}
-        >
-          <PlayerAvatarTimer
-            label="P1"
-            isActive={p1Active}
-            showTimer={
-              showShotClock &&
-              p1Active &&
-              (game.turnPhase === 'aiming' || game.turnPhase === 'ball_in_hand')
-            }
-            remainingSec={game.shotTimerRemainingSec}
-            limitSec={game.shotTimeLimitSec}
-          />
-          <span className="text-[12px] font-semibold text-[#111111] truncate max-w-[56px] sm:max-w-[82px] leading-none">
-            {game.playerNames[0]}
-          </span>
-          {showShotClock && p1Active && (
-            <span
-              className={`text-[11px] font-semibold font-num leading-none shrink-0 ${
-                clockUrgent ? 'text-[#F05A1A]' : 'text-[#8A8A8E]'
-              }`}
-            >
-              {Math.max(0, Math.ceil(game.shotTimerRemainingSec))}s
-            </span>
-          )}
-          {isOpponentMatch && (
-            <div className={game.turnPhase === 'ball_in_hand' ? 'hidden sm:flex' : 'flex'}>
-              <BallTray
-                group={game.playerGroups[0]}
-                pocketedIds={game.pocketedIds}
-                ballSkin={ballSkin}
-                poolVariant={game.poolVariant}
-                isActivePlayer={p1Active}
-              />
-            </div>
-          )}
-        </div>
+      {isPortrait ? (
+        /* Portrait HUD (Two compact rows, zero crowding on 320-430px widths) */
+        <header className="z-20 w-full flex flex-col gap-1.5 shrink-0">
+          <div className="w-full flex items-center justify-between gap-2 min-h-[44px]">
+            <div className="flex-1 min-w-0 flex items-center">{p1Badge}</div>
+            {!isOpponentMatch && centerActionNode && (
+              <div className="shrink-0">{centerActionNode}</div>
+            )}
+            {pauseButton}
+          </div>
 
-        {/* Center Status / Action */}
-        <div className="flex items-center justify-center min-w-0 shrink">
-          {renderCenterAction()}
-        </div>
-
-        {/* Right: Opponent + Pause */}
-        <div className="flex items-center gap-2 shrink-0 min-w-0">
           {isOpponentMatch && (
-            <div
-              className={`flex items-center gap-1.5 px-2 py-1 rounded-full bg-white/95 shadow-soft min-w-0 transition-colors ${
-                p2Active ? 'border-[1.5px] border-[#F05A1A]' : 'border border-[#ECECEE]'
-              }`}
-            >
-              <div className={game.turnPhase === 'ball_in_hand' ? 'hidden sm:flex' : 'flex'}>
-                <BallTray
-                  group={game.playerGroups[1]}
-                  pocketedIds={game.pocketedIds}
-                  ballSkin={ballSkin}
-                  poolVariant={game.poolVariant}
-                  isActivePlayer={p2Active}
-                />
-              </div>
-              {showShotClock && p2Active && !isBotTurn(1) && (
-                <span
-                  className={`text-[11px] font-semibold font-num leading-none shrink-0 ${
-                    clockUrgent ? 'text-[#F05A1A]' : 'text-[#8A8A8E]'
-                  }`}
-                >
-                  {Math.max(0, Math.ceil(game.shotTimerRemainingSec))}s
-                </span>
+            <div className="w-full flex items-center justify-between gap-2 min-h-[38px]">
+              <div className="min-w-0 flex items-center">{p2Badge}</div>
+              {centerActionNode && (
+                <div className="shrink-0 flex items-center justify-end">{centerActionNode}</div>
               )}
-              <span className="text-[12px] font-semibold text-[#111111] truncate max-w-[56px] sm:max-w-[82px] leading-none">
-                {game.playerNames[1]}
-              </span>
-              <PlayerAvatarTimer
-                label={game.playKind === 'local_2p' ? 'P2' : 'AI'}
-                isActive={p2Active}
-                showTimer={
-                  showShotClock &&
-                  p2Active &&
-                  !isBotTurn(1) &&
-                  (game.turnPhase === 'aiming' || game.turnPhase === 'ball_in_hand')
-                }
-                remainingSec={game.shotTimerRemainingSec}
-                limitSec={game.shotTimeLimitSec}
-              />
             </div>
           )}
+        </header>
+      ) : (
+        /* Landscape Compact Single-Row Top Strip ABOVE the Table */
+        <header className="z-20 w-full min-h-[44px] flex items-center justify-between gap-1.5 sm:gap-2 shrink-0">
+          <div className="flex items-center min-w-0">{p1Badge}</div>
 
-          <button
-            type="button"
-            onClick={() => {
-              soundEngine.playUiTap();
-              setPaused(true);
-            }}
-            aria-label="Pause match"
-            className="press-feedback w-11 h-11 rounded-full bg-white border border-[#ECECEE] flex items-center justify-center text-[#111111] cursor-pointer shadow-soft shrink-0"
-          >
-            <Pause className="w-5 h-5" strokeWidth={1.75} />
-          </button>
-        </div>
-      </header>
+          <div className="flex items-center justify-center min-w-0 shrink">
+            {centerActionNode}
+          </div>
 
-      {/* Main Play Row: Slim Side Controls + Unobstructed Table Canvas */}
+          <div className="flex items-center gap-1.5 sm:gap-2 shrink-0 min-w-0">
+            {p2Badge}
+            {pauseButton}
+          </div>
+        </header>
+      )}
+
+      {/* Table Canvas Row */}
       <div className="flex-1 min-h-0 flex items-stretch gap-1.5 sm:gap-2 overflow-hidden">
-        {leftHanded ? precisionColumn : powerColumn}
+        {!isPortrait && (leftHanded ? precisionColumn : powerColumn)}
 
         <div ref={containerRef} className="z-0 relative flex-1 h-full min-w-0 overflow-hidden">
           <canvas
@@ -2295,8 +2354,42 @@ export const GameScreen: React.FC = () => {
           />
         </div>
 
-        {leftHanded ? powerColumn : precisionColumn}
+        {!isPortrait && (leftHanded ? powerColumn : precisionColumn)}
       </div>
+
+      {/* Portrait Bottom Thumb Control Deck */}
+      {isPortrait && (
+        <div className="z-10 shrink-0 rounded-[20px] bg-white/95 border border-[#ECECEE] p-2.5 shadow-soft flex flex-col gap-2">
+          <div className="flex items-center gap-2">
+            <FineAimControl
+              orientation="horizontal"
+              disabled={controlsDisabled}
+              sensitivity={prog.settings.fineAimSensitivity}
+              onAdjustAngle={(d) => {
+                aimAngleRef.current += d;
+              }}
+            />
+
+            <SpinSelector
+              spinX={game.spinX}
+              spinY={game.spinY}
+              disabled={controlsDisabled}
+              onChange={(x, y) => game.setSpin(x, y)}
+            />
+          </div>
+
+          <PowerSlider
+            orientation="horizontal"
+            disabled={controlsDisabled}
+            onPowerChange={(p) => {
+              pullBackRef.current = p;
+            }}
+            onReleaseShot={(p) => {
+              fireShot(p);
+            }}
+          />
+        </div>
+      )}
 
       {/* Unified Match Pause Modal */}
       <Modal

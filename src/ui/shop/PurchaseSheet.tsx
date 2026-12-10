@@ -40,11 +40,11 @@ export const PurchaseSheet: React.FC<PurchaseSheetProps> = ({
     <div
       role="dialog"
       aria-modal="true"
-      className="fixed inset-0 z-40 bg-black/45 flex justify-end"
+      className="fixed inset-0 z-40 bg-black/45 flex portrait:items-end portrait:justify-center landscape:justify-end"
       onClick={onCancel}
     >
       <div
-        className="w-[min(360px,calc(100dvw-20px))] h-dvh bg-white border-l border-[#ECECEE] rounded-l-[24px] flex flex-col overflow-hidden animate-panel-right safe-area-inset"
+        className="w-full portrait:max-h-[88dvh] portrait:rounded-t-[24px] portrait:border-t landscape:w-[min(360px,calc(100dvw-20px))] landscape:h-dvh landscape:border-l landscape:rounded-l-[24px] bg-white border-[#ECECEE] flex flex-col overflow-hidden animate-panel-right safe-area-inset"
         onClick={(e) => e.stopPropagation()}
       >
         <div className="shrink-0 p-3.5 border-b border-[#ECECEE] flex items-start justify-between gap-2.5">

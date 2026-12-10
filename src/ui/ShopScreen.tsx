@@ -218,13 +218,13 @@ export const ShopScreen: React.FC = () => {
   const resetStageTilt = () => setStageTilt({ rx: 0, ry: 0, active: false });
 
   return (
-    <div className="h-dvh w-screen bg-gradient-to-b from-[#EAECEF] to-[#DDE0E7] flex safe-area-landscape gap-2.5 overflow-hidden p-2">
+    <div className="h-dvh w-dvw bg-gradient-to-b from-[#EAECEF] to-[#DDE0E7] flex portrait:flex-col-reverse landscape:flex-row safe-area-landscape gap-2 overflow-hidden">
       <NavRail activeTab="home" />
 
-      <div className="flex-1 min-w-0 h-full flex flex-col gap-2 overflow-hidden">
+      <div className="flex-1 min-w-0 min-h-0 flex flex-col gap-2 overflow-hidden">
         {/* Top Header */}
-        <header className="flex items-center justify-between gap-2 px-1 shrink-0">
-          <div className="flex items-center gap-2.5 min-w-0">
+        <header className="flex items-center justify-between gap-2 px-0.5 shrink-0">
+          <div className="flex items-center gap-2 min-w-0">
             <button
               type="button"
               aria-label="Back to menu"
@@ -232,28 +232,28 @@ export const ShopScreen: React.FC = () => {
                 soundEngine.playUiTap();
                 navigate('menu');
               }}
-              className="press-feedback w-10 h-10 rounded-full bg-white border border-[#E2E2E8] text-[#111111] flex items-center justify-center cursor-pointer shadow-[0_3px_8px_rgba(0,0,0,0.07),inset_0_1px_0_#fff] shrink-0"
+              className="press-feedback w-11 h-11 rounded-full bg-white border border-[#E2E2E8] text-[#111111] flex items-center justify-center cursor-pointer shadow-[0_3px_8px_rgba(0,0,0,0.07),inset_0_1px_0_#fff] shrink-0"
             >
-              <ChevronLeft className="w-4 h-4" strokeWidth={2.2} />
+              <ChevronLeft className="w-5 h-5" strokeWidth={2.2} />
             </button>
             <div className="min-w-0">
-              <h1 className="text-[clamp(16px,2.2dvw,20px)] font-bold text-[#111111] tracking-tight leading-none">
+              <h1 className="text-[clamp(16px,2.2dvw,20px)] font-bold text-[#111111] tracking-tight leading-none truncate">
                 Pro Shop
               </h1>
-              <p className="text-[12px] text-[#78787E] mt-1 leading-none truncate">
+              <p className="hidden sm:block text-[12px] text-[#78787E] mt-1 leading-none truncate">
                 Custom cues, championship felt &amp; ball sets
               </p>
             </div>
           </div>
 
-          <div className="flex items-center gap-2 shrink-0">
+          <div className="flex items-center gap-1.5 shrink-0">
             <button
               type="button"
               onClick={() => {
                 soundEngine.playUiTap();
                 navigate('inventory');
               }}
-              className="press-feedback min-h-[38px] px-3 rounded-full bg-white border border-[#E2E2E8] text-[12px] font-semibold text-[#111111] inline-flex items-center gap-1.5 cursor-pointer shadow-[0_2px_6px_rgba(0,0,0,0.05)]"
+              className="press-feedback hit-expand min-h-[40px] px-2.5 sm:px-3 rounded-full bg-white border border-[#E2E2E8] text-[12px] font-semibold text-[#111111] inline-flex items-center gap-1.5 cursor-pointer shadow-[0_2px_6px_rgba(0,0,0,0.05)]"
             >
               <Backpack className="w-3.5 h-3.5 text-[#F05A1A]" strokeWidth={1.85} />
               <span>Inventory</span>
@@ -269,9 +269,9 @@ export const ShopScreen: React.FC = () => {
         </header>
 
         {/* Two-Pane Workspace: Left 3D Stage & Depth Shelf + Right Spec Inspector */}
-        <div className="flex-1 min-h-0 grid grid-cols-12 gap-2.5 overflow-hidden">
-          {/* Left Stage & Shelf (8 cols) */}
-          <div className="col-span-8 h-full min-h-0 flex flex-col gap-2 overflow-hidden">
+        <div className="flex-1 min-h-0 flex portrait:flex-col portrait:overflow-y-auto landscape:grid landscape:grid-cols-12 landscape:overflow-hidden gap-2.5 custom-scroll">
+          {/* Left Stage & Shelf (8 cols in landscape, full width in portrait) */}
+          <div className="landscape:col-span-8 landscape:h-full portrait:shrink-0 min-h-0 flex flex-col gap-2 landscape:overflow-hidden">
             {/* Category Switcher + Filter & Sort Controls */}
             <div className="shrink-0 flex items-center justify-between gap-2 flex-wrap">
               <div className="flex items-center gap-1 bg-white/90 border border-white rounded-[15px] p-1 shadow-[0_4px_12px_-4px_rgba(17,17,17,0.1)]">
@@ -291,7 +291,7 @@ export const ShopScreen: React.FC = () => {
                         soundEngine.playUiTap();
                         setTab(c.id);
                       }}
-                      className={`min-h-[34px] px-3 rounded-[11px] inline-flex items-center gap-1.5 text-[12px] font-bold cursor-pointer transition-all ${
+                      className={`hit-expand min-h-[38px] px-2.5 sm:px-3 rounded-[11px] inline-flex items-center gap-1.5 text-[12px] font-bold cursor-pointer transition-all ${
                         active
                           ? 'bg-[#111111] text-white shadow-xs'
                           : 'text-[#78787E] hover:bg-[#F4F4F7] hover:text-[#111111]'
@@ -308,7 +308,7 @@ export const ShopScreen: React.FC = () => {
                 <button
                   type="button"
                   onClick={cycleFilter}
-                  className="press-feedback min-h-[36px] px-2.5 rounded-[12px] bg-white border border-[#E2E2E8] text-[12px] font-semibold text-[#111111] inline-flex items-center gap-1.5 capitalize cursor-pointer shadow-[0_2px_6px_rgba(0,0,0,0.05)]"
+                  className="press-feedback hit-expand min-h-[38px] px-2.5 rounded-[12px] bg-white border border-[#E2E2E8] text-[12px] font-semibold text-[#111111] inline-flex items-center gap-1.5 capitalize cursor-pointer shadow-[0_2px_6px_rgba(0,0,0,0.05)]"
                 >
                   <Filter className="w-3.5 h-3.5 text-[#F05A1A] shrink-0" strokeWidth={1.85} />
                   <span>{filter}</span>
@@ -316,7 +316,7 @@ export const ShopScreen: React.FC = () => {
                 <button
                   type="button"
                   onClick={cycleSort}
-                  className="press-feedback min-h-[36px] px-2.5 rounded-[12px] bg-white border border-[#E2E2E8] text-[12px] font-semibold text-[#111111] inline-flex items-center gap-1.5 cursor-pointer shadow-[0_2px_6px_rgba(0,0,0,0.05)]"
+                  className="press-feedback hit-expand min-h-[38px] px-2.5 rounded-[12px] bg-white border border-[#E2E2E8] text-[12px] font-semibold text-[#111111] inline-flex items-center gap-1.5 cursor-pointer shadow-[0_2px_6px_rgba(0,0,0,0.05)]"
                 >
                   <ArrowUpDown className="w-3.5 h-3.5 shrink-0" strokeWidth={1.85} />
                   <span>
@@ -327,17 +327,17 @@ export const ShopScreen: React.FC = () => {
                   type="button"
                   aria-label="Previous item"
                   onClick={() => stepItem(-1)}
-                  className="press-feedback w-9 h-9 rounded-full bg-white border border-[#E2E2E8] text-[#111111] flex items-center justify-center cursor-pointer shadow-[0_2px_6px_rgba(0,0,0,0.05)]"
+                  className="hidden sm:flex press-feedback w-11 h-11 rounded-full bg-white border border-[#E2E2E8] text-[#111111] items-center justify-center cursor-pointer shadow-[0_2px_6px_rgba(0,0,0,0.05)]"
                 >
-                  <ChevronLeft className="w-4 h-4" strokeWidth={2} />
+                  <ChevronLeft className="w-5 h-5" strokeWidth={2} />
                 </button>
                 <button
                   type="button"
                   aria-label="Next item"
                   onClick={() => stepItem(1)}
-                  className="press-feedback w-9 h-9 rounded-full bg-white border border-[#E2E2E8] text-[#111111] flex items-center justify-center cursor-pointer shadow-[0_2px_6px_rgba(0,0,0,0.05)]"
+                  className="hidden sm:flex press-feedback w-11 h-11 rounded-full bg-white border border-[#E2E2E8] text-[#111111] items-center justify-center cursor-pointer shadow-[0_2px_6px_rgba(0,0,0,0.05)]"
                 >
-                  <ChevronRight className="w-4 h-4" strokeWidth={2} />
+                  <ChevronRight className="w-5 h-5" strokeWidth={2} />
                 </button>
               </div>
             </div>
@@ -349,7 +349,7 @@ export const ShopScreen: React.FC = () => {
               style={{
                 transform: `perspective(1050px) rotateX(${stageTilt.rx}deg) rotateY(${stageTilt.ry}deg)`,
               }}
-              className="flex-1 min-h-0 rounded-[22px] bg-gradient-to-br from-[#23252E] via-[#15161C] to-[#0D0E12] p-3 border border-white/15 shadow-[0_16px_32px_-12px_rgba(17,17,17,0.38),inset_0_1px_1px_rgba(255,255,255,0.2)] flex items-center justify-center overflow-hidden transition-transform duration-200 ease-out will-change-transform"
+              className="landscape:flex-1 portrait:min-h-[155px] min-h-0 rounded-[22px] bg-gradient-to-br from-[#23252E] via-[#15161C] to-[#0D0E12] p-3 border border-white/15 shadow-[0_16px_32px_-12px_rgba(17,17,17,0.38),inset_0_1px_1px_rgba(255,255,255,0.2)] flex items-center justify-center overflow-hidden transition-transform duration-200 ease-out will-change-transform"
             >
               <div
                 style={{
@@ -359,7 +359,7 @@ export const ShopScreen: React.FC = () => {
               >
                 {tab === 'cues' && <CuePreviewCanvas cue={activeCue} />}
                 {tab === 'tables' && (
-                  <div className="w-full max-w-[340px]">
+                  <div className="w-full max-w-[300px]">
                     <TablePreviewCanvas table={activeTable} compact />
                   </div>
                 )}
@@ -368,11 +368,11 @@ export const ShopScreen: React.FC = () => {
             </div>
 
             {/* Depth-Scaled Horizontal Item Shelf */}
-            <div className="rounded-[18px] bg-white/95 border border-white p-2 shadow-[0_10px_24px_-10px_rgba(17,17,17,0.14)] shrink-0">
+            <div className="rounded-[18px] bg-white/95 border border-white p-1.5 sm:p-2 shadow-[0_10px_24px_-10px_rgba(17,17,17,0.14)] shrink-0">
               <div
                 ref={shelfRef}
                 {...swipeGuard}
-                className="flex items-center gap-2 overflow-x-auto custom-scroll py-1 px-1"
+                className="flex items-center gap-2 overflow-x-auto no-scrollbar py-1 px-1"
               >
                 {activeList.length === 0 ? (
                   <div className="w-full py-3 text-center text-[12px] text-[#8A8A8E]">
@@ -428,10 +428,10 @@ export const ShopScreen: React.FC = () => {
                         }}
                         type="button"
                         onClick={() => selectItem(entry.id)}
-                        className={`w-[154px] shrink-0 rounded-[15px] p-2.5 text-left flex flex-col justify-between gap-1.5 cursor-pointer transition-all duration-200 will-change-transform border ${
+                        className={`w-[144px] sm:w-[154px] min-h-[68px] shrink-0 rounded-[15px] p-2.5 text-left flex flex-col justify-between gap-1.5 cursor-pointer transition-all duration-200 will-change-transform border ${
                           selected
                             ? 'bg-[#111111] text-white border-[#F05A1A] ring-2 ring-[#F05A1A]/35 scale-100 opacity-100 shadow-md z-10'
-                            : 'bg-[#F6F7F9] text-[#111111] border-[#E6E6EC] scale-[0.94] opacity-80 hover:opacity-100 hover:scale-[0.97]'
+                            : 'bg-[#F6F7F9] text-[#111111] border-[#E6E6EC] scale-[0.95] opacity-85 hover:opacity-100 hover:scale-[0.98]'
                         }`}
                       >
                         <div className="flex items-center justify-between gap-1 w-full">
@@ -442,7 +442,7 @@ export const ShopScreen: React.FC = () => {
                             <Chip variant="neutral">Owned</Chip>
                           ) : (
                             <span
-                              className={`text-[11px] font-num font-bold ${
+                              className={`text-[12px] font-num font-bold ${
                                 selected ? 'text-white' : 'text-[#111111]'
                               }`}
                             >
@@ -455,8 +455,8 @@ export const ShopScreen: React.FC = () => {
                             {entry.name}
                           </div>
                           <div
-                            className={`text-[11px] capitalize truncate ${
-                              selected ? 'text-white/65' : 'text-[#8A8A8E]'
+                            className={`text-[12px] capitalize truncate ${
+                              selected ? 'text-white/70' : 'text-[#78787E]'
                             }`}
                           >
                             {entry.rarity}
@@ -470,9 +470,9 @@ export const ShopScreen: React.FC = () => {
             </div>
           </div>
 
-          {/* Right Inspector Rail (4 cols) */}
-          <aside className="col-span-4 h-full min-h-0 rounded-[22px] bg-gradient-to-b from-white via-[#FAFAFC] to-[#F2F3F7] border border-white/90 p-3.5 shadow-[0_16px_32px_-12px_rgba(17,17,17,0.14),inset_0_1px_1px_#fff] flex flex-col justify-between gap-2.5 overflow-hidden">
-            <div className="space-y-2.5 min-h-0 overflow-y-auto custom-scroll pr-0.5">
+          {/* Right Inspector Rail (4 cols in landscape, full width in portrait) */}
+          <aside className="landscape:col-span-4 landscape:h-full portrait:shrink-0 min-h-0 rounded-[22px] bg-gradient-to-b from-white via-[#FAFAFC] to-[#F2F3F7] border border-white/90 p-3.5 shadow-[0_16px_32px_-12px_rgba(17,17,17,0.14),inset_0_1px_1px_#fff] flex flex-col justify-between gap-2.5 landscape:overflow-hidden">
+            <div className="space-y-2.5 min-h-0 landscape:overflow-y-auto custom-scroll pr-0.5">
               <div className="flex items-center justify-between gap-2 flex-wrap">
                 <RarityChip rarity={detail.item.rarity} />
                 <span className="px-2.5 py-1 rounded-full bg-[#F2F3F7] border border-[#E3E4EC] text-[12px] font-bold font-num text-[#111111] inline-flex items-center gap-1">
@@ -510,7 +510,7 @@ export const ShopScreen: React.FC = () => {
                   </div>
                   <div className="flex items-center justify-between">
                     <span className="text-[#78787E]">Center mark</span>
-                    <span className="font-bold text-[#111111] truncate max-w-[125px]">
+                    <span className="font-bold text-[#111111] truncate max-w-[145px]">
                       {detail.item.centerLogo ?? 'Clean felt'}
                     </span>
                   </div>

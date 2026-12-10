@@ -21,7 +21,7 @@ export const TournamentTrophyScreen: React.FC = () => {
 
   return (
     <div
-      className="h-dvh w-screen flex items-center justify-center safe-area-landscape p-4 overflow-hidden relative text-white"
+      className="h-dvh w-dvw flex items-center justify-center safe-area-landscape p-3 sm:p-4 overflow-hidden relative text-white"
       style={{ background: tourn.theme.arenaBackground }}
     >
       {/* Subtle luxury radial spotlight */}
@@ -80,14 +80,14 @@ export const TournamentTrophyScreen: React.FC = () => {
           </div>
         )}
 
-        <div className="flex items-center justify-center gap-2.5 pt-1">
+        <div className="flex flex-col sm:flex-row items-center justify-center gap-2.5 pt-1">
           <Button
             variant="secondary"
             onClick={() => {
               soundEngine.playUiTap();
               navigate('results');
             }}
-            className="bg-white/15 text-white border border-white/20 hover:bg-white/25"
+            className="w-full sm:w-auto min-h-[44px] bg-white/15 text-white border border-white/20 hover:bg-white/25"
           >
             Match Summary
           </Button>
@@ -98,6 +98,7 @@ export const TournamentTrophyScreen: React.FC = () => {
               soundEngine.playUiTap();
               navigate('tournaments');
             }}
+            className="w-full sm:w-auto min-h-[44px]"
           >
             View Bracket & Trophies
           </Button>

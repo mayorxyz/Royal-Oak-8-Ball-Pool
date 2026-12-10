@@ -18,7 +18,7 @@ export const TopBar: React.FC<TopBarProps> = ({
 }) => {
   return (
     <header
-      className={`z-20 w-full flex items-center justify-between gap-2 shrink-0 min-h-[44px] ${className}`}
+      className={`z-20 w-full flex items-center justify-between gap-1.5 sm:gap-2 shrink-0 min-h-[44px] ${className}`}
     >
       <div className="flex items-center gap-2 min-w-0 flex-1">
         {leftMode !== 'none' && (
@@ -42,7 +42,7 @@ export const TopBar: React.FC<TopBarProps> = ({
       </div>
 
       {rightContent && (
-        <div className="flex items-center justify-end gap-2 shrink-0 min-w-0">
+        <div className="flex items-center justify-end gap-1.5 sm:gap-2 shrink-0 min-w-0">
           {rightContent}
         </div>
       )}

@@ -55,10 +55,10 @@ export const SimulatorScreen: React.FC = () => {
   const toY = (val: number) => padT + plotH - (val / Math.max(1, maxWallet)) * plotH;
 
   return (
-    <div className="h-dvh w-screen bg-[#F2F2F4] flex safe-area-landscape gap-3 overflow-hidden">
+    <div className="h-dvh w-dvw bg-[#F2F2F4] flex portrait:flex-col-reverse landscape:flex-row safe-area-landscape gap-2.5 overflow-hidden">
       <NavRail activeTab="profile" />
 
-      <div className="flex-1 min-w-0 h-full flex flex-col gap-2.5 overflow-hidden">
+      <div className="flex-1 min-w-0 min-h-0 flex flex-col gap-2.5 overflow-hidden">
         <TopBar
           title="Economy simulator"
           leftMode="back"
@@ -67,16 +67,16 @@ export const SimulatorScreen: React.FC = () => {
             navigate('settings');
           }}
           rightContent={
-            <div className="flex items-center gap-2">
+            <div className="flex items-center gap-1.5 sm:gap-2">
               {output.warnings.length > 0 ? (
                 <Chip variant="accent">
                   <AlertTriangle className="w-3.5 h-3.5" strokeWidth={1.75} />
-                  Pacing warning
+                  <span className="hidden sm:inline">Pacing </span>warning
                 </Chip>
               ) : (
                 <Chip variant="neutral">
                   <CheckCircle2 className="w-3.5 h-3.5 text-[#F05A1A]" strokeWidth={1.75} />
-                  Pacing OK
+                  <span className="hidden sm:inline">Pacing </span>OK
                 </Chip>
               )}
               <Chip variant="neutral" className="bg-white border border-[#ECECEE]">
@@ -87,9 +87,9 @@ export const SimulatorScreen: React.FC = () => {
           }
         />
 
-        <div className="flex-1 min-h-0 grid grid-cols-12 gap-3 overflow-hidden">
+        <div className="flex-1 min-h-0 flex portrait:flex-col portrait:overflow-y-auto landscape:grid landscape:grid-cols-12 landscape:overflow-hidden gap-2.5 custom-scroll">
           {/* Left: Controls + SVG Chart */}
-          <div className="col-span-6 h-full min-h-0 flex flex-col gap-2.5">
+          <div className="landscape:col-span-6 landscape:h-full portrait:shrink-0 min-h-0 flex flex-col gap-2.5">
             <Card padding="sm" className="flex items-center justify-between gap-2.5 shrink-0 flex-wrap">
               <div className="flex items-center gap-2">
                 <span className="text-[12px] font-medium text-[#8A8A8E]">Players:</span>
@@ -134,7 +134,7 @@ export const SimulatorScreen: React.FC = () => {
               </div>
             </Card>
 
-            <Card padding="sm" className="flex-1 min-h-0 flex flex-col justify-between gap-2">
+            <Card padding="sm" className="landscape:flex-1 portrait:min-h-[220px] min-h-0 flex flex-col justify-between gap-2">
               <div className="flex items-center justify-between gap-2 shrink-0">
                 <h2 className="text-[14px] font-semibold text-[#111111]">Wallet curve</h2>
                 <div className="flex items-center gap-2 p-1 rounded-full bg-[#F4F4F6]">
@@ -238,7 +238,7 @@ export const SimulatorScreen: React.FC = () => {
           </div>
 
           {/* Right: Cohort Table scrolling inside its own panel */}
-          <Card padding="none" className="col-span-6 h-full min-h-0 flex flex-col overflow-hidden">
+          <Card padding="none" className="landscape:col-span-6 landscape:h-full portrait:shrink-0 portrait:max-h-[340px] min-h-0 flex flex-col overflow-hidden">
             <div className="px-3.5 py-2.5 border-b border-[#ECECEE] flex items-center justify-between shrink-0">
               <h2 className="text-[14px] font-semibold text-[#111111]">Cohort pacing table</h2>
               <span className="text-[12px] text-[#8A8A8E]">Days to unlock</span>
@@ -250,7 +250,7 @@ export const SimulatorScreen: React.FC = () => {
               </div>
             )}
 
-            <div className="flex-1 min-h-0 overflow-y-auto custom-scroll">
+            <div className="flex-1 min-h-0 overflow-auto custom-scroll">
               <table className="w-full text-left border-collapse text-[12px]">
                 <thead className="sticky top-0 bg-[#FAFAFB] z-10">
                   <tr className="border-b border-[#ECECEE] text-[#8A8A8E]">

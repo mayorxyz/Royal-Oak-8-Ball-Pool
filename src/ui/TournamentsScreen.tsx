@@ -88,10 +88,10 @@ export const TournamentsScreen: React.FC = () => {
   };
 
   return (
-    <div className="h-dvh w-screen bg-[#F2F2F4] flex safe-area-landscape gap-2 overflow-hidden">
+    <div className="h-dvh w-dvw bg-[#F2F2F4] flex portrait:flex-col-reverse landscape:flex-row safe-area-landscape gap-2 overflow-hidden">
       <NavRail activeTab="play" />
 
-      <div className="flex-1 min-w-0 h-full flex flex-col gap-2 overflow-hidden">
+      <div className="flex-1 min-w-0 min-h-0 flex flex-col gap-2 overflow-hidden">
         <TopBar
           title="Tournaments"
           leftMode="back"
@@ -100,7 +100,7 @@ export const TournamentsScreen: React.FC = () => {
             navigate('menu');
           }}
           rightContent={
-            <div className="flex items-center gap-2">
+            <div className="flex items-center gap-1.5 sm:gap-2">
               <Chip
                 variant="neutral"
                 className="py-1.5 px-2.5 rounded-full bg-white border border-[#ECECEE]"
@@ -122,8 +122,8 @@ export const TournamentsScreen: React.FC = () => {
           }
         />
 
-        {/* Dedicated Tab Switcher Bar (prevents TopBar overflow at 640px) */}
-        <div className="shrink-0 flex items-center justify-between gap-2">
+        {/* Dedicated Tab Switcher Bar */}
+        <div className="shrink-0 flex items-center justify-between gap-2 overflow-x-auto no-scrollbar">
           <div className="flex items-center gap-1 p-1 rounded-full bg-white border border-[#ECECEE] shadow-soft">
             {(
               [
@@ -139,7 +139,7 @@ export const TournamentsScreen: React.FC = () => {
                   soundEngine.playUiTap();
                   setTab(item.id);
                 }}
-                className={`hit-expand min-h-[36px] px-3 rounded-full text-[12px] font-semibold cursor-pointer transition-colors whitespace-nowrap ${
+                className={`hit-expand min-h-[38px] px-3 rounded-full text-[12px] font-semibold cursor-pointer transition-colors whitespace-nowrap ${
                   tab === item.id
                     ? 'bg-[#111111] text-white'
                     : 'text-[#8A8A8E] hover:text-[#111111]'
@@ -156,7 +156,7 @@ export const TournamentsScreen: React.FC = () => {
           <div className="flex-1 min-h-0 flex flex-col gap-2 overflow-hidden">
             {activeBracket && activeTourn && (
               <div
-                className="shrink-0 rounded-[18px] px-3.5 py-2 text-white flex items-center justify-between gap-2.5 shadow-soft"
+                className="shrink-0 rounded-[18px] px-3.5 py-2.5 text-white flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 shadow-soft"
                 style={{ background: activeTourn.theme.arenaBackground }}
               >
                 <div className="min-w-0 flex items-center gap-2.5">
@@ -185,7 +185,7 @@ export const TournamentsScreen: React.FC = () => {
                   </div>
                 </div>
 
-                <div className="flex items-center gap-2 shrink-0">
+                <div className="grid grid-cols-2 sm:flex items-center gap-2 shrink-0">
                   <Button
                     variant="secondary"
                     onClick={() => {
@@ -211,7 +211,7 @@ export const TournamentsScreen: React.FC = () => {
             )}
 
             <div className="flex-1 min-h-0 overflow-y-auto custom-scroll pr-1">
-              <div className="grid grid-cols-2 lg:grid-cols-3 gap-2.5 pb-2">
+              <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2.5 pb-2">
                 {TOURNAMENTS.map((tourn) => {
                   const unlocked = prog.isTournamentUnlocked(tourn.id);
                   const wins = prog.tournaments.winsByTournamentId[tourn.id] ?? 0;
@@ -272,7 +272,7 @@ export const TournamentsScreen: React.FC = () => {
                           )}
                         </div>
 
-                        {/* Metadata & Felt swatch (clean inline typography, no pill spam) */}
+                        {/* Metadata & Felt swatch */}
                         <div className="space-y-1.5 px-0.5">
                           <div className="flex items-center justify-between gap-2 text-[12px]">
                             <span className="inline-flex items-center gap-1.5 text-[#111111] font-medium truncate">
@@ -399,7 +399,7 @@ export const TournamentsScreen: React.FC = () => {
               <>
                 {/* Top Match Status Strip */}
                 <div
-                  className="shrink-0 rounded-[18px] px-4 py-3 text-white flex items-center justify-between gap-3 shadow-soft"
+                  className="shrink-0 rounded-[18px] px-3.5 py-2.5 text-white flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 shadow-soft"
                   style={{ background: activeTourn.theme.arenaBackground }}
                 >
                   <div className="flex items-center gap-3 min-w-0">
@@ -407,7 +407,7 @@ export const TournamentsScreen: React.FC = () => {
                       motif={activeTourn.theme.trophyPalette.motif}
                       primary={activeTourn.theme.trophyPalette.primary}
                       secondary={activeTourn.theme.trophyPalette.secondary}
-                      size={48}
+                      size={44}
                       className="shrink-0"
                     />
                     <div className="min-w-0">
@@ -416,7 +416,7 @@ export const TournamentsScreen: React.FC = () => {
                         {activeTourn.winnerPrize.toLocaleString()} Coins
                       </div>
                       {activeBracket.status === 'active' && currentMatchSummary(activeBracket, activeTourn) ? (
-                        <div className="text-[15px] font-bold truncate">
+                        <div className="text-[14px] sm:text-[15px] font-bold truncate">
                           {getRoundLabel(activeBracket.totalRounds, activeBracket.currentRoundIndex)}:{' '}
                           {currentOpponent
                             ? `You vs ${currentOpponent.name} (Rating ${currentOpponent.rating} · ${formatStyleLabel(
@@ -425,7 +425,7 @@ export const TournamentsScreen: React.FC = () => {
                             : 'Match Ready'}
                         </div>
                       ) : (
-                        <div className="text-[15px] font-bold truncate">
+                        <div className="text-[14px] sm:text-[15px] font-bold truncate">
                           {activeBracket.lastSummaryMessage ??
                             (activeBracket.status === 'champion'
                               ? 'Tournament Champion!'
@@ -444,7 +444,7 @@ export const TournamentsScreen: React.FC = () => {
                     </div>
                   </div>
 
-                  <div className="flex items-center gap-2 shrink-0">
+                  <div className="grid grid-cols-2 sm:flex items-center gap-2 shrink-0">
                     {activeBracket.status === 'active' ? (
                       <>
                         <Button
@@ -559,7 +559,7 @@ export const TournamentsScreen: React.FC = () => {
         {/* TROPHY CABINET VIEW */}
         {tab === 'cabinet' && (
           <div className="flex-1 min-h-0 overflow-y-auto custom-scroll pr-1">
-            <div className="grid grid-cols-2 lg:grid-cols-3 gap-2.5 pb-2">
+            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2.5 pb-2">
               {TOURNAMENTS.map((tourn) => {
                 const trophy = prog.tournaments.trophies.find(
                   (tr) => tr.tournamentId === tourn.id

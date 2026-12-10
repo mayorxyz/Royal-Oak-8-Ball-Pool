@@ -85,7 +85,7 @@ export const TourMapScreen: React.FC = () => {
   };
 
   return (
-    <div className="h-dvh w-screen bg-[#F2F2F4] flex flex-col safe-area-landscape gap-2 h-compact:gap-1.5 overflow-hidden">
+    <div className="h-dvh w-dvw bg-[#F2F2F4] flex flex-col safe-area-landscape gap-2 h-compact:gap-1.5 overflow-hidden">
       <TopBar
         title="Tours"
         leftMode="back"
@@ -94,9 +94,9 @@ export const TourMapScreen: React.FC = () => {
           navigate('menu');
         }}
         rightContent={
-          <div className="flex items-center gap-2">
+          <div className="flex items-center gap-1.5">
             {/* Tour Switcher */}
-            <div className="flex items-center gap-1 p-1 rounded-full bg-white border border-[#ECECEE]">
+            <div className="flex items-center gap-0.5 sm:gap-1 p-1 rounded-full bg-white border border-[#ECECEE]">
               {(['eightBall', 'nineBall'] as TourId[]).map((tid) => {
                 const active = tourId === tid;
                 const locked = tid === 'nineBall' && !nineBallUnlocked;
@@ -108,7 +108,7 @@ export const TourMapScreen: React.FC = () => {
                       soundEngine.playUiTap();
                       setSelectedMapTourId(tid);
                     }}
-                    className={`hit-expand min-h-[36px] px-3 rounded-full text-[12px] font-semibold inline-flex items-center gap-1 cursor-pointer transition-colors ${
+                    className={`hit-expand min-h-[36px] px-2.5 sm:px-3 rounded-full text-[12px] font-semibold inline-flex items-center gap-1 cursor-pointer transition-colors whitespace-nowrap ${
                       active
                         ? 'bg-[#111111] text-white'
                         : 'text-[#8A8A8E] hover:text-[#111111]'
@@ -123,14 +123,17 @@ export const TourMapScreen: React.FC = () => {
 
             <Chip
               variant="neutral"
-              className="py-1.5 px-2.5 rounded-full bg-white border border-[#ECECEE]"
+              className="py-1.5 px-2 sm:px-2.5 rounded-full bg-white border border-[#ECECEE]"
             >
               <Star className="w-3.5 h-3.5 text-[#F05A1A] fill-[#F05A1A]" strokeWidth={1.75} />
-              <span className="font-num font-semibold text-[12px]">{totalStars}/300</span>
+              <span className="font-num font-semibold text-[12px]">
+                {totalStars}
+                <span className="hidden sm:inline">/300</span>
+              </span>
             </Chip>
             <Chip
               variant="neutral"
-              className="py-1.5 px-2.5 rounded-full bg-white border border-[#ECECEE]"
+              className="py-1.5 px-2 sm:px-2.5 rounded-full bg-white border border-[#ECECEE]"
             >
               <Coins className="w-3.5 h-3.5 text-[#F05A1A]" strokeWidth={1.75} />
               <span className="font-num font-semibold text-[12px]">{prog.coins}</span>
@@ -142,7 +145,7 @@ export const TourMapScreen: React.FC = () => {
       {/* Top Horizontal Strip of 10 Worlds */}
       <div
         {...worldStripSwipeGuard}
-        className="shrink-0 overflow-x-auto custom-scroll pb-0.5"
+        className="shrink-0 overflow-x-auto no-scrollbar pb-0.5"
       >
         <div className="flex items-stretch gap-2 min-w-max">
           {mode.worlds.map((w) => (
@@ -162,8 +165,8 @@ export const TourMapScreen: React.FC = () => {
         </div>
       </div>
 
-      {/* Bottom Split: 10-Stage Horizontal Path + Right Stage Details Panel */}
-      <div className="flex-1 min-h-0 flex gap-2 overflow-hidden">
+      {/* Bottom Split: 10-Stage Path + Stage Details Panel (Stacks vertically in portrait) */}
+      <div className="flex-1 min-h-0 flex portrait:flex-col portrait:overflow-y-auto landscape:flex-row landscape:overflow-hidden custom-scroll gap-2">
         <WorldStagePath
           world={selectedWorld}
           stages={worldStages}

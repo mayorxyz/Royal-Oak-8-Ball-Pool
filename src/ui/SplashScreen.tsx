@@ -45,7 +45,7 @@ export const SplashScreen: React.FC = () => {
   });
 
   return (
-    <div className="h-dvh w-screen bg-[#F2F2F4] flex items-center justify-center safe-area-landscape overflow-hidden">
+    <div className="h-dvh w-dvw bg-[#F2F2F4] flex items-center justify-center safe-area-landscape overflow-hidden">
       <div className="w-full max-w-md flex flex-col items-center text-center gap-4 h-compact:gap-3 animate-card-enter">
         {/* Centered Dark Logo Emblem */}
         <div className="w-full bg-[#111111] text-white rounded-[24px] px-6 py-6 h-compact:py-4 flex flex-col items-center">
@@ -77,7 +77,7 @@ export const SplashScreen: React.FC = () => {
           variant="primary"
           icon={<Play className="w-5 h-5" strokeWidth={1.75} />}
           onClick={handleEnter}
-          className="min-w-[220px] min-h-[44px]"
+          className="w-full sm:w-auto min-w-[220px] min-h-[46px]"
         >
           Enter billiards hall
         </Button>

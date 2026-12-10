@@ -112,9 +112,9 @@ export const MatchLoadingScreen: React.FC = () => {
   ];
 
   return (
-    <div className="h-dvh w-screen bg-[#F2F2F4] flex items-center justify-center safe-area-landscape overflow-hidden">
-      <div className="w-full max-w-3xl max-h-[calc(100dvh-20px)] overflow-y-auto custom-scroll grid grid-cols-12 gap-3 sm:gap-4 items-stretch">
-        <div className="col-span-5 flex flex-col justify-center">
+    <div className="h-dvh w-dvw bg-[#F2F2F4] flex items-center justify-center safe-area-landscape overflow-hidden">
+      <div className="w-full max-w-3xl max-h-[calc(100dvh-20px)] overflow-y-auto custom-scroll grid grid-cols-1 sm:grid-cols-12 gap-3 sm:gap-4 items-stretch">
+        <div className="sm:col-span-5 flex flex-col justify-center">
           <ProgressCard
             title="Preparing table"
             subtitle={
@@ -126,7 +126,7 @@ export const MatchLoadingScreen: React.FC = () => {
           />
         </div>
 
-        <div className="col-span-7 flex flex-col justify-center gap-3">
+        <div className="sm:col-span-7 flex flex-col justify-center gap-3">
           <Card className="space-y-2.5">
             <h3 className="text-[15px] font-semibold text-[#111111]">Table checklist</h3>
 

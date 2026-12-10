@@ -2,28 +2,35 @@ import React, { useEffect, useRef, useState } from 'react';
 
 interface PowerSliderProps {
   disabled?: boolean;
+  orientation?: 'vertical' | 'horizontal';
   onPowerChange: (power: number) => void;
   onReleaseShot: (power: number) => void;
 }
 
 export const PowerSlider: React.FC<PowerSliderProps> = ({
   disabled,
+  orientation = 'vertical',
   onPowerChange,
   onReleaseShot,
 }) => {
   const trackRef = useRef<HTMLDivElement | null>(null);
-  const startYRef = useRef<number>(0);
+  const startCoordRef = useRef<number>(0);
   const activeRef = useRef<boolean>(false);
   const pullRatioRef = useRef<number>(0);
   const [pullRatio, setPullRatio] = useState(0);
   const [active, setActive] = useState(false);
 
-  const computeRatio = (clientY: number) => {
+  const computeRatio = (clientX: number, clientY: number) => {
     const el = trackRef.current;
     if (!el) return 0;
     const rect = el.getBoundingClientRect();
+    if (orientation === 'horizontal') {
+      const usable = Math.max(80, rect.width - 52);
+      const delta = Math.max(0, clientX - startCoordRef.current);
+      return Math.max(0, Math.min(1, delta / usable));
+    }
     const usable = Math.max(64, rect.height - 44);
-    const delta = Math.max(0, clientY - startYRef.current);
+    const delta = Math.max(0, clientY - startCoordRef.current);
     return Math.max(0, Math.min(1, delta / usable));
   };
 
@@ -43,7 +50,7 @@ export const PowerSlider: React.FC<PowerSliderProps> = ({
   useEffect(() => {
     const onWinMove = (e: PointerEvent) => {
       if (!activeRef.current) return;
-      const r = computeRatio(e.clientY);
+      const r = computeRatio(e.clientX, e.clientY);
       pullRatioRef.current = r;
       setPullRatio(r);
       onPowerChange(r);
@@ -71,10 +78,13 @@ export const PowerSlider: React.FC<PowerSliderProps> = ({
       // Fallback window listeners handle release
     }
     const rect = e.currentTarget.getBoundingClientRect();
-    startYRef.current = Math.min(e.clientY, rect.top + 28);
+    startCoordRef.current =
+      orientation === 'horizontal'
+        ? Math.min(e.clientX, rect.left + 32)
+        : Math.min(e.clientY, rect.top + 28);
     activeRef.current = true;
     setActive(true);
-    const r = computeRatio(e.clientY);
+    const r = computeRatio(e.clientX, e.clientY);
     pullRatioRef.current = r;
     setPullRatio(r);
     onPowerChange(r);
@@ -82,6 +92,73 @@ export const PowerSlider: React.FC<PowerSliderProps> = ({
 
   const pct = Math.round(pullRatio * 100);
   const isCancelZone = active && pullRatio < 0.06;
+
+  if (orientation === 'horizontal') {
+    return (
+      <div className="w-full flex items-center gap-2.5 select-none touch-none-canvas">
+        <span className="w-14 shrink-0 text-[12px] font-num font-semibold text-[#111111] text-center leading-none">
+          {active ? (isCancelZone ? 'Cancel' : `${pct}%`) : 'Power'}
+        </span>
+
+        <div
+          ref={trackRef}
+          onPointerDown={handlePointerDown}
+          onPointerMove={(e) => {
+            e.stopPropagation();
+            if (!activeRef.current || disabled) return;
+            const r = computeRatio(e.clientX, e.clientY);
+            pullRatioRef.current = r;
+            setPullRatio(r);
+            onPowerChange(r);
+          }}
+          onPointerUp={(e) => {
+            e.stopPropagation();
+            finishDrag(false);
+          }}
+          onPointerCancel={(e) => {
+            e.stopPropagation();
+            finishDrag(true);
+          }}
+          className={`relative flex-1 h-12 rounded-[16px] border transition-colors touch-none-canvas shadow-soft ${
+            disabled
+              ? 'bg-white/60 border-[#ECECEE] opacity-45 cursor-not-allowed'
+              : 'bg-white border-[#ECECEE] hover:border-[#111111] cursor-ew-resize'
+          }`}
+        >
+          <div
+            className="absolute top-1.5 bottom-1.5 left-2 rounded-[10px] bg-[#F05A1A] pointer-events-none transition-[width] duration-75"
+            style={{
+              width: `${Math.max(0, pullRatio * 84)}%`,
+            }}
+          />
+
+          <div className="absolute inset-y-2.5 left-6 right-6 flex items-center justify-between pointer-events-none">
+            {[0, 1, 2, 3, 4, 5].map((idx) => (
+              <div key={idx} className="w-px h-full bg-[#ECECEE]" />
+            ))}
+          </div>
+
+          {!active && (
+            <div className="absolute inset-0 flex items-center justify-center pl-8 pointer-events-none">
+              <span className="text-[12px] font-medium text-[#8A8A8E]">
+                Slide right &amp; release to shoot
+              </span>
+            </div>
+          )}
+
+          <div
+            className="absolute top-1 bottom-1 w-10 rounded-[12px] bg-[#111111] flex items-center justify-center gap-1 pointer-events-none"
+            style={{
+              left: `calc(${pullRatio * 80}% + 4px)`,
+            }}
+          >
+            <div className="h-4 w-0.5 bg-white/85 rounded-full" />
+            <div className="h-4 w-0.5 bg-white/85 rounded-full" />
+          </div>
+        </div>
+      </div>
+    );
+  }
 
   return (
     <div className="h-full w-11 flex flex-col items-center gap-1 select-none py-0.5 touch-none-canvas">
@@ -95,7 +172,7 @@ export const PowerSlider: React.FC<PowerSliderProps> = ({
         onPointerMove={(e) => {
           e.stopPropagation();
           if (!activeRef.current || disabled) return;
-          const r = computeRatio(e.clientY);
+          const r = computeRatio(e.clientX, e.clientY);
           pullRatioRef.current = r;
           setPullRatio(r);
           onPowerChange(r);
@@ -108,7 +185,7 @@ export const PowerSlider: React.FC<PowerSliderProps> = ({
           e.stopPropagation();
           finishDrag(true);
         }}
-        className={`relative w-10 flex-1 min-h-[120px] rounded-[16px] border transition-colors touch-none-canvas shadow-soft ${
+        className={`relative w-10 flex-1 min-h-[110px] rounded-[16px] border transition-colors touch-none-canvas shadow-soft ${
           disabled
             ? 'bg-white/60 border-[#ECECEE] opacity-45 cursor-not-allowed'
             : 'bg-white border-[#ECECEE] hover:border-[#111111] cursor-ns-resize'

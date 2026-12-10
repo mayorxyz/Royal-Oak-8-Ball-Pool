@@ -121,13 +121,13 @@ export const ChallengesScreen: React.FC = () => {
   const resetStageTilt = () => setStageTilt({ rx: 0, ry: 0, active: false });
 
   return (
-    <div className="h-dvh w-screen bg-gradient-to-b from-[#EAECEF] to-[#DDE0E7] flex safe-area-landscape gap-2.5 overflow-hidden p-2">
+    <div className="h-dvh w-dvw bg-gradient-to-b from-[#EAECEF] to-[#DDE0E7] flex portrait:flex-col-reverse landscape:flex-row safe-area-landscape gap-2 overflow-hidden">
       <NavRail activeTab="play" />
 
-      <div className="flex-1 min-w-0 h-full flex flex-col gap-2.5 overflow-hidden">
+      <div className="flex-1 min-w-0 min-h-0 flex flex-col gap-2 overflow-hidden">
         {/* Top Bar with Back, Title & Live Stats */}
-        <header className="flex items-center justify-between gap-2 px-1 shrink-0">
-          <div className="flex items-center gap-2.5 min-w-0">
+        <header className="flex items-center justify-between gap-2 px-0.5 shrink-0">
+          <div className="flex items-center gap-2 min-w-0">
             <button
               type="button"
               aria-label="Back to menu"
@@ -135,28 +135,29 @@ export const ChallengesScreen: React.FC = () => {
                 soundEngine.playUiTap();
                 navigate('menu');
               }}
-              className="press-feedback w-10 h-10 rounded-full bg-white border border-[#E2E2E8] text-[#111111] flex items-center justify-center cursor-pointer shadow-[0_3px_8px_rgba(0,0,0,0.07),inset_0_1px_0_#fff] shrink-0"
+              className="press-feedback w-11 h-11 rounded-full bg-white border border-[#E2E2E8] text-[#111111] flex items-center justify-center cursor-pointer shadow-[0_3px_8px_rgba(0,0,0,0.07),inset_0_1px_0_#fff] shrink-0"
             >
-              <ChevronLeft className="w-4 h-4" strokeWidth={2.2} />
+              <ChevronLeft className="w-5 h-5" strokeWidth={2.2} />
             </button>
             <div className="min-w-0">
-              <h1 className="text-[clamp(16px,2.2dvw,20px)] font-bold text-[#111111] tracking-tight leading-none">
+              <h1 className="text-[clamp(16px,2.2dvw,20px)] font-bold text-[#111111] tracking-tight leading-none truncate">
                 Challenges
               </h1>
-              <p className="text-[12px] text-[#78787E] mt-1 leading-none truncate">
+              <p className="hidden sm:block text-[12px] text-[#78787E] mt-1 leading-none truncate">
                 Precision shots, banks &amp; trick setups
               </p>
             </div>
           </div>
 
-          <div className="flex items-center gap-2 shrink-0">
+          <div className="flex items-center gap-1.5 shrink-0">
             <Chip
               variant="neutral"
               className="py-1.5 px-2.5 rounded-full bg-white border border-[#E2E2E8] shadow-[0_2px_6px_rgba(0,0,0,0.05)]"
             >
               <Flame className="w-3.5 h-3.5 text-[#F05A1A]" strokeWidth={1.85} />
               <span className="font-num font-semibold text-[12px]">
-                Cleared {prog.challengeProgress.completedCount}
+                <span className="hidden sm:inline">Cleared </span>
+                {prog.challengeProgress.completedCount}
               </span>
             </Chip>
             <Chip
@@ -170,16 +171,16 @@ export const ChallengesScreen: React.FC = () => {
         </header>
 
         {/* Main Split Workspace: Left 3D Table Stage + Right Mission Brief */}
-        <div className="flex-1 min-h-0 grid grid-cols-12 gap-2.5 overflow-hidden">
-          {/* Left Stage (7 cols) */}
-          <div className="col-span-7 h-full min-h-0 flex flex-col gap-2 overflow-hidden">
+        <div className="flex-1 min-h-0 flex portrait:flex-col portrait:overflow-y-auto landscape:grid landscape:grid-cols-12 landscape:overflow-hidden gap-2.5 custom-scroll">
+          {/* Left Stage (7 cols in landscape, full width on portrait) */}
+          <div className="landscape:col-span-7 landscape:h-full portrait:shrink-0 min-h-0 flex flex-col gap-2 landscape:overflow-hidden">
             <div
               onPointerMove={handleStagePointerMove}
               onPointerLeave={resetStageTilt}
               style={{
                 transform: `perspective(1100px) rotateX(${stageTilt.rx}deg) rotateY(${stageTilt.ry}deg)`,
               }}
-              className="flex-1 min-h-0 rounded-[22px] bg-gradient-to-br from-[#23252C] via-[#15161B] to-[#0D0E11] p-3 border border-white/15 shadow-[0_16px_32px_-12px_rgba(17,17,17,0.35),inset_0_1px_1px_rgba(255,255,255,0.18)] flex flex-col justify-between gap-2 overflow-hidden transition-transform duration-200 ease-out will-change-transform"
+              className="landscape:flex-1 min-h-0 rounded-[22px] bg-gradient-to-br from-[#23252C] via-[#15161B] to-[#0D0E11] p-2.5 sm:p-3 border border-white/15 shadow-[0_16px_32px_-12px_rgba(17,17,17,0.35),inset_0_1px_1px_rgba(255,255,255,0.18)] flex flex-col justify-between gap-2 overflow-hidden transition-transform duration-200 ease-out will-change-transform"
             >
               {/* Stage Header: Level Badge, Title & Step Controls */}
               <div className="flex items-center justify-between gap-2 shrink-0">
@@ -201,9 +202,9 @@ export const ChallengesScreen: React.FC = () => {
                       setSelectedLevel((l) => Math.max(1, l - 1));
                     }}
                     aria-label="Previous level"
-                    className="press-feedback w-9 h-9 rounded-full bg-white/10 hover:bg-white/15 border border-white/15 flex items-center justify-center text-white disabled:opacity-30 cursor-pointer transition-colors"
+                    className="press-feedback w-11 h-11 rounded-full bg-white/10 hover:bg-white/15 border border-white/15 flex items-center justify-center text-white disabled:opacity-30 cursor-pointer transition-colors"
                   >
-                    <ChevronLeft className="w-4 h-4" strokeWidth={2} />
+                    <ChevronLeft className="w-5 h-5" strokeWidth={2} />
                   </button>
                   <button
                     type="button"
@@ -213,9 +214,9 @@ export const ChallengesScreen: React.FC = () => {
                       setSelectedLevel((l) => Math.min(currentLevel, l + 1));
                     }}
                     aria-label="Next level"
-                    className="press-feedback w-9 h-9 rounded-full bg-white/10 hover:bg-white/15 border border-white/15 flex items-center justify-center text-white disabled:opacity-30 cursor-pointer transition-colors"
+                    className="press-feedback w-11 h-11 rounded-full bg-white/10 hover:bg-white/15 border border-white/15 flex items-center justify-center text-white disabled:opacity-30 cursor-pointer transition-colors"
                   >
-                    <ChevronRight className="w-4 h-4" strokeWidth={2} />
+                    <ChevronRight className="w-5 h-5" strokeWidth={2} />
                   </button>
                 </div>
               </div>
@@ -225,34 +226,34 @@ export const ChallengesScreen: React.FC = () => {
                 style={{
                   transform: stageTilt.active ? 'translateZ(12px)' : 'translateZ(0)',
                 }}
-                className="flex-1 min-h-0 rounded-[16px] bg-black/45 border border-white/10 p-1.5 flex items-center justify-center overflow-hidden shadow-[inset_0_2px_10px_rgba(0,0,0,0.65)] transition-transform duration-200"
+                className="landscape:flex-1 portrait:w-full portrait:aspect-[1.88/1] min-h-[150px] rounded-[16px] bg-black/45 border border-white/10 p-1.5 flex items-center justify-center overflow-hidden shadow-[inset_0_2px_10px_rgba(0,0,0,0.65)] transition-transform duration-200"
               >
                 <canvas ref={previewCanvasRef} className="w-full h-full block rounded-[12px]" />
               </div>
 
               {/* Stage Footer */}
-              <div className="flex items-center justify-between gap-2 text-[11px] text-white/65 shrink-0 px-0.5">
+              <div className="flex items-center justify-between gap-2 text-[12px] text-white/70 shrink-0 px-0.5">
                 <span className="inline-flex items-center gap-1 truncate">
-                  <Sparkles className="w-3 h-3 text-[#F05A1A] shrink-0" />
+                  <Sparkles className="w-3.5 h-3.5 text-[#F05A1A] shrink-0" />
                   Deterministic rack · Identical on retry
                 </span>
-                <span className="shrink-0 font-num font-semibold text-white/85">
+                <span className="shrink-0 font-num font-semibold text-white/90">
                   {unlockedTypes.length}/{MODES_CONFIG.challenges.typeOrder.length} types
                 </span>
               </div>
             </div>
 
             {/* Depth-Scaled Level Strip */}
-            <div className="rounded-[18px] bg-white/90 border border-white p-2 shadow-[0_8px_20px_-8px_rgba(17,17,17,0.12)] shrink-0">
-              <div className="flex items-center gap-1.5 overflow-x-auto custom-scroll py-0.5 px-1">
+            <div className="rounded-[18px] bg-white/90 border border-white p-1.5 shadow-[0_8px_20px_-8px_rgba(17,17,17,0.12)] shrink-0">
+              <div className="flex items-center gap-1.5 overflow-x-auto no-scrollbar py-0.5 px-1">
                 {availableLevels.map((lvl) => {
                   const active = lvl === selectedLevel;
                   const dist = Math.abs(lvl - selectedLevel);
                   const scaleClass = active
                     ? 'scale-100 opacity-100 z-10'
                     : dist === 1
-                    ? 'scale-[0.94] opacity-80'
-                    : 'scale-[0.9] opacity-65';
+                    ? 'scale-[0.95] opacity-85'
+                    : 'scale-[0.92] opacity-70';
 
                   return (
                     <button
@@ -265,7 +266,7 @@ export const ChallengesScreen: React.FC = () => {
                         soundEngine.playUiTap();
                         setSelectedLevel(lvl);
                       }}
-                      className={`shrink-0 h-8 px-3 rounded-full text-[12px] font-bold font-num cursor-pointer transition-all duration-200 will-change-transform border ${scaleClass} ${
+                      className={`hit-expand shrink-0 min-h-[40px] px-3.5 rounded-full text-[12px] font-bold font-num cursor-pointer transition-all duration-200 will-change-transform border ${scaleClass} ${
                         active
                           ? 'bg-[#111111] text-white border-[#F05A1A] ring-2 ring-[#F05A1A]/35 shadow-sm'
                           : 'bg-[#F4F4F7] text-[#111111] border-[#E5E5EC] hover:bg-white'
@@ -279,9 +280,9 @@ export const ChallengesScreen: React.FC = () => {
             </div>
           </div>
 
-          {/* Right Brief & Launch Panel (5 cols) */}
-          <aside className="col-span-5 h-full min-h-0 rounded-[22px] bg-gradient-to-b from-white via-[#FAFAFC] to-[#F2F3F7] border border-white/90 p-3.5 shadow-[0_16px_32px_-12px_rgba(17,17,17,0.14),inset_0_1px_1px_#fff] flex flex-col justify-between gap-2.5 overflow-hidden">
-            <div className="flex-1 min-h-0 overflow-y-auto custom-scroll space-y-3 pr-0.5">
+          {/* Right Brief & Launch Panel (5 cols in landscape, full width on portrait) */}
+          <aside className="landscape:col-span-5 landscape:h-full portrait:shrink-0 min-h-0 rounded-[22px] bg-gradient-to-b from-white via-[#FAFAFC] to-[#F2F3F7] border border-white/90 p-3.5 shadow-[0_16px_32px_-12px_rgba(17,17,17,0.14),inset_0_1px_1px_#fff] flex flex-col justify-between gap-2.5 landscape:overflow-hidden">
+            <div className="landscape:flex-1 min-h-0 landscape:overflow-y-auto custom-scroll space-y-2.5 pr-0.5">
               {/* Top Reward & Target Header */}
               <div className="flex items-center justify-between gap-2">
                 <div className="w-10 h-10 rounded-[13px] bg-gradient-to-br from-[#FFF3EC] to-[#FFE2D2] border border-[#F05A1A]/25 text-[#F05A1A] flex items-center justify-center shrink-0 shadow-[0_4px_10px_-3px_rgba(240,90,26,0.25)]">
@@ -294,7 +295,7 @@ export const ChallengesScreen: React.FC = () => {
 
               {/* Objective */}
               <div className="space-y-1">
-                <div className="text-[11px] font-bold uppercase tracking-wider text-[#8A8A8E]">
+                <div className="text-[12px] font-bold uppercase tracking-wider text-[#7A7A82]">
                   Level {selectedLevel} Objective
                 </div>
                 <h2 className="text-[clamp(15px,2dvw,19px)] font-bold text-[#111111] leading-snug">
@@ -305,7 +306,7 @@ export const ChallengesScreen: React.FC = () => {
               {/* Recessed Spec Box */}
               <div className="rounded-[16px] bg-[#F1F2F6] border border-[#E3E4EC] p-3 space-y-2 shadow-[inset_0_2px_5px_rgba(17,17,17,0.05)]">
                 <div className="flex items-center justify-between gap-2 text-[12px]">
-                  <span className="text-[#7A7A82] inline-flex items-center gap-1.5">
+                  <span className="text-[#7A7A82] inline-flex items-center gap-1.5 shrink-0">
                     <Shield className="w-3.5 h-3.5 text-[#55555E]" strokeWidth={1.85} />
                     Rules
                   </span>

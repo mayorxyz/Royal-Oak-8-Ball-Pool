@@ -39,7 +39,7 @@ export const Modal: React.FC<ModalProps> = ({
         className={`w-full ${maxWidthClass} max-w-[calc(100dvw-20px)] max-h-[calc(100dvh-20px)] rounded-[20px] bg-white border border-[#ECECEE] shadow-soft flex flex-col overflow-hidden animate-card-enter`}
         onClick={(e) => e.stopPropagation()}
       >
-        <div className="shrink-0 px-4 py-3 border-b border-[#ECECEE] flex items-center justify-between gap-2.5">
+        <div className="shrink-0 px-3.5 sm:px-4 py-2.5 sm:py-3 border-b border-[#ECECEE] flex items-center justify-between gap-2.5">
           <div className="min-w-0 flex-1">
             {title && (
               <h2 className="text-[clamp(16px,2.2dvw,19px)] font-semibold text-[#111111] leading-tight truncate">
@@ -64,12 +64,12 @@ export const Modal: React.FC<ModalProps> = ({
           </div>
         </div>
 
-        <div className="flex-1 min-h-0 overflow-y-auto custom-scroll p-4 space-y-3">
+        <div className="flex-1 min-h-0 overflow-y-auto custom-scroll p-3.5 sm:p-4 space-y-3">
           {children}
         </div>
 
         {footer && (
-          <div className="shrink-0 px-4 py-3 border-t border-[#ECECEE] bg-white">
+          <div className="shrink-0 px-3.5 sm:px-4 py-2.5 sm:py-3 border-t border-[#ECECEE] bg-white">
             {footer}
           </div>
         )}

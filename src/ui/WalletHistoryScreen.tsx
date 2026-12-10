@@ -37,10 +37,10 @@ export const WalletHistoryScreen: React.FC = () => {
   const practiceRemaining = useProgressionStore((s) => s.practiceRemainingToday);
 
   return (
-    <div className="h-dvh w-screen bg-[#F2F2F4] flex safe-area-landscape gap-3 overflow-hidden">
+    <div className="h-dvh w-dvw bg-[#F2F2F4] flex portrait:flex-col-reverse landscape:flex-row safe-area-landscape gap-2.5 overflow-hidden">
       <NavRail activeTab="profile" />
 
-      <div className="flex-1 min-w-0 h-full flex flex-col gap-2.5 overflow-hidden">
+      <div className="flex-1 min-w-0 min-h-0 flex flex-col gap-2.5 overflow-hidden">
         <TopBar
           title="Wallet history"
           leftMode="back"
@@ -49,32 +49,32 @@ export const WalletHistoryScreen: React.FC = () => {
             navigate('settings');
           }}
           rightContent={
-            <Chip variant="neutral" className="py-2 px-3 rounded-full bg-white border border-[#ECECEE]">
+            <Chip variant="neutral" className="py-1.5 px-3 rounded-full bg-white border border-[#ECECEE]">
               <Coins className="w-4 h-4 text-[#F05A1A]" strokeWidth={1.75} />
               <span className="font-num font-semibold text-[13px]">{coins}</span>
             </Chip>
           }
         />
 
-        <div className="flex-1 min-h-0 grid grid-cols-12 gap-3 overflow-hidden">
-          <div className="col-span-4 h-full min-h-0 overflow-y-auto custom-scroll pr-0.5 flex flex-col gap-2">
+        <div className="flex-1 min-h-0 flex portrait:flex-col portrait:overflow-y-auto landscape:grid landscape:grid-cols-12 landscape:overflow-hidden gap-2.5 custom-scroll">
+          <div className="landscape:col-span-4 landscape:h-full portrait:shrink-0 min-h-0 landscape:overflow-y-auto custom-scroll grid grid-cols-3 landscape:flex landscape:flex-col gap-2">
             <Card padding="sm" className="space-y-1">
-              <div className="text-[12px] text-[#8A8A8E]">Current balance</div>
-              <div className="text-[clamp(20px,3.2dvw,28px)] font-bold font-num text-[#111111]">{coins}</div>
+              <div className="text-[12px] text-[#8A8A8E] truncate">Balance</div>
+              <div className="text-[clamp(16px,3.2dvw,28px)] font-bold font-num text-[#111111] truncate">{coins}</div>
             </Card>
             <Card padding="sm" className="space-y-1">
-              <div className="text-[12px] text-[#8A8A8E]">Daily streak</div>
-              <div className="text-[clamp(18px,2.8dvw,24px)] font-bold font-num text-[#F05A1A]">{dailyStreak}d</div>
+              <div className="text-[12px] text-[#8A8A8E] truncate">Streak</div>
+              <div className="text-[clamp(16px,2.8dvw,24px)] font-bold font-num text-[#F05A1A]">{dailyStreak}d</div>
             </Card>
             <Card padding="sm" className="space-y-1">
-              <div className="text-[12px] text-[#8A8A8E]">Practice cap today</div>
-              <div className="text-[clamp(18px,2.8dvw,24px)] font-bold font-num text-[#111111]">
+              <div className="text-[12px] text-[#8A8A8E] truncate">Practice cap</div>
+              <div className="text-[clamp(16px,2.8dvw,24px)] font-bold font-num text-[#111111]">
                 {practiceRemaining}/{ECONOMY_CONFIG.practiceDailyCap}
               </div>
             </Card>
           </div>
 
-          <Card padding="none" className="col-span-8 h-full min-h-0 flex flex-col overflow-hidden">
+          <Card padding="none" className="landscape:col-span-8 landscape:h-full portrait:flex-1 portrait:min-h-[260px] min-h-0 flex flex-col overflow-hidden">
             <div className="px-4 py-3 border-b border-[#ECECEE] flex items-center justify-between shrink-0">
               <h2 className="text-[15px] font-semibold text-[#111111]">Recent transactions</h2>
               <span className="text-[12px] font-num text-[#8A8A8E]">

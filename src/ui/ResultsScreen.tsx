@@ -83,7 +83,7 @@ export const ResultsScreen: React.FC = () => {
       : 0;
 
   return (
-    <div className="h-dvh w-screen bg-[#F2F2F4] flex flex-col safe-area-landscape gap-2.5 overflow-hidden">
+    <div className="h-dvh w-dvw bg-[#F2F2F4] flex flex-col safe-area-landscape gap-2.5 overflow-hidden">
       <TopBar
         title={resultSummary.title}
         leftMode="back"
@@ -95,10 +95,10 @@ export const ResultsScreen: React.FC = () => {
         }
       />
 
-      <div className="flex-1 min-h-0 grid grid-cols-12 gap-3 overflow-hidden max-w-5xl w-full mx-auto">
-        <div className="col-span-5 h-full min-h-0 flex flex-col justify-between gap-2.5 overflow-hidden">
-          <Card className="flex-1 min-h-0 flex flex-col justify-between gap-2.5 overflow-hidden">
-            <div className="flex-1 min-h-0 overflow-y-auto custom-scroll pr-0.5 space-y-2">
+      <div className="flex-1 min-h-0 flex portrait:flex-col portrait:overflow-y-auto landscape:grid landscape:grid-cols-12 landscape:overflow-hidden gap-2.5 max-w-5xl w-full mx-auto custom-scroll">
+        <div className="landscape:col-span-5 landscape:h-full portrait:shrink-0 min-h-0 flex flex-col justify-between gap-2.5 landscape:overflow-hidden">
+          <Card className="landscape:flex-1 min-h-0 flex flex-col justify-between gap-2.5 landscape:overflow-hidden">
+            <div className="landscape:flex-1 min-h-0 landscape:overflow-y-auto custom-scroll pr-0.5 space-y-2">
               <div className="flex items-center justify-between gap-2">
                 <Chip variant={resultSummary.won ? 'accent' : 'neutral'}>
                   {isTournament
@@ -231,8 +231,8 @@ export const ResultsScreen: React.FC = () => {
           </Card>
         </div>
 
-        <div className="col-span-7 h-full min-h-0 flex flex-col gap-2.5 overflow-hidden">
-          <Card padding="none" className="flex-1 min-h-0 flex flex-col overflow-hidden">
+        <div className="landscape:col-span-7 landscape:h-full portrait:shrink-0 min-h-0 flex flex-col gap-2.5 landscape:overflow-hidden">
+          <Card padding="none" className="landscape:flex-1 min-h-0 flex flex-col overflow-hidden">
             <div className="px-4 py-2.5 border-b border-[#ECECEE] flex items-center justify-between shrink-0">
               <h2 className="text-[14px] font-semibold text-[#111111]">Coin breakdown</h2>
               <span
@@ -244,7 +244,7 @@ export const ResultsScreen: React.FC = () => {
               </span>
             </div>
 
-            <div className="flex-1 min-h-0 overflow-y-auto custom-scroll divide-y divide-[#ECECEE]">
+            <div className="landscape:flex-1 min-h-0 landscape:overflow-y-auto custom-scroll divide-y divide-[#ECECEE]">
               <div className="px-4 py-2.5 flex items-center justify-between text-[13px]">
                 <span className="text-[#8A8A8E]">Base reward</span>
                 <span className="font-semibold font-num text-[#111111]">
@@ -322,7 +322,7 @@ export const ResultsScreen: React.FC = () => {
             </div>
           </Card>
 
-          <div className="shrink-0 flex items-center justify-end gap-2.5">
+          <div className="shrink-0 grid grid-cols-2 sm:flex sm:items-center sm:justify-end gap-2.5">
             <Button
               variant="secondary"
               icon={<Home className="w-4 h-4" strokeWidth={1.75} />}

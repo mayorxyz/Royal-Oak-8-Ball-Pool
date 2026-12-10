@@ -93,9 +93,9 @@ export const StageDetailsPanel: React.FC<StageDetailsPanelProps> = ({
   return (
     <aside
       key={stage.id}
-      className="w-[clamp(215px,35dvw,310px)] shrink-0 h-full rounded-[22px] p-3 h-compact:p-2.5 flex flex-col justify-between gap-2 animate-panel-right overflow-hidden bg-gradient-to-b from-white via-[#FAFAFC] to-[#F1F2F6] border border-white/90 shadow-[0_18px_36px_-12px_rgba(17,17,17,0.16),0_4px_12px_-2px_rgba(17,17,17,0.06),inset_0_1px_1px_#ffffff]"
+      className="portrait:w-full portrait:h-auto landscape:w-[clamp(210px,33dvw,300px)] landscape:h-full shrink-0 rounded-[22px] p-3 h-compact:p-2.5 flex flex-col justify-between gap-2 animate-panel-right overflow-hidden bg-gradient-to-b from-white via-[#FAFAFC] to-[#F1F2F6] border border-white/90 shadow-[0_18px_36px_-12px_rgba(17,17,17,0.16),0_4px_12px_-2px_rgba(17,17,17,0.06),inset_0_1px_1px_#ffffff]"
     >
-      <div className="flex-1 min-h-0 overflow-y-auto custom-scroll space-y-2.5 h-compact:space-y-1.5 pr-0.5">
+      <div className="landscape:flex-1 landscape:min-h-0 landscape:overflow-y-auto custom-scroll space-y-2.5 h-compact:space-y-1.5 pr-0.5">
         {/* Top Stage Badge & 3D Popping Stars */}
         <div className="flex items-center justify-between gap-2">
           <Chip

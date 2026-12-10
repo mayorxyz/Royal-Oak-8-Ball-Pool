@@ -1,7 +1,10 @@
 @import "tailwindcss";
 @config "../tailwind.config.ts";
 
-@custom-variant h-compact (@media (max-height: 399px));
+@custom-variant portrait (@media (orientation: portrait));
+@custom-variant landscape (@media (orientation: landscape));
+@custom-variant w-compact (@media (max-width: 639px));
+@custom-variant h-compact (@media (orientation: landscape) and (max-height: 399px));
 @custom-variant h-regular (@media (min-height: 400px) and (max-height: 700px));
 @custom-variant h-large (@media (min-height: 701px));
 

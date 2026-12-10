@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect } from 'react';
 import { useGameStore } from './store/useGameStore';
 import { TourMapScreen } from './ui/TourMapScreen';
 import { ChampionshipScreen } from './ui/ChampionshipScreen';
@@ -20,7 +20,7 @@ import { StatsScreen } from './ui/StatsScreen';
 import { TournamentTrophyScreen } from './ui/TournamentTrophyScreen';
 import { TournamentsScreen } from './ui/TournamentsScreen';
 import { WalletHistoryScreen } from './ui/WalletHistoryScreen';
-import { ExitConfirmModal, RotateOverlay } from './ui/components';
+import { ExitConfirmModal } from './ui/components';
 import {
   exitNativeApp,
   handleFirstUserInteraction,
@@ -28,17 +28,10 @@ import {
   registerAndroidBackHandler,
 } from './utils/platform';
 
-function checkPortrait(): boolean {
-  if (typeof window === 'undefined') return false;
-  return window.innerHeight > window.innerWidth;
-}
-
 export default function App() {
   const screen = useGameStore((s) => s.screen);
   const exitConfirmOpen = useGameStore((s) => s.exitConfirmOpen);
   const setExitConfirmOpen = useGameStore((s) => s.setExitConfirmOpen);
-  const [isPortrait, setIsPortrait] = useState<boolean>(checkPortrait);
-  const autoPausedByPortraitRef = useRef(false);
 
   useEffect(() => {
     void initPlatformOnStart();
@@ -70,27 +63,9 @@ export default function App() {
   }, []);
 
   useEffect(() => {
-    const syncOrientation = () => {
-      const portrait = checkPortrait();
-      setIsPortrait(portrait);
-      const store = useGameStore.getState();
-      if (portrait) {
-        if (store.screen === 'game' && !store.paused) {
-          autoPausedByPortraitRef.current = true;
-          store.setPaused(true);
-        }
-      } else if (autoPausedByPortraitRef.current) {
-        autoPausedByPortraitRef.current = false;
-        if (store.screen === 'game' && !document.hidden) {
-          store.setPaused(false);
-        }
-      }
-    };
-
     const pauseOnBackground = () => {
       const store = useGameStore.getState();
       if (store.screen === 'game' && !store.paused) {
-        autoPausedByPortraitRef.current = false;
         store.setPaused(true);
       }
     };
@@ -101,14 +76,9 @@ export default function App() {
       }
     };
 
-    syncOrientation();
-    window.addEventListener('resize', syncOrientation);
-    window.addEventListener('orientationchange', syncOrientation);
     document.addEventListener('visibilitychange', onVisibilityChange);
     window.addEventListener('blur', pauseOnBackground);
     return () => {
-      window.removeEventListener('resize', syncOrientation);
-      window.removeEventListener('orientationchange', syncOrientation);
       document.removeEventListener('visibilitychange', onVisibilityChange);
       window.removeEventListener('blur', pauseOnBackground);
     };
@@ -173,8 +143,6 @@ export default function App() {
           void exitNativeApp();
         }}
       />
-
-      {isPortrait && <RotateOverlay />}
     </>
   );
 }
