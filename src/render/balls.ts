@@ -1,6 +1,12 @@
-import { BALL_DIAMETER, BALL_RADIUS } from '../engine/constants';
+import {
+  BALL_DIAMETER,
+  BALL_RADIUS,
+  TABLE_HEIGHT,
+  TABLE_WIDTH,
+} from '../engine/constants';
 import { Ball } from '../engine/types';
 import { createIdentityMat3 } from '../core/ballOrientation';
+import { POCKETS } from '../core/pockets';
 import { makeSphereRenderer, type SphereRenderer } from '../data/ballDesigns';
 import { BallSetSkin } from '../data/skins';
 import {
@@ -12,6 +18,21 @@ import {
   getSafeDpr,
   type RenderQuality,
 } from './textures';
+
+/** Camera-free pocket "thud": a tiny decaying rim nudge as the ball drops. */
+export const POCKET_SINK_FX = { thud: true };
+
+type PocketLike = (typeof POCKETS)[number];
+
+function pocketThroatOffset(pocket: PocketLike): { x: number; y: number } {
+  const inwardX = TABLE_WIDTH * 0.5 - pocket.x;
+  const inwardY = TABLE_HEIGHT * 0.5 - pocket.y;
+  const inwardLen = Math.hypot(inwardX, inwardY) || 1;
+  return {
+    x: pocket.visualRadius * 0.1 * 0.70710678 + (inwardX / inwardLen) * pocket.visualRadius * 0.02,
+    y: pocket.visualRadius * 0.1 * 0.70710678 + (inwardY / inwardLen) * pocket.visualRadius * 0.02,
+  };
+}
 
 function withAlpha(color: string, alpha: number): string {
   const clean = color.replace('#', '');
@@ -160,33 +181,65 @@ export function drawBall(
 ): void {
   if (ball.pocketed) return;
 
-  const scale = ball.sinking ? Math.max(0.25, 1 - ball.sinkProgress * 0.75) : 1;
-  const alpha = ball.sinking ? Math.max(0, 1 - ball.sinkProgress * 0.85) : 1;
+  const sinkProgress = ball.sinking ? Math.max(0, Math.min(1, ball.sinkProgress)) : 0;
+  const sinkPocket = ball.sinking ? POCKETS.find((pocket) => pocket.id === ball.sinkPocketId) : undefined;
+  const sinkEase = sinkProgress * sinkProgress * (3 - 2 * sinkProgress);
+  let drawX = ball.x;
+  let drawY = ball.y;
+  if (sinkPocket) {
+    const throat = pocketThroatOffset(sinkPocket);
+    drawX = ball.x + (sinkPocket.x + throat.x - ball.x) * sinkEase;
+    drawY = ball.y + (sinkPocket.y + throat.y - ball.y) * sinkEase;
+    if (POCKET_SINK_FX.thud) {
+      const nudge = Math.exp(-sinkProgress * 16) * Math.sin(sinkProgress * Math.PI * 9) * 1.4;
+      drawX += nudge;
+      drawY += nudge * 0.7;
+    }
+  }
+  const scale = ball.sinking ? 1 - sinkProgress * 0.5 : 1;
+  const alpha = ball.sinking
+    ? sinkProgress < 0.72
+      ? 1
+      : Math.max(0, 1 - (sinkProgress - 0.72) / 0.28)
+    : 1;
   const r = BALL_RADIUS * scale;
   const spriteSize = BALL_RADIUS * 2 + 4;
   const drawSize = spriteSize * scale;
 
   ctx.save();
+  if (sinkPocket) {
+    // Clip to the hole so the lip hides the part of the ball that sinks first.
+    ctx.beginPath();
+    ctx.arc(sinkPocket.x, sinkPocket.y, sinkPocket.visualRadius * 0.9, 0, Math.PI * 2);
+    ctx.clip();
+  }
   ctx.globalAlpha = alpha;
 
   if (quality === 'low') {
     if (!ball.sinking) {
       ctx.beginPath();
-      ctx.arc(ball.x + 2.2, ball.y + 3.0, r * 0.98, 0, Math.PI * 2);
+      ctx.arc(drawX + 2.2, drawY + 3.0, r * 0.98, 0, Math.PI * 2);
       ctx.fillStyle = 'rgba(0, 0, 0, 0.22)';
       ctx.fill();
     }
 
     if (isTargetHighlight && !ball.sinking) {
       ctx.beginPath();
-      ctx.arc(ball.x, ball.y, r + 3.5, 0, Math.PI * 2);
+      ctx.arc(drawX, drawY, r + 3.5, 0, Math.PI * 2);
       ctx.strokeStyle = 'rgba(255, 255, 255, 0.28)';
       ctx.lineWidth = 1.5;
       ctx.stroke();
     }
 
     const flat = getFlatBallSprite(skin, ball.id, BALL_RADIUS, dpr);
-    ctx.drawImage(flat, ball.x - drawSize * 0.5, ball.y - drawSize * 0.5, drawSize, drawSize);
+    ctx.drawImage(flat, drawX - drawSize * 0.5, drawY - drawSize * 0.5, drawSize, drawSize);
+    if (ball.sinking) {
+      ctx.globalCompositeOperation = 'multiply';
+      ctx.fillStyle = `rgba(0, 0, 0, ${sinkProgress.toFixed(3)})`;
+      ctx.beginPath();
+      ctx.arc(drawX, drawY, r, 0, Math.PI * 2);
+      ctx.fill();
+    }
     ctx.restore();
     return;
   }
@@ -198,33 +251,33 @@ export function drawBall(
     const ox = 3.5;
     const oy = 4.7;
     const shadowGrad = ctx.createRadialGradient(
-      ball.x + ox,
-      ball.y + oy,
+      drawX + ox,
+      drawY + oy,
       shadowR * 0.42,
-      ball.x + ox,
-      ball.y + oy,
+      drawX + ox,
+      drawY + oy,
       shadowR
     );
     shadowGrad.addColorStop(0, `rgba(0, 0, 0, ${(0.28 * shadowStrength + 0.08).toFixed(3)})`);
     shadowGrad.addColorStop(1, 'rgba(0, 0, 0, 0)');
     ctx.beginPath();
-    ctx.arc(ball.x + ox, ball.y + oy, shadowR, 0, Math.PI * 2);
+    ctx.arc(drawX + ox, drawY + oy, shadowR, 0, Math.PI * 2);
     ctx.fillStyle = shadowGrad;
     ctx.fill();
 
     // Tight contact ambient occlusion shadow directly beneath ball base
     const contactGrad = ctx.createRadialGradient(
-      ball.x + 0.8,
-      ball.y + 1.1,
+      drawX + 0.8,
+      drawY + 1.1,
       r * 0.55,
-      ball.x + 0.8,
-      ball.y + 1.1,
+      drawX + 0.8,
+      drawY + 1.1,
       r * 1.08
     );
     contactGrad.addColorStop(0, `rgba(0, 0, 0, ${(0.32 * shadowStrength + 0.1).toFixed(3)})`);
     contactGrad.addColorStop(1, 'rgba(0, 0, 0, 0)');
     ctx.beginPath();
-    ctx.arc(ball.x + 0.8, ball.y + 1.1, r * 1.08, 0, Math.PI * 2);
+    ctx.arc(drawX + 0.8, drawY + 1.1, r * 1.08, 0, Math.PI * 2);
     ctx.fillStyle = contactGrad;
     ctx.fill();
   }
@@ -232,19 +285,19 @@ export function drawBall(
   // Soft halo for glowing ball sets
   if (skin.glow && !ball.sinking) {
     const glowR = r + skin.glow.blur;
-    const glowGrad = ctx.createRadialGradient(ball.x, ball.y, r * 0.8, ball.x, ball.y, glowR);
+    const glowGrad = ctx.createRadialGradient(drawX, drawY, r * 0.8, drawX, drawY, glowR);
     glowGrad.addColorStop(0, withAlpha(skin.glow.color, 0.4));
     glowGrad.addColorStop(0.55, withAlpha(skin.glow.color, 0.16));
     glowGrad.addColorStop(1, withAlpha(skin.glow.color, 0));
     ctx.beginPath();
-    ctx.arc(ball.x, ball.y, glowR, 0, Math.PI * 2);
+    ctx.arc(drawX, drawY, glowR, 0, Math.PI * 2);
     ctx.fillStyle = glowGrad;
     ctx.fill();
   }
 
   if (isTargetHighlight && !ball.sinking) {
     ctx.beginPath();
-    ctx.arc(ball.x, ball.y, r + 3.5, 0, Math.PI * 2);
+    ctx.arc(drawX, drawY, r + 3.5, 0, Math.PI * 2);
     ctx.strokeStyle = 'rgba(255, 255, 255, 0.28)';
     ctx.lineWidth = 1.5;
     ctx.stroke();
@@ -255,11 +308,11 @@ export function drawBall(
   if (quality === 'high') {
     const sphereCanvas = getRenderedSphereCanvas(ball, skin, dpr, lowDetailBudget);
     const dSize = r * 2;
-    ctx.drawImage(sphereCanvas, ball.x - r, ball.y - r, dSize, dSize);
+    ctx.drawImage(sphereCanvas, drawX - r, drawY - r, dSize, dSize);
   } else {
     const face = getBallFaceSprite(skin, ball.id, BALL_RADIUS, dpr);
     ctx.save();
-    ctx.translate(ball.x, ball.y);
+    ctx.translate(drawX, drawY);
     ctx.rotate(ball.visualAngle * 0.45);
     ctx.drawImage(face, -drawSize * 0.5, -drawSize * 0.5, drawSize, drawSize);
     ctx.restore();
@@ -268,11 +321,59 @@ export function drawBall(
   // Fixed overhead lighting / rim light / lower-right terminator shadow (never rotates with ball)
   ctx.drawImage(
     lighting,
-    ball.x - drawSize * 0.5,
-    ball.y - drawSize * 0.5,
+    drawX - drawSize * 0.5,
+    drawY - drawSize * 0.5,
     drawSize,
     drawSize
   );
+
+  if (ball.sinking && sinkPocket) {
+    const depth = sinkEase;
+
+    // Pocket light: keep the ball shaded by the same top-left key light, dimmer on that side.
+    const pocketLight = ctx.createLinearGradient(
+      drawX - r,
+      drawY - r,
+      drawX + r,
+      drawY + r
+    );
+    pocketLight.addColorStop(0, `rgba(0, 0, 0, ${(0.34 * depth).toFixed(3)})`);
+    pocketLight.addColorStop(0.55, 'rgba(0, 0, 0, 0)');
+    pocketLight.addColorStop(1, `rgba(255, 255, 255, ${(0.05 * depth).toFixed(3)})`);
+    ctx.beginPath();
+    ctx.arc(drawX, drawY, r, 0, Math.PI * 2);
+    ctx.fillStyle = pocketLight;
+    ctx.fill();
+
+    // Funnel wall shadow cast over the ball, fading out as it nears the throat.
+    const wallStrength =
+      Math.min(1, sinkProgress * 1.7) *
+      (1 - Math.max(0, (sinkProgress - 0.72) / 0.28));
+    if (wallStrength > 0.01) {
+      const wall = ctx.createRadialGradient(
+        drawX - r * 0.75,
+        drawY - r * 0.75,
+        r * 0.1,
+        drawX - r * 0.75,
+        drawY - r * 0.75,
+        r * 1.9
+      );
+      wall.addColorStop(0, `rgba(0, 0, 0, ${(0.55 * wallStrength).toFixed(3)})`);
+      wall.addColorStop(1, 'rgba(0, 0, 0, 0)');
+      ctx.beginPath();
+      ctx.arc(drawX, drawY, r, 0, Math.PI * 2);
+      ctx.fillStyle = wall;
+      ctx.fill();
+    }
+  }
+
+  if (ball.sinking) {
+    ctx.globalCompositeOperation = 'multiply';
+    ctx.fillStyle = `rgba(0, 0, 0, ${sinkProgress.toFixed(3)})`;
+    ctx.beginPath();
+    ctx.arc(drawX, drawY, r, 0, Math.PI * 2);
+    ctx.fill();
+  }
 
   ctx.restore();
 }

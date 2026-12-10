@@ -6,7 +6,7 @@ export const NINE_BALL_CONFIG = {
   shortLabel: '9-Ball',
   description: 'Fast rotation pool — hit the lowest ball first, combo or run out to the 9.',
 
-  // Shot timer (seconds, floor 15s enforced in core/shotTimer)
+  // Shot timer (seconds, floor 8s enforced in core/shotTimer)
   stageShotTimeMax: 30,
   stageShotTimeMin: 8,
   quickPlayShotTime: {

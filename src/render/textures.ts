@@ -654,6 +654,288 @@ export function getCueSprite(
 const tableSpriteCache = new Map<string, HTMLCanvasElement>();
 const miniTableSpriteCache = new Map<string, HTMLCanvasElement>();
 
+function addQualityGradientStops(
+  gradient: CanvasGradient,
+  colors: string[],
+  quality: RenderQuality
+): void {
+  const count = quality === 'low' ? Math.min(3, colors.length) : quality === 'medium' ? Math.min(4, colors.length) : colors.length;
+  for (let i = 0; i < count; i++) {
+    const sourceIndex = Math.round((i / Math.max(1, count - 1)) * (colors.length - 1));
+    gradient.addColorStop(i / Math.max(1, count - 1), colors[sourceIndex]);
+  }
+}
+
+function getPocketMetalColors(railTrim: string): string[] {
+  const clean = railTrim.replace('#', '');
+  const normalized = clean.length === 3 ? clean.split('').map((c) => c + c).join('') : clean;
+  const value = Number.parseInt(normalized, 16);
+  const red = (value >> 16) & 255;
+  const green = (value >> 8) & 255;
+  const blue = value & 255;
+  const goldTrim = red > green * 1.18 && green > blue * 1.12;
+  const silverTrim = Math.max(red, green, blue) - Math.min(red, green, blue) < 30 && (red + green + blue) / 3 > 105;
+
+  if (goldTrim) return ['#58451f', '#f7e5a8', railTrim, '#fff3c9', '#57431e'];
+  if (silverTrim) return ['#4b5159', '#f2f5f8', railTrim, '#ffffff', '#424850'];
+  return ['#342411', '#c4a15b', '#795a2d', '#ddc17e', '#302111'];
+}
+
+function drawPocketVisual(
+  ctx: CanvasRenderingContext2D,
+  x: number,
+  y: number,
+  radius: number,
+  railTrim: string,
+  pocketType: 'drop' | 'net' | undefined,
+  quality: RenderQuality,
+  ringClip: { x: number; y: number; width: number; height: number }
+): void {
+  const bandCount = quality === 'high' ? 6 : quality === 'medium' ? 3 : 0;
+  const detail = quality === 'high';
+  const metal = getPocketMetalColors(railTrim);
+  const ringOuter = radius * 1.1;
+  const ringInner = radius * 0.97;
+  const lipOuter = radius * 0.91;
+  const throatR = radius * 0.3;
+
+  // Inner circles shift toward the bottom-right (away from the top-left light)
+  // and slightly toward the table centre so the funnel reads as a real tube.
+  const inwardX = TABLE_WIDTH * 0.5 - x;
+  const inwardY = TABLE_HEIGHT * 0.5 - y;
+  const inwardLen = Math.hypot(inwardX, inwardY) || 1;
+  const offsetX = radius * 0.1 * 0.70710678 + (inwardX / inwardLen) * radius * 0.02;
+  const offsetY = radius * 0.1 * 0.70710678 + (inwardY / inwardLen) * radius * 0.02;
+  const throatX = x + offsetX;
+  const throatY = y + offsetY;
+  const rng = createSeededRng(hashString(`${x.toFixed(1)}:${y.toFixed(1)}:${railTrim}`));
+
+  // 1. Contact shadow offset toward bottom-right so the pocket sits cut into the table.
+  const shadowR = radius * 1.34;
+  const shadow = ctx.createRadialGradient(
+    x + 3.6,
+    y + 4.2,
+    radius * 0.72,
+    x + 3.6,
+    y + 4.2,
+    shadowR
+  );
+  addQualityGradientStops(
+    shadow,
+    ['rgba(0, 0, 0, 0.62)', 'rgba(0, 0, 0, 0.3)', 'rgba(0, 0, 0, 0)'],
+    quality
+  );
+  ctx.beginPath();
+  ctx.arc(x + 3.6, y + 4.2, shadowR, 0, Math.PI * 2);
+  ctx.fillStyle = shadow;
+  ctx.fill();
+
+  // 2. Outer metal ring with a light top-left edge and dark bottom-right edge.
+  ctx.save();
+  ctx.beginPath();
+  ctx.rect(ringClip.x, ringClip.y, ringClip.width, ringClip.height);
+  ctx.clip();
+  const metalGrad = ctx.createLinearGradient(
+    x - ringOuter,
+    y - ringOuter,
+    x + ringOuter,
+    y + ringOuter
+  );
+  metalGrad.addColorStop(0, metal[1]);
+  metalGrad.addColorStop(0.34, metal[3] ?? metal[2]);
+  metalGrad.addColorStop(0.58, metal[2]);
+  metalGrad.addColorStop(1, metal[0]);
+  ctx.beginPath();
+  ctx.arc(x, y, ringOuter, 0, Math.PI * 2);
+  ctx.arc(x, y, ringInner, 0, Math.PI * 2, true);
+  ctx.fillStyle = metalGrad;
+  ctx.fill('evenodd');
+
+  // 1px specular line along the lit top-left of the ring.
+  ctx.beginPath();
+  ctx.arc(x, y, ringOuter - 0.6, Math.PI * 1.02, Math.PI * 1.56);
+  ctx.strokeStyle = 'rgba(255, 255, 255, 0.82)';
+  ctx.lineWidth = 1;
+  ctx.stroke();
+  // Dark bottom-right bevel counterpart.
+  ctx.beginPath();
+  ctx.arc(x, y, ringOuter - 0.6, Math.PI * 0.02, Math.PI * 0.56);
+  ctx.strokeStyle = 'rgba(0, 0, 0, 0.72)';
+  ctx.lineWidth = 1;
+  ctx.stroke();
+  ctx.restore();
+
+  // Recessed lip / bevel between the ring and the funnel mouth.
+  const lip = ctx.createLinearGradient(x - lipOuter, y - lipOuter, x + lipOuter, y + lipOuter);
+  addQualityGradientStops(lip, ['#050607', '#2f3237', '#0a0b0d'], quality);
+  ctx.beginPath();
+  ctx.arc(x, y, ringInner, 0, Math.PI * 2);
+  ctx.arc(x, y, lipOuter, 0, Math.PI * 2, true);
+  ctx.fillStyle = lip;
+  ctx.fill('evenodd');
+
+  if (bandCount === 0) {
+    // Low: a single flat gradient tube.
+    const flat = ctx.createRadialGradient(
+      throatX - radius * 0.12,
+      throatY - radius * 0.14,
+      radius * 0.02,
+      throatX,
+      throatY,
+      lipOuter
+    );
+    addQualityGradientStops(flat, ['#030405', '#111318', '#25282d'], quality);
+    ctx.beginPath();
+    ctx.arc(x, y, lipOuter, 0, Math.PI * 2);
+    ctx.fillStyle = flat;
+    ctx.fill();
+  } else {
+    // 3. Funnel walls: nested offset circles leave visible crescent bands that
+    //    shrink and darken toward the throat.
+    for (let i = 0; i < bandCount; i++) {
+      const t = i / bandCount;
+      const rr = lipOuter + (throatR - lipOuter) * t;
+      const bx = x + offsetX * t;
+      const by = y + offsetY * t;
+      const lum = Math.round(46 - t * 40);
+      ctx.beginPath();
+      ctx.arc(bx, by, rr, 0, Math.PI * 2);
+      ctx.fillStyle = `rgb(${lum}, ${lum + 2}, ${lum + 4})`;
+      ctx.fill();
+
+      // Bottom-right wall faces the light: lighter and a little wider.
+      ctx.beginPath();
+      ctx.arc(bx, by, rr, Math.PI * 0.03, Math.PI * 0.55);
+      ctx.strokeStyle = `rgba(255, 255, 255, ${(0.06 + (1 - t) * 0.06).toFixed(3)})`;
+      ctx.lineWidth = Math.max(0.8, radius * 0.045);
+      ctx.stroke();
+
+      // Top-left wall is in shadow: darker and thinner.
+      ctx.beginPath();
+      ctx.arc(bx, by, rr, Math.PI * 1.02, Math.PI * 1.5);
+      ctx.strokeStyle = 'rgba(0, 0, 0, 0.42)';
+      ctx.lineWidth = Math.max(0.6, radius * 0.022);
+      ctx.stroke();
+    }
+
+    // 4. Throat: near-black deepest circle with reflected light on the lower-right.
+    const throat = ctx.createRadialGradient(
+      throatX - radius * 0.05,
+      throatY - radius * 0.06,
+      radius * 0.01,
+      throatX,
+      throatY,
+      throatR
+    );
+    addQualityGradientStops(throat, ['#010102', '#060709', '#14171b'], quality);
+    ctx.beginPath();
+    ctx.arc(throatX, throatY, throatR, 0, Math.PI * 2);
+    ctx.fillStyle = throat;
+    ctx.fill();
+
+    ctx.beginPath();
+    ctx.arc(throatX, throatY, throatR * 0.72, Math.PI * 0.18, Math.PI * 0.52);
+    ctx.strokeStyle = 'rgba(255, 255, 255, 0.11)';
+    ctx.lineWidth = Math.max(0.8, throatR * 0.2);
+    ctx.stroke();
+  }
+
+  // 5. Interior lining detail by pocket type.
+  if (detail) {
+    ctx.save();
+    ctx.beginPath();
+    ctx.arc(x, y, lipOuter * 0.99, 0, Math.PI * 2);
+    ctx.clip();
+
+    if (pocketType === 'net') {
+      // Woven cords sagging toward the throat, with a light edge on the lit side.
+      const cords = 11;
+      for (let k = 0; k < cords; k++) {
+        const ang = (k / cords) * Math.PI * 2 + 0.18;
+        const sx = x + Math.cos(ang) * lipOuter;
+        const sy = y + Math.sin(ang) * lipOuter;
+        const mx = (sx + throatX) * 0.5 - Math.cos(ang) * radius * 0.05;
+        const my = (sy + throatY) * 0.5 - Math.sin(ang) * radius * 0.05;
+        ctx.beginPath();
+        ctx.moveTo(sx, sy);
+        ctx.quadraticCurveTo(mx, my, throatX, throatY);
+        ctx.strokeStyle = 'rgba(178, 183, 190, 0.2)';
+        ctx.lineWidth = Math.max(0.55, radius * 0.025);
+        ctx.stroke();
+        // Highlight favouring the top-left light.
+        ctx.beginPath();
+        ctx.moveTo(sx - 0.4, sy - 0.4);
+        ctx.quadraticCurveTo(mx - 0.4, my - 0.4, throatX - 0.4, throatY - 0.4);
+        ctx.strokeStyle = 'rgba(255, 255, 255, 0.08)';
+        ctx.lineWidth = Math.max(0.35, radius * 0.012);
+        ctx.stroke();
+      }
+      for (const f of [1.45, 1.9]) {
+        ctx.beginPath();
+        ctx.arc(throatX, throatY, throatR * f, 0, Math.PI * 2);
+        ctx.strokeStyle = 'rgba(178, 183, 190, 0.14)';
+        ctx.lineWidth = Math.max(0.5, radius * 0.02);
+        ctx.stroke();
+      }
+    } else {
+      // Leather / rubber lining: fine grain plus a thin seam on the walls.
+      const dots = Math.round(70 + radius * 3);
+      for (let k = 0; k < dots; k++) {
+        const ang = rng() * Math.PI * 2;
+        const rr = throatR + Math.sqrt(rng()) * (lipOuter - throatR);
+        const px = x + Math.cos(ang) * rr;
+        const py = y + Math.sin(ang) * rr;
+        ctx.fillStyle =
+          rng() > 0.5 ? 'rgba(255, 255, 255, 0.05)' : 'rgba(0, 0, 0, 0.18)';
+        ctx.fillRect(px, py, 1.2, 1.2);
+      }
+      ctx.beginPath();
+      ctx.arc(x, y, lipOuter * 0.78, Math.PI * 0.15, Math.PI * 1.55);
+      ctx.strokeStyle = 'rgba(0, 0, 0, 0.5)';
+      ctx.lineWidth = Math.max(0.7, radius * 0.02);
+      ctx.stroke();
+    }
+    ctx.restore();
+  }
+
+  // Reflected-light crescent across the lower-right throat edge.
+  ctx.beginPath();
+  ctx.arc(x + offsetX * 0.6, y + offsetY * 0.6, lipOuter * 0.82, Math.PI * 0.3, Math.PI * 0.72);
+  ctx.strokeStyle = 'rgba(255, 255, 255, 0.08)';
+  ctx.lineWidth = Math.max(0.8, radius * 0.03);
+  ctx.stroke();
+
+  // 6. Edge occlusion: soft ambient shadow where frame and cushions meet the ring.
+  ctx.save();
+  ctx.beginPath();
+  ctx.arc(x, y, ringOuter + radius * 0.03, 0, Math.PI * 2);
+  ctx.strokeStyle = 'rgba(0, 0, 0, 0.34)';
+  ctx.lineWidth = Math.max(1.2, radius * 0.16);
+  ctx.shadowColor = 'rgba(0, 0, 0, 0.5)';
+  ctx.shadowBlur = radius * 0.24;
+  ctx.stroke();
+  ctx.restore();
+}
+
+function drawTablePockets(
+  ctx: CanvasRenderingContext2D,
+  skin: TableClothSkin | WorldTableSkin,
+  quality: RenderQuality
+): void {
+  for (const pocket of POCKETS) {
+    drawPocketVisual(
+      ctx,
+      pocket.x,
+      pocket.y,
+      pocket.visualRadius,
+      skin.railTrim,
+      skin.pocketType,
+      quality,
+      { x: 0, y: 0, width: TABLE_WIDTH, height: TABLE_HEIGHT }
+    );
+  }
+}
+
 export function getFullTableSprite(
   rawSkin: TableClothSkin | WorldTableSkin,
   dpr?: number,
@@ -669,9 +951,7 @@ export function getFullTableSprite(
   const diamondColor = sightColor ?? skin.railTrim;
   const feltPattern = worldSkin?.feltStyle ?? 'plain';
   const railGrain = worldSkin?.railGrain ?? 'walnut';
-  const qBucket = quality === 'low' ? 'low' : 'full';
-
-  const key = `${skin.id}@${d}:${qBucket}`;
+  const key = `${skin.id}@${d}:${quality}`;
   const cached = tableSpriteCache.get(key);
   if (cached) return cached;
 
@@ -753,6 +1033,7 @@ export function getFullTableSprite(
 
     ctx.fillStyle = skin.feltPrimary;
     ctx.fillRect(0, 0, TABLE_WIDTH, TABLE_HEIGHT);
+    drawTablePockets(ctx, skin, quality);
 
     // Head string + spots
     ctx.strokeStyle = 'rgba(255, 255, 255, 0.18)';
@@ -812,13 +1093,6 @@ export function getFullTableSprite(
         drawFlatDia(leftX, TABLE_HEIGHT * f, 3.6);
         drawFlatDia(rightX, TABLE_HEIGHT * f, 3.6);
       }
-    }
-
-    for (const p of POCKETS) {
-      ctx.beginPath();
-      ctx.arc(p.x, p.y, p.visualRadius, 0, Math.PI * 2);
-      ctx.fillStyle = '#0b0b0b';
-      ctx.fill();
     }
 
     ctx.restore();
@@ -1126,6 +1400,10 @@ export function getFullTableSprite(
   ctx.fillRect(TABLE_WIDTH - 12, 0, 12, TABLE_HEIGHT);
   ctx.restore();
 
+  // Pocket cut-outs are baked once into this cached table canvas. Drawing them
+  // before the cushion lips lets the cushion tips overlap the metal ring.
+  drawTablePockets(ctx, skin, quality);
+
   // 3. Cushion walls with directional nose gradient + darker felt contact line
   ctx.save();
   for (const c of cushionPolys) {
@@ -1236,77 +1514,6 @@ export function getFullTableSprite(
       drawDiamond(leftX, TABLE_HEIGHT * f, 3.9);
       drawDiamond(rightX, TABLE_HEIGHT * f, 3.9);
     }
-    ctx.restore();
-  }
-
-  // 5. Pocket openings with sculpted leather/brass rim & deep inner radial shadow
-  const pocketStyle = skin.pocketType ?? 'drop';
-  for (const p of POCKETS) {
-    ctx.save();
-    const rimRadius = p.visualRadius + 3.2;
-
-    // Outer recessed rim / collar
-    const rimGrad = ctx.createLinearGradient(
-      p.x - rimRadius,
-      p.y - rimRadius,
-      p.x + rimRadius,
-      p.y + rimRadius
-    );
-    rimGrad.addColorStop(0, 'rgba(0, 0, 0, 0.65)');
-    rimGrad.addColorStop(0.5, tex.pocketRim);
-    rimGrad.addColorStop(1, 'rgba(255, 255, 255, 0.14)');
-    ctx.beginPath();
-    ctx.arc(p.x, p.y, rimRadius, 0, Math.PI * 2);
-    ctx.fillStyle = rimGrad;
-    ctx.fill();
-
-    // Inner pocket opening with off-center radial depth (darkest top-left under lip overhang)
-    const depthAlpha = 0.78 + tex.pocketDepth * 0.2;
-    const wellGrad = ctx.createRadialGradient(
-      p.x + p.visualRadius * 0.24,
-      p.y + p.visualRadius * 0.26,
-      p.visualRadius * 0.08,
-      p.x - p.visualRadius * 0.06,
-      p.y - p.visualRadius * 0.06,
-      p.visualRadius
-    );
-    wellGrad.addColorStop(0, '#161311');
-    wellGrad.addColorStop(0.55, '#09090a');
-    wellGrad.addColorStop(1, `rgba(2, 2, 3, ${Math.min(1, depthAlpha).toFixed(3)})`);
-
-    ctx.beginPath();
-    ctx.arc(p.x, p.y, p.visualRadius, 0, Math.PI * 2);
-    ctx.fillStyle = wellGrad;
-    ctx.fill();
-
-    ctx.clip();
-    if (pocketStyle === 'net') {
-      // Subtle woven net cord mesh deep inside the pocket well
-      ctx.strokeStyle = hexToRgba(skin.railTrim, 0.22);
-      ctx.lineWidth = 0.9;
-      for (let dOff = -p.visualRadius * 1.5; dOff <= p.visualRadius * 1.5; dOff += 6) {
-        ctx.beginPath();
-        ctx.moveTo(p.x + dOff - p.visualRadius, p.y - p.visualRadius);
-        ctx.lineTo(p.x + dOff + p.visualRadius, p.y + p.visualRadius);
-        ctx.moveTo(p.x + dOff + p.visualRadius, p.y - p.visualRadius);
-        ctx.lineTo(p.x + dOff - p.visualRadius, p.y + p.visualRadius);
-        ctx.stroke();
-      }
-    }
-
-    // Top-left inner lip shadow overhang
-    ctx.strokeStyle = 'rgba(0, 0, 0, 0.75)';
-    ctx.lineWidth = 3.2;
-    ctx.beginPath();
-    ctx.arc(p.x + 1.2, p.y + 1.4, p.visualRadius - 0.5, Math.PI * 0.85, Math.PI * 1.9);
-    ctx.stroke();
-
-    // Subtle bottom-right inner rim catch-light
-    ctx.strokeStyle = 'rgba(255, 255, 255, 0.09)';
-    ctx.lineWidth = 1.4;
-    ctx.beginPath();
-    ctx.arc(p.x, p.y, p.visualRadius - 0.8, -0.1, Math.PI * 0.72);
-    ctx.stroke();
     ctx.restore();
   }
 
@@ -1474,10 +1681,16 @@ export function getMiniTableSprite(
     [feltX + feltW - 1, feltY + feltH - 1],
   ];
   for (const [px, py] of pockets) {
-    ctx.beginPath();
-    ctx.arc(px, py, pR, 0, Math.PI * 2);
-    ctx.fillStyle = '#0b0b0b';
-    ctx.fill();
+    drawPocketVisual(
+      ctx,
+      px,
+      py,
+      pR,
+      skin.railTrim,
+      skin.pocketType,
+      'high',
+      { x: feltX, y: feltY, width: feltW, height: feltH }
+    );
   }
 
   miniTableSpriteCache.set(key, canvas);
