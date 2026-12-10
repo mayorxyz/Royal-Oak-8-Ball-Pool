@@ -113,7 +113,7 @@ export const MatchLoadingScreen: React.FC = () => {
 
   return (
     <div className="h-dvh w-screen bg-[#F2F2F4] flex items-center justify-center safe-area-landscape overflow-hidden">
-      <div className="w-full max-w-3xl grid grid-cols-12 gap-4 items-stretch">
+      <div className="w-full max-w-3xl max-h-[calc(100dvh-20px)] overflow-y-auto custom-scroll grid grid-cols-12 gap-3 sm:gap-4 items-stretch">
         <div className="col-span-5 flex flex-col justify-center">
           <ProgressCard
             title="Preparing table"
@@ -159,7 +159,7 @@ export const MatchLoadingScreen: React.FC = () => {
           </Card>
 
           <div className="flex justify-end">
-            <Button variant="secondary" onClick={() => navigate('game')}>
+            <Button variant="secondary" onClick={() => navigate('game')} className="min-h-[44px]">
               Enter table now
             </Button>
           </div>

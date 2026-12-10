@@ -6,7 +6,7 @@ import { getGameMode } from '../modes';
 import { StageDef, TourId } from '../modes/types';
 import { useGameStore } from '../store/useGameStore';
 import { useProgressionStore } from '../store/useProgressionStore';
-import { Chip, TopBar } from './components';
+import { Chip, TopBar, useSwipeGuard } from './components';
 import { NewRuleModal, StageDetailsPanel, WorldCard, WorldStagePath } from './tours';
 
 export const TourMapScreen: React.FC = () => {
@@ -32,6 +32,7 @@ export const TourMapScreen: React.FC = () => {
   const [selectedStageId, setSelectedStageId] = useState<string>(currentStage.id);
   const [pendingRuleModalStage, setPendingRuleModalStage] = useState<StageDef | null>(null);
   const worldCardRefs = useRef<Record<number, HTMLButtonElement | null>>({});
+  const worldStripSwipeGuard = useSwipeGuard();
 
   // Sync selection when tour switches
   useEffect(() => {
@@ -93,9 +94,9 @@ export const TourMapScreen: React.FC = () => {
           navigate('menu');
         }}
         rightContent={
-          <div className="flex items-center gap-1.5">
+          <div className="flex items-center gap-2">
             {/* Tour Switcher */}
-            <div className="flex items-center p-1 rounded-full bg-white border border-[#ECECEE]">
+            <div className="flex items-center gap-1 p-1 rounded-full bg-white border border-[#ECECEE]">
               {(['eightBall', 'nineBall'] as TourId[]).map((tid) => {
                 const active = tourId === tid;
                 const locked = tid === 'nineBall' && !nineBallUnlocked;
@@ -107,7 +108,7 @@ export const TourMapScreen: React.FC = () => {
                       soundEngine.playUiTap();
                       setSelectedMapTourId(tid);
                     }}
-                    className={`min-h-[34px] px-3 rounded-full text-[12px] font-semibold inline-flex items-center gap-1 cursor-pointer transition-colors ${
+                    className={`hit-expand min-h-[36px] px-3 rounded-full text-[12px] font-semibold inline-flex items-center gap-1 cursor-pointer transition-colors ${
                       active
                         ? 'bg-[#111111] text-white'
                         : 'text-[#8A8A8E] hover:text-[#111111]'
@@ -122,14 +123,14 @@ export const TourMapScreen: React.FC = () => {
 
             <Chip
               variant="neutral"
-              className="py-1.5 px-3 rounded-full bg-white border border-[#ECECEE]"
+              className="py-1.5 px-2.5 rounded-full bg-white border border-[#ECECEE]"
             >
               <Star className="w-3.5 h-3.5 text-[#F05A1A] fill-[#F05A1A]" strokeWidth={1.75} />
               <span className="font-num font-semibold text-[12px]">{totalStars}/300</span>
             </Chip>
             <Chip
               variant="neutral"
-              className="py-1.5 px-3 rounded-full bg-white border border-[#ECECEE]"
+              className="py-1.5 px-2.5 rounded-full bg-white border border-[#ECECEE]"
             >
               <Coins className="w-3.5 h-3.5 text-[#F05A1A]" strokeWidth={1.75} />
               <span className="font-num font-semibold text-[12px]">{prog.coins}</span>
@@ -139,8 +140,11 @@ export const TourMapScreen: React.FC = () => {
       />
 
       {/* Top Horizontal Strip of 10 Worlds */}
-      <div className="shrink-0 overflow-x-auto custom-scroll pb-0.5">
-        <div className="flex items-stretch gap-2.5 min-w-max">
+      <div
+        {...worldStripSwipeGuard}
+        className="shrink-0 overflow-x-auto custom-scroll pb-0.5"
+      >
+        <div className="flex items-stretch gap-2 min-w-max">
           {mode.worlds.map((w) => (
             <WorldCard
               key={w.world}
@@ -159,7 +163,7 @@ export const TourMapScreen: React.FC = () => {
       </div>
 
       {/* Bottom Split: 10-Stage Horizontal Path + Right Stage Details Panel */}
-      <div className="flex-1 min-h-0 flex gap-2.5 overflow-hidden">
+      <div className="flex-1 min-h-0 flex gap-2 overflow-hidden">
         <WorldStagePath
           world={selectedWorld}
           stages={worldStages}

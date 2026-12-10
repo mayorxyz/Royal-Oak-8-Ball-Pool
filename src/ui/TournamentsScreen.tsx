@@ -13,7 +13,6 @@ import {
   Swords,
   Trophy,
   Users,
-  X,
 } from 'lucide-react';
 import { soundEngine } from '../audio/soundEngine';
 import {
@@ -29,7 +28,7 @@ import {
 } from '../modes/tournaments';
 import { useGameStore } from '../store/useGameStore';
 import { useProgressionStore } from '../store/useProgressionStore';
-import { Button, Card, Chip, NavRail, TopBar } from './components';
+import { Button, Card, Chip, Modal, NavRail, TopBar } from './components';
 import { TournamentTrophySvg } from './components/TournamentTrophySvg';
 
 type TournamentTab = 'circuit' | 'bracket' | 'cabinet';
@@ -89,10 +88,10 @@ export const TournamentsScreen: React.FC = () => {
   };
 
   return (
-    <div className="h-dvh w-screen bg-[#F2F2F4] flex safe-area-landscape gap-3 overflow-hidden">
+    <div className="h-dvh w-screen bg-[#F2F2F4] flex safe-area-landscape gap-2 overflow-hidden">
       <NavRail activeTab="play" />
 
-      <div className="flex-1 min-w-0 h-full flex flex-col gap-2.5 h-compact:gap-2 overflow-hidden">
+      <div className="flex-1 min-w-0 h-full flex flex-col gap-2 overflow-hidden">
         <TopBar
           title="Tournaments"
           leftMode="back"
@@ -101,36 +100,10 @@ export const TournamentsScreen: React.FC = () => {
             navigate('menu');
           }}
           rightContent={
-            <>
-              <div className="flex items-center p-1 rounded-full bg-white border border-[#ECECEE]">
-                {(
-                  [
-                    { id: 'circuit', label: 'Circuit' },
-                    { id: 'bracket', label: activeBracket ? 'Live Draw' : 'Bracket' },
-                    { id: 'cabinet', label: `Trophies (${earnedCount}/${TOURNAMENTS.length})` },
-                  ] as Array<{ id: TournamentTab; label: string }>
-                ).map((item) => (
-                  <button
-                    key={item.id}
-                    type="button"
-                    onClick={() => {
-                      soundEngine.playUiTap();
-                      setTab(item.id);
-                    }}
-                    className={`min-h-[32px] px-3 rounded-full text-[12px] font-semibold cursor-pointer transition-colors whitespace-nowrap ${
-                      tab === item.id
-                        ? 'bg-[#111111] text-white'
-                        : 'text-[#8A8A8E] hover:text-[#111111]'
-                    }`}
-                  >
-                    {item.label}
-                  </button>
-                ))}
-              </div>
-
+            <div className="flex items-center gap-2">
               <Chip
                 variant="neutral"
-                className="py-1.5 px-3 rounded-full bg-white border border-[#ECECEE]"
+                className="py-1.5 px-2.5 rounded-full bg-white border border-[#ECECEE]"
               >
                 <Trophy className="w-3.5 h-3.5 text-[#F05A1A]" strokeWidth={1.75} />
                 <span className="font-num font-semibold text-[12px]">
@@ -140,35 +113,64 @@ export const TournamentsScreen: React.FC = () => {
 
               <Chip
                 variant="neutral"
-                className="py-1.5 px-3 rounded-full bg-white border border-[#ECECEE]"
+                className="py-1.5 px-2.5 rounded-full bg-white border border-[#ECECEE]"
               >
                 <Coins className="w-3.5 h-3.5 text-[#F05A1A]" strokeWidth={1.75} />
                 <span className="font-num font-semibold text-[12px]">{prog.coins}</span>
               </Chip>
-            </>
+            </div>
           }
         />
 
+        {/* Dedicated Tab Switcher Bar (prevents TopBar overflow at 640px) */}
+        <div className="shrink-0 flex items-center justify-between gap-2">
+          <div className="flex items-center gap-1 p-1 rounded-full bg-white border border-[#ECECEE] shadow-soft">
+            {(
+              [
+                { id: 'circuit', label: 'Circuit' },
+                { id: 'bracket', label: activeBracket ? 'Live Draw' : 'Bracket' },
+                { id: 'cabinet', label: `Trophies (${earnedCount}/${TOURNAMENTS.length})` },
+              ] as Array<{ id: TournamentTab; label: string }>
+            ).map((item) => (
+              <button
+                key={item.id}
+                type="button"
+                onClick={() => {
+                  soundEngine.playUiTap();
+                  setTab(item.id);
+                }}
+                className={`hit-expand min-h-[36px] px-3 rounded-full text-[12px] font-semibold cursor-pointer transition-colors whitespace-nowrap ${
+                  tab === item.id
+                    ? 'bg-[#111111] text-white'
+                    : 'text-[#8A8A8E] hover:text-[#111111]'
+                }`}
+              >
+                {item.label}
+              </button>
+            ))}
+          </div>
+        </div>
+
         {/* CIRCUIT VIEW */}
         {tab === 'circuit' && (
-          <div className="flex-1 min-h-0 flex flex-col gap-2.5 overflow-hidden">
+          <div className="flex-1 min-h-0 flex flex-col gap-2 overflow-hidden">
             {activeBracket && activeTourn && (
               <div
-                className="shrink-0 rounded-[18px] px-4 py-2.5 text-white flex items-center justify-between gap-3 shadow-soft"
+                className="shrink-0 rounded-[18px] px-3.5 py-2 text-white flex items-center justify-between gap-2.5 shadow-soft"
                 style={{ background: activeTourn.theme.arenaBackground }}
               >
-                <div className="min-w-0 flex items-center gap-3">
+                <div className="min-w-0 flex items-center gap-2.5">
                   <TournamentTrophySvg
                     motif={activeTourn.theme.trophyPalette.motif}
                     primary={activeTourn.theme.trophyPalette.primary}
                     secondary={activeTourn.theme.trophyPalette.secondary}
-                    size={42}
+                    size={38}
                     className="shrink-0"
                   />
                   <div className="min-w-0">
-                    <div className="text-[11px] uppercase tracking-wider text-white/75 font-semibold">
+                    <div className="text-[12px] text-white/80 font-semibold truncate">
                       {activeBracket.status === 'active'
-                        ? `Active Bracket · ${getRoundLabel(
+                        ? `Active Draw · ${getRoundLabel(
                             activeBracket.totalRounds,
                             activeBracket.currentRoundIndex
                           )}`
@@ -176,7 +178,7 @@ export const TournamentsScreen: React.FC = () => {
                         ? 'Champion Run Complete'
                         : 'Bracket Ended'}
                     </div>
-                    <div className="text-[15px] font-bold truncate">
+                    <div className="text-[14px] font-bold truncate">
                       {activeTourn.name}
                       {currentOpponent ? ` · Next vs ${currentOpponent.name}` : ''}
                     </div>
@@ -190,7 +192,7 @@ export const TournamentsScreen: React.FC = () => {
                       soundEngine.playUiTap();
                       setTab('bracket');
                     }}
-                    className="min-h-[38px] text-[12px] bg-white text-[#111111]"
+                    className="min-h-[44px] text-[12px] bg-white text-[#111111]"
                   >
                     Open Bracket
                   </Button>
@@ -199,7 +201,7 @@ export const TournamentsScreen: React.FC = () => {
                       variant="primary"
                       icon={<Play className="w-3.5 h-3.5" strokeWidth={2} />}
                       onClick={handlePlayNextRound}
-                      className="min-h-[38px] text-[12px]"
+                      className="min-h-[44px] text-[12px]"
                     >
                       Play Round
                     </Button>
@@ -240,13 +242,13 @@ export const TournamentsScreen: React.FC = () => {
                           style={{ background: tourn.theme.arenaBackground }}
                         >
                           <div className="min-w-0 space-y-1">
-                            <div className="text-[10.5px] font-semibold uppercase tracking-wider text-white/75">
+                            <div className="text-[12px] font-semibold uppercase tracking-wider text-white/80">
                               #{tourn.index} · {tourn.theme.city}
                             </div>
                             <h3 className="text-[15px] font-bold leading-tight truncate">
                               {tourn.name}
                             </h3>
-                            <div className="text-[11px] text-white/80 truncate">
+                            <div className="text-[12px] text-white/85 truncate">
                               {tourn.theme.venueTagline}
                             </div>
                           </div>
@@ -256,7 +258,7 @@ export const TournamentsScreen: React.FC = () => {
                               motif={tourn.theme.trophyPalette.motif}
                               primary={tourn.theme.trophyPalette.primary}
                               secondary={tourn.theme.trophyPalette.secondary}
-                              size={52}
+                              size={48}
                               locked={!unlocked && wins === 0}
                             />
                           </div>
@@ -272,7 +274,7 @@ export const TournamentsScreen: React.FC = () => {
 
                         {/* Metadata & Felt swatch (clean inline typography, no pill spam) */}
                         <div className="space-y-1.5 px-0.5">
-                          <div className="flex items-center justify-between gap-2 text-[11.5px]">
+                          <div className="flex items-center justify-between gap-2 text-[12px]">
                             <span className="inline-flex items-center gap-1.5 text-[#111111] font-medium truncate">
                               <span
                                 className="w-3 h-3 rounded-full border border-black/15 shrink-0"
@@ -281,20 +283,20 @@ export const TournamentsScreen: React.FC = () => {
                               <span className="truncate">{tourn.theme.tableSkin.name}</span>
                             </span>
                             {wins > 0 && (
-                              <span className="text-[11px] font-semibold font-num text-[#F05A1A] shrink-0">
+                              <span className="text-[12px] font-semibold font-num text-[#F05A1A] shrink-0">
                                 Won ×{wins}
                               </span>
                             )}
                           </div>
 
-                          <div className="text-[11px] text-[#8A8A8E] font-medium truncate">
+                          <div className="text-[12px] text-[#8A8A8E] font-medium truncate">
                             {tourn.playerCount} Players · {formatTournamentFormatLabel(tourn.gameFormat)} ·{' '}
                             <span className="text-[#111111]">{tourn.twist.summaryLabel}</span>
                           </div>
 
                           <div className="rounded-[12px] bg-[#F4F4F6] px-2.5 py-2 flex items-center justify-between text-[12px]">
                             <div>
-                              <span className="text-[#8A8A8E] text-[10.5px] block leading-none">
+                              <span className="text-[#8A8A8E] text-[12px] block leading-none">
                                 Entry
                               </span>
                               <span className="font-num font-bold text-[#111111]">
@@ -303,7 +305,7 @@ export const TournamentsScreen: React.FC = () => {
                             </div>
                             <ArrowRight className="w-3.5 h-3.5 text-[#8A8A8E]" strokeWidth={1.75} />
                             <div className="text-right">
-                              <span className="text-[#8A8A8E] text-[10.5px] block leading-none">
+                              <span className="text-[#8A8A8E] text-[12px] block leading-none">
                                 Winner Prize
                               </span>
                               <span className="font-num font-bold text-[#F05A1A]">
@@ -315,7 +317,7 @@ export const TournamentsScreen: React.FC = () => {
                       </div>
 
                       {!unlocked ? (
-                        <div className="min-h-[38px] rounded-full bg-[#F4F4F6] border border-[#ECECEE] px-3 flex items-center justify-center gap-1.5 text-[11px] font-medium text-[#8A8A8E]">
+                        <div className="min-h-[44px] rounded-full bg-[#F4F4F6] border border-[#ECECEE] px-3 flex items-center justify-center gap-1.5 text-[12px] font-medium text-[#8A8A8E]">
                           <Lock className="w-3.5 h-3.5 shrink-0" strokeWidth={2} />
                           <span className="truncate">
                             Win {prevTourn ? prevTourn.name : 'previous tournament'}
@@ -330,7 +332,7 @@ export const TournamentsScreen: React.FC = () => {
                             soundEngine.playUiTap();
                             setTab('bracket');
                           }}
-                          className="min-h-[38px] text-[12.5px]"
+                          className="min-h-[44px] text-[13px]"
                         >
                           Resume Bracket
                         </Button>
@@ -342,7 +344,7 @@ export const TournamentsScreen: React.FC = () => {
                             soundEngine.playUiTap();
                             setTab('bracket');
                           }}
-                          className="min-h-[38px] text-[12px]"
+                          className="min-h-[44px] text-[12px]"
                         >
                           Finish Active Bracket First
                         </Button>
@@ -354,7 +356,7 @@ export const TournamentsScreen: React.FC = () => {
                             soundEngine.playUiTap();
                             setConfirmTourn(tourn);
                           }}
-                          className="min-h-[38px] text-[12.5px]"
+                          className="min-h-[44px] text-[13px]"
                         >
                           {canAfford
                             ? `Enter · ${tourn.entryFee.toLocaleString()}`
@@ -409,7 +411,7 @@ export const TournamentsScreen: React.FC = () => {
                       className="shrink-0"
                     />
                     <div className="min-w-0">
-                      <div className="text-[11px] uppercase tracking-wider text-white/75 font-semibold truncate">
+                      <div className="text-[12px] uppercase tracking-wider text-white/75 font-semibold truncate">
                         {activeTourn.name} · {activeTourn.theme.city} · Prize{' '}
                         {activeTourn.winnerPrize.toLocaleString()} Coins
                       </div>
@@ -430,7 +432,7 @@ export const TournamentsScreen: React.FC = () => {
                               : 'Eliminated')}
                         </div>
                       )}
-                      <div className="text-[11.5px] text-white/80 truncate">
+                      <div className="text-[12px] text-white/80 truncate">
                         {currentUserMatch
                           ? `${formatGameModeShort(currentUserMatch.gameType)} · ${
                               currentUserMatch.raceTo > 1
@@ -451,7 +453,7 @@ export const TournamentsScreen: React.FC = () => {
                             soundEngine.playUiTap();
                             setConfirmAbandonOpen(true);
                           }}
-                          className="min-h-[40px] text-[12px] bg-white/12 text-white border border-white/25 hover:bg-white/20"
+                          className="min-h-[44px] text-[12px] bg-white/12 text-white border border-white/25 hover:bg-white/20"
                         >
                           Withdraw
                         </Button>
@@ -459,7 +461,7 @@ export const TournamentsScreen: React.FC = () => {
                           variant="primary"
                           icon={<Play className="w-4 h-4" strokeWidth={2} />}
                           onClick={handlePlayNextRound}
-                          className="min-h-[40px] text-[13px]"
+                          className="min-h-[44px] text-[13px]"
                         >
                           Play Round {activeBracket.currentRoundIndex + 1}
                         </Button>
@@ -473,7 +475,7 @@ export const TournamentsScreen: React.FC = () => {
                             prog.dismissFinishedTournamentBracket();
                             setTab('circuit');
                           }}
-                          className="min-h-[40px] text-[12px] bg-white text-[#111111]"
+                          className="min-h-[44px] text-[12px] bg-white text-[#111111]"
                         >
                           New Tournament
                         </Button>
@@ -485,7 +487,7 @@ export const TournamentsScreen: React.FC = () => {
                               soundEngine.playUiTap();
                               setTab('cabinet');
                             }}
-                            className="min-h-[40px] text-[12.5px]"
+                            className="min-h-[44px] text-[12px]"
                           >
                             Trophy Cabinet
                           </Button>
@@ -515,7 +517,7 @@ export const TournamentsScreen: React.FC = () => {
                             className="w-[218px] shrink-0 flex flex-col gap-2"
                           >
                             <div
-                              className={`px-2.5 py-1.5 rounded-[10px] text-[11px] font-semibold flex items-center justify-between ${
+                              className={`px-2.5 py-1.5 rounded-[10px] text-[12px] font-semibold flex items-center justify-between ${
                                 isCurrent
                                   ? 'bg-[#111111] text-white'
                                   : 'bg-[#F4F4F6] text-[#111111]'
@@ -588,7 +590,7 @@ export const TournamentsScreen: React.FC = () => {
                         locked={!trophy}
                       />
                       <div className={trophy ? 'text-white' : 'text-[#52525B]'}>
-                        <div className="text-[10.5px] font-semibold uppercase tracking-wider opacity-80">
+                        <div className="text-[12px] font-semibold uppercase tracking-wider opacity-80">
                           {tourn.theme.city}
                         </div>
                         <div className="text-[15px] font-bold leading-tight">
@@ -596,16 +598,16 @@ export const TournamentsScreen: React.FC = () => {
                         </div>
                       </div>
                       {trophy && (
-                        <div className="absolute top-2 right-2 px-2 py-0.5 rounded-full bg-white/15 text-white text-[10px] font-semibold font-num">
+                        <div className="absolute top-2 right-2 px-2 py-0.5 rounded-full bg-white/15 text-white text-[12px] font-semibold font-num">
                           Won ×{trophy.winsCount}
                         </div>
                       )}
                     </div>
 
-                    <div className="flex items-center justify-between text-[11.5px] px-0.5">
+                    <div className="flex items-center justify-between text-[12px] px-0.5">
                       <div className="min-w-0">
                         <div className="font-semibold text-[#111111] truncate">{tourn.name}</div>
-                        <div className="text-[#8A8A8E] text-[10.5px]">
+                        <div className="text-[#8A8A8E] text-[12px]">
                           {trophy
                             ? `Earned ${new Date(trophy.earnedAt).toLocaleDateString()}`
                             : unlocked
@@ -631,176 +633,176 @@ export const TournamentsScreen: React.FC = () => {
       </div>
 
       {/* Entry Fee & Rules Confirmation Modal */}
-      {confirmTourn && (
-        <div className="fixed inset-0 z-50 bg-black/50 flex items-center justify-center p-4">
-          <div className="w-full max-w-md rounded-[22px] bg-white border border-[#ECECEE] overflow-hidden shadow-card animate-card-enter">
-            <div
-              className="p-4 text-white flex items-center justify-between gap-3"
-              style={{ background: confirmTourn.theme.arenaBackground }}
-            >
-              <div className="flex items-center gap-3 min-w-0">
-                <TournamentTrophySvg
-                  motif={confirmTourn.theme.trophyPalette.motif}
-                  primary={confirmTourn.theme.trophyPalette.primary}
-                  secondary={confirmTourn.theme.trophyPalette.secondary}
-                  size={54}
-                  className="shrink-0"
-                />
-                <div className="min-w-0">
-                  <div className="text-[10.5px] font-semibold uppercase tracking-wider text-white/75">
-                    {confirmTourn.theme.city} · #{confirmTourn.index}
-                  </div>
-                  <h3 className="text-[18px] font-bold leading-tight truncate">
-                    {confirmTourn.name}
-                  </h3>
-                  <p className="text-[11.5px] text-white/80 truncate">
-                    {confirmTourn.theme.tableSkin.name}
-                  </p>
-                </div>
-              </div>
-              <button
-                type="button"
-                onClick={() => setConfirmTourn(null)}
-                aria-label="Close"
-                className="w-8 h-8 rounded-full bg-white/15 flex items-center justify-center text-white cursor-pointer"
-              >
-                <X className="w-4 h-4" strokeWidth={2} />
-              </button>
-            </div>
-
-            <div className="p-4 space-y-3">
-              <div className="rounded-[14px] bg-[#F4F4F6] p-3 grid grid-cols-2 gap-2.5 text-[12px]">
-                <div className="flex items-center gap-2">
-                  <Users className="w-4 h-4 text-[#8A8A8E] shrink-0" strokeWidth={1.75} />
-                  <div>
-                    <div className="text-[10.5px] text-[#8A8A8E]">Draw Size</div>
-                    <div className="font-semibold text-[#111111] font-num">
-                      {confirmTourn.playerCount} Players
-                    </div>
-                  </div>
-                </div>
-                <div className="flex items-center gap-2">
-                  <Swords className="w-4 h-4 text-[#8A8A8E] shrink-0" strokeWidth={1.75} />
-                  <div>
-                    <div className="text-[10.5px] text-[#8A8A8E]">Format</div>
-                    <div className="font-semibold text-[#111111]">
-                      {formatTournamentFormatLabel(confirmTourn.gameFormat)}
-                    </div>
-                  </div>
-                </div>
-                <div className="flex items-center gap-2 col-span-2">
-                  <Clock className="w-4 h-4 text-[#F05A1A] shrink-0" strokeWidth={1.75} />
-                  <div>
-                    <div className="text-[10.5px] text-[#8A8A8E]">House Rule</div>
-                    <div className="font-semibold text-[#111111]">
-                      {confirmTourn.twist.summaryLabel}
-                    </div>
-                  </div>
-                </div>
-              </div>
-
-              <div className="rounded-[14px] border border-[#ECECEE] p-3 flex items-center justify-between text-[12.5px]">
-                <div>
-                  <div className="text-[11px] text-[#8A8A8E]">Entry Fee</div>
-                  <div className="text-[18px] font-bold font-num text-[#111111]">
-                    {confirmTourn.entryFee.toLocaleString()}
-                  </div>
-                </div>
-                <ArrowRight className="w-4 h-4 text-[#8A8A8E]" strokeWidth={1.75} />
-                <div className="text-right">
-                  <div className="text-[11px] text-[#8A8A8E]">Champion Prize</div>
-                  <div className="text-[18px] font-bold font-num text-[#F05A1A]">
-                    +{confirmTourn.winnerPrize.toLocaleString()}
-                  </div>
-                </div>
-              </div>
-
-              {prog.coins < confirmTourn.entryFee ? (
-                <div className="space-y-2.5">
-                  <div className="rounded-[12px] bg-[#FFF1EA] p-2.5 text-[11.5px] text-[#111111] flex items-start gap-2">
-                    <AlertTriangle className="w-4 h-4 text-[#F05A1A] shrink-0 mt-0.5" strokeWidth={1.8} />
-                    <span>
-                      You need{' '}
-                      <strong className="font-num">
-                        {(confirmTourn.entryFee - prog.coins).toLocaleString()}
-                      </strong>{' '}
-                      more coins. Earn free coins in Tours, Championships, or Free Practice.
-                    </span>
-                  </div>
-                  <div className="grid grid-cols-2 gap-2">
-                    <Button
-                      variant="secondary"
-                      onClick={() => {
-                        soundEngine.playUiTap();
-                        setConfirmTourn(null);
-                        openTour('eightBall');
-                      }}
-                    >
-                      Play Tours
-                    </Button>
-                    <Button
-                      variant="primary"
-                      onClick={() => {
-                        soundEngine.playUiTap();
-                        setConfirmTourn(null);
-                        startPractice('eightBall');
-                      }}
-                    >
-                      Free Practice
-                    </Button>
-                  </div>
-                </div>
-              ) : (
-                <div className="space-y-2">
-                  <p className="text-[11px] text-[#8A8A8E] text-center">
-                    Single elimination: losing a match or quitting mid-match forfeits your entry fee.
-                  </p>
-                  <div className="grid grid-cols-2 gap-2">
-                    <Button variant="secondary" onClick={() => setConfirmTourn(null)}>
-                      Cancel
-                    </Button>
-                    <Button variant="primary" onClick={handleEnterConfirm}>
-                      Pay & Draw Bracket
-                    </Button>
-                  </div>
-                </div>
-              )}
-            </div>
-          </div>
-        </div>
-      )}
-
-      {/* Confirm Early Withdraw */}
-      {confirmAbandonOpen && (
-        <div className="fixed inset-0 z-50 bg-black/50 flex items-center justify-center p-4">
-          <div className="w-full max-w-sm rounded-[22px] bg-white border border-[#ECECEE] p-5 space-y-3 text-center animate-card-enter">
-            <div className="w-11 h-11 rounded-full bg-[#FFF1EA] text-[#F05A1A] flex items-center justify-center mx-auto">
-              <Shield className="w-5 h-5" strokeWidth={1.75} />
-            </div>
-            <div>
-              <h3 className="text-[17px] font-bold text-[#111111]">Withdraw from Tournament?</h3>
-              <p className="text-[12px] text-[#8A8A8E] mt-1">
-                Withdrawing eliminates your run immediately and forfeits your entry fee.
-              </p>
-            </div>
+      <Modal
+        open={Boolean(confirmTourn)}
+        onClose={() => setConfirmTourn(null)}
+        title={confirmTourn?.name ?? 'Tournament Entry'}
+        subtitle={
+          confirmTourn
+            ? `${confirmTourn.theme.city} · #${confirmTourn.index} · ${confirmTourn.theme.tableSkin.name}`
+            : undefined
+        }
+        maxWidthClass="max-w-md"
+        footer={
+          confirmTourn &&
+          (prog.coins < confirmTourn.entryFee ? (
             <div className="grid grid-cols-2 gap-2">
-              <Button variant="secondary" onClick={() => setConfirmAbandonOpen(false)}>
-                Keep Playing
+              <Button
+                variant="secondary"
+                onClick={() => {
+                  soundEngine.playUiTap();
+                  setConfirmTourn(null);
+                  openTour('eightBall');
+                }}
+              >
+                Play Tours
               </Button>
               <Button
                 variant="primary"
                 onClick={() => {
                   soundEngine.playUiTap();
-                  setConfirmAbandonOpen(false);
-                  prog.abandonActiveTournamentBracket();
+                  setConfirmTourn(null);
+                  startPractice('eightBall');
                 }}
               >
-                Withdraw
+                Free Practice
               </Button>
             </div>
+          ) : (
+            <div className="grid grid-cols-2 gap-2">
+              <Button variant="secondary" onClick={() => setConfirmTourn(null)}>
+                Cancel
+              </Button>
+              <Button variant="primary" onClick={handleEnterConfirm}>
+                Pay & Draw Bracket
+              </Button>
+            </div>
+          ))
+        }
+      >
+        {confirmTourn && (
+          <div className="space-y-3">
+            <div
+              className="rounded-[14px] p-3 text-white flex items-center gap-3"
+              style={{ background: confirmTourn.theme.arenaBackground }}
+            >
+              <TournamentTrophySvg
+                motif={confirmTourn.theme.trophyPalette.motif}
+                primary={confirmTourn.theme.trophyPalette.primary}
+                secondary={confirmTourn.theme.trophyPalette.secondary}
+                size={48}
+                className="shrink-0"
+              />
+              <div className="min-w-0">
+                <div className="text-[12px] text-white/80 font-medium truncate">
+                  {confirmTourn.theme.venueTagline}
+                </div>
+                <div className="text-[13px] font-bold truncate">
+                  {confirmTourn.theme.trophyName}
+                </div>
+              </div>
+            </div>
+
+            <div className="rounded-[14px] bg-[#F4F4F6] p-3 grid grid-cols-2 gap-2.5 text-[12px]">
+              <div className="flex items-center gap-2">
+                <Users className="w-4 h-4 text-[#8A8A8E] shrink-0" strokeWidth={1.75} />
+                <div>
+                  <div className="text-[12px] text-[#8A8A8E]">Draw Size</div>
+                  <div className="font-semibold text-[#111111] font-num">
+                    {confirmTourn.playerCount} Players
+                  </div>
+                </div>
+              </div>
+              <div className="flex items-center gap-2">
+                <Swords className="w-4 h-4 text-[#8A8A8E] shrink-0" strokeWidth={1.75} />
+                <div>
+                  <div className="text-[12px] text-[#8A8A8E]">Format</div>
+                  <div className="font-semibold text-[#111111]">
+                    {formatTournamentFormatLabel(confirmTourn.gameFormat)}
+                  </div>
+                </div>
+              </div>
+              <div className="flex items-center gap-2 col-span-2">
+                <Clock className="w-4 h-4 text-[#F05A1A] shrink-0" strokeWidth={1.75} />
+                <div>
+                  <div className="text-[12px] text-[#8A8A8E]">House Rule</div>
+                  <div className="font-semibold text-[#111111]">
+                    {confirmTourn.twist.summaryLabel}
+                  </div>
+                </div>
+              </div>
+            </div>
+
+            <div className="rounded-[14px] border border-[#ECECEE] p-3 flex items-center justify-between text-[12px]">
+              <div>
+                <div className="text-[12px] text-[#8A8A8E]">Entry Fee</div>
+                <div className="text-[18px] font-bold font-num text-[#111111]">
+                  {confirmTourn.entryFee.toLocaleString()}
+                </div>
+              </div>
+              <ArrowRight className="w-4 h-4 text-[#8A8A8E]" strokeWidth={1.75} />
+              <div className="text-right">
+                <div className="text-[12px] text-[#8A8A8E]">Champion Prize</div>
+                <div className="text-[18px] font-bold font-num text-[#F05A1A]">
+                  +{confirmTourn.winnerPrize.toLocaleString()}
+                </div>
+              </div>
+            </div>
+
+            {prog.coins < confirmTourn.entryFee ? (
+              <div className="rounded-[12px] bg-[#FFF1EA] p-2.5 text-[12px] text-[#111111] flex items-start gap-2">
+                <AlertTriangle className="w-4 h-4 text-[#F05A1A] shrink-0 mt-0.5" strokeWidth={1.8} />
+                <span>
+                  You need{' '}
+                  <strong className="font-num">
+                    {(confirmTourn.entryFee - prog.coins).toLocaleString()}
+                  </strong>{' '}
+                  more coins. Earn free coins in Tours, Championships, or Free Practice.
+                </span>
+              </div>
+            ) : (
+              <p className="text-[12px] text-[#8A8A8E] text-center">
+                Single elimination: losing a match or quitting mid-match forfeits your entry fee.
+              </p>
+            )}
           </div>
+        )}
+      </Modal>
+
+      {/* Confirm Early Withdraw */}
+      <Modal
+        open={confirmAbandonOpen}
+        onClose={() => setConfirmAbandonOpen(false)}
+        title="Withdraw from Tournament?"
+        maxWidthClass="max-w-sm"
+        zLayer="interrupt"
+        footer={
+          <div className="grid grid-cols-2 gap-2">
+            <Button variant="secondary" onClick={() => setConfirmAbandonOpen(false)}>
+              Keep Playing
+            </Button>
+            <Button
+              variant="primary"
+              onClick={() => {
+                soundEngine.playUiTap();
+                setConfirmAbandonOpen(false);
+                prog.abandonActiveTournamentBracket();
+              }}
+            >
+              Withdraw
+            </Button>
+          </div>
+        }
+      >
+        <div className="text-center space-y-2.5 py-1">
+          <div className="w-11 h-11 rounded-full bg-[#FFF1EA] text-[#F05A1A] flex items-center justify-center mx-auto">
+            <Shield className="w-5 h-5" strokeWidth={1.75} />
+          </div>
+          <p className="text-[13px] text-[#8A8A8E] leading-snug">
+            Withdrawing eliminates your run immediately and forfeits your entry fee.
+          </p>
         </div>
-      )}
+      </Modal>
     </div>
   );
 };
@@ -820,14 +822,14 @@ const BracketMatchCard: React.FC<{
 
     return (
       <div
-        className={`px-2.5 py-1.5 flex items-center justify-between gap-2 text-[11.5px] ${
+        className={`px-2.5 py-1.5 flex items-center justify-between gap-2 text-[12px] ${
           isUser ? 'bg-[#FFF1EA]/70' : ''
         } ${isElim ? 'opacity-45' : ''}`}
       >
         <div className="min-w-0 flex items-center gap-1.5">
           {entrant ? (
             <>
-              <span className="text-[10px] font-num text-[#8A8A8E] w-4 shrink-0">
+              <span className="text-[12px] font-num text-[#8A8A8E] w-5 shrink-0">
                 #{entrant.seed}
               </span>
               <span
@@ -843,11 +845,11 @@ const BracketMatchCard: React.FC<{
               </span>
             </>
           ) : (
-            <span className="text-[#B5B5BA] italic text-[11px]">TBD</span>
+            <span className="text-[#B5B5BA] italic text-[12px]">TBD</span>
           )}
         </div>
 
-        <div className="flex items-center gap-1 shrink-0 font-num text-[10.5px]">
+        <div className="flex items-center gap-1 shrink-0 font-num text-[12px]">
           {entrant && !match.completed && (
             <span className="text-[#8A8A8E]">{entrant.rating}</span>
           )}

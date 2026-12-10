@@ -1,6 +1,5 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import {
-  Backpack,
   Coins,
   Disc,
   Gift,
@@ -18,7 +17,7 @@ import {
 } from '../economy/luckySpin';
 import { useGameStore } from '../store/useGameStore';
 import { useProgressionStore } from '../store/useProgressionStore';
-import { Button, Card, Chip, NavRail, TopBar } from './components';
+import { Button, Card, Chip, Modal, NavRail, TopBar } from './components';
 
 function sliceIcon(kind: SpinSlice['kind']) {
   if (kind === 'coins') return Coins;
@@ -140,10 +139,10 @@ export const LuckySpinScreen: React.FC = () => {
   };
 
   return (
-    <div className="h-dvh w-screen bg-[#F2F2F4] flex safe-area-landscape gap-3 overflow-hidden">
+    <div className="h-dvh w-screen bg-[#F2F2F4] flex safe-area-landscape gap-2 overflow-hidden">
       <NavRail activeTab="home" />
 
-      <div className="flex-1 min-w-0 h-full flex flex-col gap-2.5 h-compact:gap-2 overflow-hidden">
+      <div className="flex-1 min-w-0 h-full flex flex-col gap-2 overflow-hidden">
         <TopBar
           title="Daily lucky spin"
           leftMode="back"
@@ -153,32 +152,21 @@ export const LuckySpinScreen: React.FC = () => {
           }}
           rightContent={
             <div className="flex items-center gap-2">
-              <button
-                type="button"
-                onClick={() => {
-                  soundEngine.playUiTap();
-                  navigate('inventory');
-                }}
-                className="press-feedback min-h-[38px] px-3 rounded-full bg-white border border-[#ECECEE] text-[12px] font-semibold text-[#111111] inline-flex items-center gap-1.5 cursor-pointer"
-              >
-                <Backpack className="w-3.5 h-3.5 text-[#F05A1A]" strokeWidth={1.75} />
-                Inventory
-              </button>
-              <Chip variant="neutral" className="py-2 px-3 rounded-full bg-white border border-[#ECECEE]">
+              <Chip variant="neutral" className="py-1.5 px-2.5 rounded-full bg-white border border-[#ECECEE]">
                 <Disc className="w-3.5 h-3.5 text-[#F05A1A]" strokeWidth={1.75} />
                 <span className="font-num font-semibold text-[12px]">
                   {prog.inventory.spinTokens} tokens
                 </span>
               </Chip>
-              <Chip variant="neutral" className="py-2 px-3 rounded-full bg-white border border-[#ECECEE]">
-                <Coins className="w-4 h-4 text-[#F05A1A]" strokeWidth={1.75} />
-                <span className="font-num font-semibold text-[13px]">{prog.coins}</span>
+              <Chip variant="neutral" className="py-1.5 px-2.5 rounded-full bg-white border border-[#ECECEE]">
+                <Coins className="w-3.5 h-3.5 text-[#F05A1A]" strokeWidth={1.75} />
+                <span className="font-num font-semibold text-[12px]">{prog.coins}</span>
               </Chip>
             </div>
           }
         />
 
-        <div className="flex-1 min-h-0 grid grid-cols-12 gap-3 overflow-hidden">
+        <div className="flex-1 min-h-0 grid grid-cols-12 gap-2.5 overflow-hidden">
           {/* Left Column: Interactive Wheel */}
           <Card padding="sm" className="col-span-6 h-full min-h-0 flex flex-col items-center justify-between gap-2 overflow-hidden">
             <div className="relative flex-1 min-h-0 w-full flex items-center justify-center">
@@ -249,8 +237,8 @@ export const LuckySpinScreen: React.FC = () => {
               </svg>
             </div>
 
-            <div className="w-full flex items-center justify-between gap-3 shrink-0 pt-1">
-              <div className="text-[11px] text-[#8A8A8E] leading-tight">
+            <div className="w-full flex items-center justify-between gap-2.5 shrink-0 pt-1">
+              <div className="text-[12px] text-[#8A8A8E] leading-tight min-w-0">
                 {canFree
                   ? '1 free daily spin available today'
                   : prog.inventory.spinTokens > 0
@@ -262,7 +250,7 @@ export const LuckySpinScreen: React.FC = () => {
                 disabled={!canSpin}
                 onClick={handleSpin}
                 icon={<Sparkles className="w-4 h-4" strokeWidth={1.75} />}
-                className="min-h-[42px] h-compact:min-h-[38px] shrink-0"
+                className="min-h-[44px] shrink-0"
               >
                 {spinning
                   ? 'Spinning...'
@@ -276,31 +264,31 @@ export const LuckySpinScreen: React.FC = () => {
           </Card>
 
           {/* Right Column: Today's Rotating Theme + Rewards Breakdown */}
-          <div className="col-span-6 h-full min-h-0 flex flex-col gap-2.5 h-compact:gap-2 overflow-hidden">
-            <div className="rounded-[20px] bg-[#111111] text-white p-3.5 h-compact:p-3 flex items-center justify-between gap-3 shrink-0">
+          <div className="col-span-6 h-full min-h-0 flex flex-col gap-2 overflow-hidden">
+            <div className="rounded-[20px] bg-[#111111] text-white p-3 h-compact:p-2.5 flex items-center justify-between gap-3 shrink-0">
               <div className="min-w-0">
                 <div className="flex items-center gap-2">
-                  <span className="px-2.5 py-0.5 rounded-full bg-[#F05A1A] text-white text-[10px] font-semibold">
+                  <span className="px-2.5 py-0.5 rounded-full bg-[#F05A1A] text-white text-[12px] font-semibold">
                     Today&apos;s wheel
                   </span>
-                  <span className="text-[11px] text-white/70 font-num">{wheel.dayKey}</span>
+                  <span className="text-[12px] text-white/75 font-num">{wheel.dayKey}</span>
                 </div>
-                <h2 className="text-[17px] h-compact:text-[15px] font-bold truncate mt-1">
+                <h2 className="text-[clamp(14px,2dvw,17px)] font-bold truncate mt-1">
                   {wheel.themeTitle}
                 </h2>
-                <p className="text-[11px] text-white/75 truncate">{wheel.themeSubtitle}</p>
+                <p className="text-[12px] text-white/75 truncate">{wheel.themeSubtitle}</p>
               </div>
             </div>
 
             <Card padding="sm" className="flex-1 min-h-0 flex flex-col justify-between gap-2 overflow-hidden">
-              <div className="flex items-center justify-between shrink-0">
-                <span className="text-[13px] font-semibold text-[#111111]">
+              <div className="flex items-center justify-between shrink-0 gap-2">
+                <span className="text-[13px] font-semibold text-[#111111] truncate">
                   8 rewards on today&apos;s board
                 </span>
-                <span className="text-[11px] text-[#8A8A8E]">Rotates daily at midnight</span>
+                <span className="text-[12px] text-[#8A8A8E] shrink-0">Rotates daily</span>
               </div>
 
-              <div className="flex-1 min-h-0 grid grid-cols-2 gap-1.5 overflow-y-auto custom-scroll pr-0.5">
+              <div className="flex-1 min-h-0 grid grid-cols-2 gap-2 overflow-y-auto custom-scroll pr-0.5">
                 {wheel.slices.map((slice) => {
                   const Icon = sliceIcon(slice.kind);
                   const pct = Math.max(1, Math.round((slice.weight / totalWeight) * 100));
@@ -320,7 +308,7 @@ export const LuckySpinScreen: React.FC = () => {
                           <div className="text-[12px] font-semibold text-[#111111] truncate">
                             {slice.label}
                           </div>
-                          <div className="text-[10px] font-num text-[#8A8A8E]">{pct}% chance</div>
+                          <div className="text-[12px] font-num text-[#8A8A8E]">{pct}%</div>
                         </div>
                       </div>
                     </div>
@@ -328,7 +316,7 @@ export const LuckySpinScreen: React.FC = () => {
                 })}
               </div>
 
-              <div className="pt-1.5 border-t border-[#ECECEE] flex items-center justify-between gap-2 text-[11px] shrink-0">
+              <div className="pt-1.5 border-t border-[#ECECEE] flex items-center justify-between gap-2 text-[12px] shrink-0">
                 <span className="text-[#8A8A8E]">Tomorrow&apos;s theme:</span>
                 <span className="font-semibold text-[#111111] truncate">
                   {tomorrowWheel.themeTitle}
@@ -340,37 +328,37 @@ export const LuckySpinScreen: React.FC = () => {
       </div>
 
       {/* Reward Celebration Modal */}
-      {spinResult && (
-        <div className="fixed inset-0 z-50 bg-black/45 flex items-center justify-center p-4">
-          <div className="w-full max-w-sm rounded-[22px] bg-white border border-[#ECECEE] p-5 text-center space-y-3 animate-card-enter">
-            <div className="w-12 h-12 rounded-full bg-[#FFF1EA] text-[#F05A1A] flex items-center justify-center mx-auto">
-              <Sparkles className="w-6 h-6" strokeWidth={1.75} />
-            </div>
-            <div>
-              <div className="text-[11px] font-semibold text-[#F05A1A] uppercase tracking-wider">
-                {spinResult.usedFreeSpin ? 'Daily spin reward' : 'Bonus spin reward'}
-              </div>
-              <h3 className="text-[20px] font-bold text-[#111111] mt-1">
-                {spinResult.headline}
-              </h3>
-              <p className="text-[12px] text-[#8A8A8E] mt-1">{spinResult.detail}</p>
-            </div>
-
-            <div className="flex items-center justify-center gap-2 pt-1">
-              <Button
-                variant="primary"
-                fullWidth
-                onClick={() => {
-                  soundEngine.playUiTap();
-                  setSpinResult(null);
-                }}
-              >
-                Collect
-              </Button>
-            </div>
+      <Modal
+        open={Boolean(spinResult)}
+        onClose={() => {
+          soundEngine.playUiTap();
+          setSpinResult(null);
+        }}
+        title={spinResult?.headline ?? 'Spin reward'}
+        subtitle={spinResult?.usedFreeSpin ? 'Daily spin reward' : 'Bonus spin reward'}
+        maxWidthClass="max-w-sm"
+        footer={
+          <Button
+            variant="primary"
+            fullWidth
+            onClick={() => {
+              soundEngine.playUiTap();
+              setSpinResult(null);
+            }}
+          >
+            Collect
+          </Button>
+        }
+      >
+        <div className="text-center space-y-3 py-1">
+          <div className="w-12 h-12 rounded-full bg-[#FFF1EA] text-[#F05A1A] flex items-center justify-center mx-auto">
+            <Sparkles className="w-6 h-6" strokeWidth={1.75} />
           </div>
+          {spinResult && (
+            <p className="text-[13px] text-[#8A8A8E] leading-snug">{spinResult.detail}</p>
+          )}
         </div>
-      )}
+      </Modal>
     </div>
   );
 };

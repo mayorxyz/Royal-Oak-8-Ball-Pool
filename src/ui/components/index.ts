@@ -11,4 +11,5 @@ export { OptionCard } from './OptionCard';
 export { Stepper, type StepStatus } from './Stepper';
 export { BarChart, type PairedBarDatum } from './BarChart';
 export { ProgressCard } from './ProgressCard';
-export { SearchBar } from './SearchBar';
+export { Modal } from './Modal';
+export { useSwipeGuard } from './useSwipeGuard';

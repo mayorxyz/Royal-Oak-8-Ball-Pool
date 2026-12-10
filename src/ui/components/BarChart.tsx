@@ -51,7 +51,7 @@ export const BarChart: React.FC<BarChartProps> = ({
                   style={{ height: `${highH}%` }}
                 />
               </div>
-              <span className="text-[11px] text-[#8A8A8E] shrink-0">{d.label}</span>
+              <span className="text-[12px] text-[#8A8A8E] shrink-0">{d.label}</span>
             </div>
           );
         })}

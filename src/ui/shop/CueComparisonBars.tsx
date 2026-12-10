@@ -51,7 +51,7 @@ export const CueComparisonBars: React.FC<CueComparisonBarsProps> = ({ cue, equip
               </span>
               {!isSame && deltaPct !== 0 && (
                 <span
-                  className={`text-[11px] font-semibold ${
+                  className={`text-[12px] font-semibold ${
                     deltaPct > 0 ? 'text-[#F05A1A]' : 'text-[#8A8A8E]'
                   }`}
                 >

@@ -1,0 +1,79 @@
+import React from 'react';
+import { X } from 'lucide-react';
+
+interface ModalProps {
+  open: boolean;
+  onClose: () => void;
+  title?: string;
+  subtitle?: string;
+  headerBadge?: React.ReactNode;
+  footer?: React.ReactNode;
+  maxWidthClass?: string;
+  zLayer?: 'modal' | 'interrupt';
+  children: React.ReactNode;
+}
+
+export const Modal: React.FC<ModalProps> = ({
+  open,
+  onClose,
+  title,
+  subtitle,
+  headerBadge,
+  footer,
+  maxWidthClass = 'max-w-md',
+  zLayer = 'modal',
+  children,
+}) => {
+  if (!open) return null;
+
+  const zClass = zLayer === 'interrupt' ? 'z-50' : 'z-40';
+
+  return (
+    <div
+      role="dialog"
+      aria-modal="true"
+      className={`fixed inset-0 ${zClass} bg-black/45 flex items-center justify-center p-2.5 sm:p-4 safe-area-inset`}
+      onClick={onClose}
+    >
+      <div
+        className={`w-full ${maxWidthClass} max-w-[calc(100dvw-20px)] max-h-[calc(100dvh-20px)] rounded-[20px] bg-white border border-[#ECECEE] shadow-soft flex flex-col overflow-hidden animate-card-enter`}
+        onClick={(e) => e.stopPropagation()}
+      >
+        <div className="shrink-0 px-4 py-3 border-b border-[#ECECEE] flex items-center justify-between gap-2.5">
+          <div className="min-w-0 flex-1">
+            {title && (
+              <h2 className="text-[clamp(16px,2.2dvw,19px)] font-semibold text-[#111111] leading-tight truncate">
+                {title}
+              </h2>
+            )}
+            {subtitle && (
+              <p className="text-[12px] text-[#8A8A8E] truncate mt-0.5">{subtitle}</p>
+            )}
+          </div>
+
+          <div className="flex items-center gap-2 shrink-0">
+            {headerBadge}
+            <button
+              type="button"
+              onClick={onClose}
+              aria-label="Close modal"
+              className="press-feedback w-11 h-11 rounded-full bg-[#F4F4F6] hover:bg-[#ECECEE] flex items-center justify-center text-[#111111] cursor-pointer shrink-0"
+            >
+              <X className="w-5 h-5" strokeWidth={1.75} />
+            </button>
+          </div>
+        </div>
+
+        <div className="flex-1 min-h-0 overflow-y-auto custom-scroll p-4 space-y-3">
+          {children}
+        </div>
+
+        {footer && (
+          <div className="shrink-0 px-4 py-3 border-t border-[#ECECEE] bg-white">
+            {footer}
+          </div>
+        )}
+      </div>
+    </div>
+  );
+};

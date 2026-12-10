@@ -12,12 +12,14 @@ import {
   PairedBarDatum,
   StatTile,
   TopBar,
+  useSwipeGuard,
 } from './components';
 
 export const StatsScreen: React.FC = () => {
   const { recentMatches } = useGameStore();
   const prog = useProgressionStore();
   const [period, setPeriod] = useState<'This week' | 'All time'>('This week');
+  const swipeGuard = useSwipeGuard();
 
   const winRate =
     prog.stats.gamesPlayed > 0
@@ -69,16 +71,16 @@ export const StatsScreen: React.FC = () => {
           title="Stats"
           leftMode="none"
           rightContent={
-            <div className="flex items-center gap-2">
-              <Chip variant="neutral">8-Ball {eightDone}/100</Chip>
-              <Chip variant="neutral">9-Ball {nineDone}/100</Chip>
+            <div className="flex items-center gap-2 shrink-0">
+              <Chip variant="neutral" className="px-2.5 py-1">8B {eightDone}/100</Chip>
+              <Chip variant="neutral" className="px-2.5 py-1">9B {nineDone}/100</Chip>
               <button
                 type="button"
                 onClick={() => {
                   soundEngine.playUiTap();
                   setPeriod((p) => (p === 'This week' ? 'All time' : 'This week'));
                 }}
-                className="press-feedback min-h-[40px] px-3 rounded-full bg-white border border-[#ECECEE] text-[12px] font-medium text-[#111111] inline-flex items-center gap-1 cursor-pointer"
+                className="press-feedback hit-expand relative min-h-[40px] px-3 rounded-full bg-white border border-[#ECECEE] text-[12px] font-medium text-[#111111] inline-flex items-center gap-1 cursor-pointer shrink-0"
               >
                 <span>{period}</span>
                 <ChevronDown className="w-3.5 h-3.5 text-[#8A8A8E]" strokeWidth={1.75} />
@@ -121,7 +123,10 @@ export const StatsScreen: React.FC = () => {
           <BarChart data={chartData} baselineLabel="Played" highlightLabel="Wins" />
         </Card>
 
-        <div className="shrink-0 flex items-center gap-2 overflow-x-auto custom-scroll pb-0.5">
+        <div
+          {...swipeGuard}
+          className="shrink-0 flex items-center gap-2 overflow-x-auto custom-scroll pb-0.5"
+        >
           {ACHIEVEMENTS.map((ach) => {
             const unlocked = prog.unlockedAchievements.includes(ach.id);
             return (
@@ -144,7 +149,7 @@ export const StatsScreen: React.FC = () => {
                   <div className="text-[12px] font-semibold text-[#111111] whitespace-nowrap">
                     {ach.title}
                   </div>
-                  <div className="text-[10px] font-num text-[#8A8A8E] whitespace-nowrap">
+                  <div className="text-[12px] font-num text-[#8A8A8E] whitespace-nowrap">
                     {unlocked ? 'Earned' : `+${ach.rewardCoins} coins`}
                   </div>
                 </div>

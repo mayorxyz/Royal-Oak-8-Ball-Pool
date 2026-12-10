@@ -5,8 +5,6 @@ import {
   Pause,
   RotateCcw,
   Target,
-  Volume2,
-  VolumeX,
 } from 'lucide-react';
 import { soundEngine } from '../audio/soundEngine';
 import { inferRealisticCalledPocket } from '../core/aiming';
@@ -14,6 +12,8 @@ import {
   BALL_RADIUS,
   FIXED_DT,
   HEAD_STRING_X,
+  OUTER_HEIGHT,
+  OUTER_WIDTH,
   RAIL_THICKNESS,
   TABLE_HEIGHT,
   TABLE_WIDTH,
@@ -68,8 +68,8 @@ import { renderPoolTable } from '../render/canvasRenderer';
 import { useGameStore } from '../store/useGameStore';
 import { useProgressionStore } from '../store/useProgressionStore';
 import { triggerHaptic } from '../utils/haptics';
-import { BallTray, PocketedTray } from './BallTray';
-import { Button, Chip } from './components';
+import { BallTray } from './BallTray';
+import { Button, Chip, Modal } from './components';
 import { FineAimControl } from './FineAimControl';
 import { PowerSlider } from './PowerSlider';
 import { SpinSelector } from './SpinSelector';
@@ -1535,7 +1535,7 @@ export const GameScreen: React.FC = () => {
       const rect = container.getBoundingClientRect();
       width = Math.max(200, rect.width);
       height = Math.max(150, rect.height);
-      const dpr = Math.min(window.devicePixelRatio || 1, 3);
+      const dpr = Math.min(window.devicePixelRatio || 1, 2);
       canvas.width = Math.round(width * dpr);
       canvas.height = Math.round(height * dpr);
       canvas.style.width = `${width}px`;
@@ -1638,7 +1638,7 @@ export const GameScreen: React.FC = () => {
 
       const ctx = canvas.getContext('2d');
       if (ctx) {
-        const dpr = Math.min(window.devicePixelRatio || 1, 3);
+        const dpr = Math.min(window.devicePixelRatio || 1, 2);
         ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
 
         const curTs = turnStateRef.current;
@@ -1781,7 +1781,7 @@ export const GameScreen: React.FC = () => {
           deflectionLength,
           isBreak: curTs.isBreak,
           ballInHand: curTs.turnPhase === 'ball_in_hand',
-          kitchenOnly: curTs.kitchenOnly,
+          kitchenOnly: curTs.kitchenOnly || (curTs.isBreak && curTs.shotsTaken === 0),
           ballInHandValid: ballInHandValidRef.current,
           renderQuality: prog.settings.renderQuality,
           dpr,
@@ -1861,7 +1861,12 @@ export const GameScreen: React.FC = () => {
     const canvas = canvasRef.current;
     if (!canvas) return { x: 0, y: 0 };
     const rect = canvas.getBoundingClientRect();
-    const { scale, offsetX, offsetY } = transformRef.current;
+    const pad = 8;
+    const availW = Math.max(100, rect.width - pad * 2);
+    const availH = Math.max(100, rect.height - pad * 2);
+    const scale = Math.min(availW / OUTER_WIDTH, availH / OUTER_HEIGHT);
+    const offsetX = (rect.width - OUTER_WIDTH * scale) * 0.5;
+    const offsetY = (rect.height - OUTER_HEIGHT * scale) * 0.5;
     const lx = clientX - rect.left;
     const ly = clientY - rect.top;
     return {
@@ -1926,8 +1931,10 @@ export const GameScreen: React.FC = () => {
     game.playKind !== 'challenge' &&
     (!stage || stage.winCondition.type === 'match');
 
+  const behindKitchenLine = game.kitchenOnly || (game.isBreak && game.shotsTaken === 0);
+
   const powerColumn = (
-    <div className="z-20 h-full flex flex-col items-center justify-center shrink-0">
+    <div className="z-10 h-full w-11 flex flex-col items-center justify-center shrink-0">
       <PowerSlider
         disabled={controlsDisabled}
         onPowerChange={(p) => {
@@ -1940,35 +1947,8 @@ export const GameScreen: React.FC = () => {
     </div>
   );
 
-  const precisionColumn = (isLeftSide: boolean) => (
-    <div className="z-20 h-full flex flex-col items-center justify-between py-1 shrink-0 w-14 sm:w-16">
-      {!isLeftSide ? (
-        <button
-          type="button"
-          onClick={() => {
-            soundEngine.playUiTap();
-            setPaused(true);
-          }}
-          aria-label="Pause match"
-          className="press-feedback w-12 h-12 rounded-full bg-white border border-[#ECECEE] flex items-center justify-center text-[#111111] cursor-pointer shadow-soft shrink-0"
-        >
-          <Pause className="w-5 h-5" strokeWidth={1.75} />
-        </button>
-      ) : (
-        <button
-          type="button"
-          onClick={() => prog.toggleMute()}
-          aria-label={prog.settings.muted ? 'Unmute audio' : 'Mute audio'}
-          className="press-feedback w-12 h-12 rounded-full bg-white border border-[#ECECEE] flex items-center justify-center text-[#111111] cursor-pointer shadow-soft shrink-0"
-        >
-          {prog.settings.muted ? (
-            <VolumeX className="w-5 h-5 text-[#8A8A8E]" strokeWidth={1.75} />
-          ) : (
-            <Volume2 className="w-5 h-5" strokeWidth={1.75} />
-          )}
-        </button>
-      )}
-
+  const precisionColumn = (
+    <div className="z-10 h-full w-11 flex flex-col items-center justify-between gap-2 py-0.5 shrink-0">
       <FineAimControl
         disabled={controlsDisabled}
         sensitivity={prog.settings.fineAimSensitivity}
@@ -1981,314 +1961,279 @@ export const GameScreen: React.FC = () => {
         spinX={game.spinX}
         spinY={game.spinY}
         disabled={controlsDisabled}
-        popoverAlign={isLeftSide ? 'left' : 'right'}
         onChange={(x, y) => game.setSpin(x, y)}
       />
     </div>
   );
 
+  const renderCenterAction = () => {
+    if (game.turnPhase === 'ball_in_hand' && !paused) {
+      return (
+        <div className="flex items-center gap-2 shrink-0">
+          <span className="hidden sm:inline text-[12px] font-medium text-[#111111] whitespace-nowrap">
+            {behindKitchenLine ? 'Behind line' : 'Move cue'}
+          </span>
+          <button
+            type="button"
+            onClick={confirmBallPlacement}
+            className="press-feedback min-h-[38px] hit-expand px-3 rounded-full bg-[#F05A1A] text-white font-semibold text-[12px] inline-flex items-center gap-1 whitespace-nowrap cursor-pointer shadow-soft"
+          >
+            <Check className="w-3.5 h-3.5" strokeWidth={2.2} />
+            Place & aim
+          </button>
+        </div>
+      );
+    }
+
+    if (game.turnPhase === 'push_out_decision' && !isBotTurn(game.currentPlayer) && !paused) {
+      return (
+        <div className="flex items-center gap-2 shrink-0">
+          <button
+            type="button"
+            onClick={() => {
+              soundEngine.playUiTap();
+              game.resolvePushOutDecision(true);
+            }}
+            className="press-feedback min-h-[38px] hit-expand px-3 rounded-full bg-[#F05A1A] text-white font-semibold text-[12px] cursor-pointer whitespace-nowrap shadow-soft"
+          >
+            Accept
+          </button>
+          <button
+            type="button"
+            onClick={() => {
+              soundEngine.playUiTap();
+              game.resolvePushOutDecision(false);
+            }}
+            className="press-feedback min-h-[38px] hit-expand px-3 rounded-full bg-white border border-[#ECECEE] text-[#111111] font-semibold text-[12px] cursor-pointer whitespace-nowrap shadow-soft"
+          >
+            Pass
+          </button>
+        </div>
+      );
+    }
+
+    if (game.playKind === 'practice') {
+      return (
+        <div className="flex items-center gap-2 shrink-0">
+          <button
+            type="button"
+            onClick={() => {
+              soundEngine.playUiTap();
+              game.setTurnPhase('ball_in_hand');
+            }}
+            className="press-feedback min-h-[38px] hit-expand px-3 rounded-full bg-white border border-[#ECECEE] text-[#111111] text-[12px] font-semibold inline-flex items-center gap-1.5 cursor-pointer shadow-soft"
+          >
+            <Hand className="w-3.5 h-3.5" strokeWidth={1.75} />
+            Move cue
+          </button>
+          <button
+            type="button"
+            onClick={() => {
+              soundEngine.playUiTap();
+              game.restartCurrentMatch();
+            }}
+            className="press-feedback min-h-[38px] hit-expand px-3 rounded-full bg-white border border-[#ECECEE] text-[#111111] text-[12px] font-semibold inline-flex items-center gap-1.5 cursor-pointer shadow-soft"
+          >
+            <RotateCcw className="w-3.5 h-3.5" strokeWidth={1.75} />
+            Re-rack
+          </button>
+        </div>
+      );
+    }
+
+    if (
+      game.pushOutAvailable &&
+      game.turnPhase === 'aiming' &&
+      !isBotTurn(game.currentPlayer) &&
+      !paused
+    ) {
+      return (
+        <button
+          type="button"
+          onClick={() => {
+            soundEngine.playUiTap();
+            game.togglePushOutShot();
+          }}
+          className={`press-feedback min-h-[38px] hit-expand px-3 rounded-full text-[12px] font-semibold shadow-soft whitespace-nowrap cursor-pointer border transition-colors ${
+            game.isPushOutShot
+              ? 'bg-[#F05A1A] border-[#F05A1A] text-white'
+              : 'bg-white border-[#ECECEE] text-[#111111]'
+          }`}
+        >
+          {game.isPushOutShot ? 'Push-out on' : 'Push-out'}
+        </button>
+      );
+    }
+
+    if (game.foulMessage) {
+      return (
+        <div className="px-2.5 py-1 rounded-full bg-[#FFF1EA] border border-[#F05A1A]/35 text-[11px] font-semibold text-[#F05A1A] truncate max-w-[170px] sm:max-w-[240px]">
+          {game.foulMessage}
+        </div>
+      );
+    }
+
+    if (needsPocketCall && (game.turnPhase === 'aiming' || game.turnPhase === 'shooting')) {
+      return (
+        <div
+          className={`px-2.5 py-1 rounded-full border text-[11px] font-semibold inline-flex items-center gap-1 whitespace-nowrap ${
+            game.calledPocketId !== null
+              ? 'bg-[#FFF1EA] border-[#F05A1A]/35 text-[#F05A1A]'
+              : 'bg-white border-[#ECECEE] text-[#111111]'
+          }`}
+        >
+          <Target className="w-3 h-3 shrink-0" strokeWidth={2} />
+          <span className="truncate max-w-[120px]">
+            {game.calledPocketId !== null
+              ? POCKETS[game.calledPocketId]?.name ?? 'Called'
+              : 'Tap pocket'}
+          </span>
+        </div>
+      );
+    }
+
+    if ((stage || tournament) && game.raceTo > 1) {
+      return (
+        <div className="px-2.5 py-1 rounded-full bg-[#111111] text-white text-[11px] font-semibold font-num whitespace-nowrap">
+          Race {game.rackScore[0]}–{game.rackScore[1]} / {game.raceTo}
+        </div>
+      );
+    }
+
+    if (stage?.winCondition.type === 'run_out') {
+      return (
+        <div className="px-2.5 py-1 rounded-full bg-[#FFF1EA] border border-[#F05A1A]/35 text-[11px] font-semibold font-num text-[#F05A1A] whitespace-nowrap">
+          Next #{stage.winCondition.targetOrder[game.orderedIndex] ?? '—'}
+        </div>
+      );
+    }
+
+    if (challenge) {
+      return (
+        <div className="px-2.5 py-1 rounded-full bg-white border border-[#ECECEE] text-[11px] font-semibold text-[#111111] truncate max-w-[180px] sm:max-w-[260px]">
+          Lv.{challenge.level} · {challenge.goalText}
+        </div>
+      );
+    }
+
+    return null;
+  };
+
+  const pauseSubtitle = stage
+    ? `${mode.shortLabel} · ${stage.title}`
+    : tournament
+    ? `${tournament.name} · ${getRoundLabel(
+        game.activeTournamentTotalRounds,
+        game.activeTournamentRoundIndex
+      )} vs ${game.playerNames[1]}`
+    : championship
+    ? `${championship.name} · ${championship.tableSkin.name}`
+    : liveEvent
+    ? `${liveEvent.title} · ${liveEvent.cadenceLabel}`
+    : activeClub
+    ? `[${activeClub.tag}] ${activeClub.name}`
+    : challenge
+    ? `Level ${challenge.level} · ${challenge.goalText}`
+    : `${game.playerNames[0]} vs ${game.playerNames[1]}`;
+
   return (
     <div
       style={tournament ? { background: tournament.theme.arenaBackground } : undefined}
-      className="h-dvh w-screen bg-[#F2F2F4] flex items-stretch gap-1.5 sm:gap-2.5 safe-area-landscape overflow-hidden select-none relative"
+      className="h-dvh w-dvw bg-[#F2F2F4] flex flex-col gap-1 safe-area-landscape overflow-hidden select-none relative"
     >
-      {leftHanded ? precisionColumn(true) : powerColumn}
-
-      <div ref={containerRef} className="relative flex-1 h-full min-w-0">
-        <canvas
-          ref={canvasRef}
-          onPointerDown={(e) => {
-            soundEngine.unlock();
-            if (paused) return;
-            if (game.turnPhase !== 'aiming' && game.turnPhase !== 'ball_in_hand') {
-              return;
+      {/* Compact Single-Row Top Strip ABOVE the Table (Never overlaps canvas) */}
+      <header className="z-20 w-full min-h-[44px] flex items-center justify-between gap-2 shrink-0">
+        {/* Player 1 */}
+        <div
+          className={`flex items-center gap-1.5 px-2 py-1 rounded-full bg-white/95 shadow-soft min-w-0 transition-colors ${
+            p1Active ? 'border-[1.5px] border-[#F05A1A]' : 'border border-[#ECECEE]'
+          }`}
+        >
+          <PlayerAvatarTimer
+            label="P1"
+            isActive={p1Active}
+            showTimer={
+              showShotClock &&
+              p1Active &&
+              (game.turnPhase === 'aiming' || game.turnPhase === 'ball_in_hand')
             }
-            if (game.turnPhase === 'aiming' && needsPocketCall) {
-              const pt = clientToTable(e.clientX, e.clientY);
-              const tappedPocket = POCKETS.find(
-                (p) => Math.hypot(pt.x - p.x, pt.y - p.y) <= p.visualRadius + 18
-              );
-              if (tappedPocket) {
-                manualPocketCallRef.current = true;
-                game.setCalledPocketId(tappedPocket.id);
-                soundEngine.playUiTap();
-                return;
-              }
-            }
-            e.currentTarget.setPointerCapture(e.pointerId);
-            isPointerDraggingRef.current = true;
-            handleCanvasPointer(e.clientX, e.clientY);
-          }}
-          onPointerMove={(e) => {
-            if (!isPointerDraggingRef.current || paused) return;
-            handleCanvasPointer(e.clientX, e.clientY);
-          }}
-          onPointerUp={() => {
-            isPointerDraggingRef.current = false;
-          }}
-          onPointerCancel={() => {
-            isPointerDraggingRef.current = false;
-          }}
-          className="block w-full h-full touch-none-canvas cursor-crosshair"
-        />
+            remainingSec={game.shotTimerRemainingSec}
+            limitSec={game.shotTimeLimitSec}
+          />
+          <span className="text-[12px] font-semibold text-[#111111] truncate max-w-[56px] sm:max-w-[82px] leading-none">
+            {game.playerNames[0]}
+          </span>
+          {showShotClock && p1Active && (
+            <span
+              className={`text-[11px] font-semibold font-num leading-none shrink-0 ${
+                clockUrgent ? 'text-[#F05A1A]' : 'text-[#8A8A8E]'
+              }`}
+            >
+              {Math.max(0, Math.ceil(game.shotTimerRemainingSec))}s
+            </span>
+          )}
+          {isOpponentMatch && (
+            <div className={game.turnPhase === 'ball_in_hand' ? 'hidden sm:flex' : 'flex'}>
+              <BallTray
+                group={game.playerGroups[0]}
+                pocketedIds={game.pocketedIds}
+                ballSkin={ballSkin}
+                poolVariant={game.poolVariant}
+                isActivePlayer={p1Active}
+              />
+            </div>
+          )}
+        </div>
 
-        {/* Top-Centre Rail Overlay: Player Pills + Shot Clock + Pocketed Balls Tray */}
-        <div className="pointer-events-none absolute top-1 left-2 right-2 z-20 flex items-center justify-center gap-1.5 sm:gap-2 overflow-hidden">
-          <div
-            className={`flex items-center gap-1.5 px-2 py-0.5 rounded-full bg-white/95 shadow-soft min-w-0 transition-colors ${
-              p1Active ? 'border-[1.5px] border-[#F05A1A]' : 'border border-[#ECECEE]'
-            }`}
-          >
-            <PlayerAvatarTimer
-              label="P1"
-              isActive={p1Active}
-              showTimer={
-                showShotClock &&
-                p1Active &&
-                (game.turnPhase === 'aiming' || game.turnPhase === 'ball_in_hand')
-              }
-              remainingSec={game.shotTimerRemainingSec}
-              limitSec={game.shotTimeLimitSec}
-            />
-            <div className="min-w-0 flex items-center gap-1.5">
-              <span className="text-[11px] font-semibold text-[#111111] truncate max-w-[54px] sm:max-w-[74px] leading-none">
-                {game.playerNames[0]}
-              </span>
-              {showShotClock && p1Active && (
+        {/* Center Status / Action */}
+        <div className="flex items-center justify-center min-w-0 shrink">
+          {renderCenterAction()}
+        </div>
+
+        {/* Right: Opponent + Pause */}
+        <div className="flex items-center gap-2 shrink-0 min-w-0">
+          {isOpponentMatch && (
+            <div
+              className={`flex items-center gap-1.5 px-2 py-1 rounded-full bg-white/95 shadow-soft min-w-0 transition-colors ${
+                p2Active ? 'border-[1.5px] border-[#F05A1A]' : 'border border-[#ECECEE]'
+              }`}
+            >
+              <div className={game.turnPhase === 'ball_in_hand' ? 'hidden sm:flex' : 'flex'}>
+                <BallTray
+                  group={game.playerGroups[1]}
+                  pocketedIds={game.pocketedIds}
+                  ballSkin={ballSkin}
+                  poolVariant={game.poolVariant}
+                  isActivePlayer={p2Active}
+                />
+              </div>
+              {showShotClock && p2Active && !isBotTurn(1) && (
                 <span
-                  className={`text-[10px] font-semibold font-num leading-none ${
+                  className={`text-[11px] font-semibold font-num leading-none shrink-0 ${
                     clockUrgent ? 'text-[#F05A1A]' : 'text-[#8A8A8E]'
                   }`}
                 >
                   {Math.max(0, Math.ceil(game.shotTimerRemainingSec))}s
                 </span>
               )}
-              {isOpponentMatch && (
-                <BallTray
-                  group={game.playerGroups[0]}
-                  pocketedIds={game.pocketedIds}
-                  ballSkin={ballSkin}
-                  poolVariant={game.poolVariant}
-                  isActivePlayer={p1Active}
-                />
-              )}
+              <span className="text-[12px] font-semibold text-[#111111] truncate max-w-[56px] sm:max-w-[82px] leading-none">
+                {game.playerNames[1]}
+              </span>
+              <PlayerAvatarTimer
+                label={game.playKind === 'local_2p' ? 'P2' : 'AI'}
+                isActive={p2Active}
+                showTimer={
+                  showShotClock &&
+                  p2Active &&
+                  !isBotTurn(1) &&
+                  (game.turnPhase === 'aiming' || game.turnPhase === 'ball_in_hand')
+                }
+                remainingSec={game.shotTimerRemainingSec}
+                limitSec={game.shotTimeLimitSec}
+              />
             </div>
-          </div>
-
-          <PocketedTray pocketedIds={game.pocketedIds} ballSkin={ballSkin} />
-
-          {game.playKind === 'practice' ? (
-            <div className="pointer-events-auto flex items-center gap-1.5">
-              <button
-                type="button"
-                onClick={() => {
-                  soundEngine.playUiTap();
-                  game.setTurnPhase('ball_in_hand');
-                }}
-                className="press-feedback min-h-[36px] px-3 rounded-full bg-white border border-[#ECECEE] text-[#111111] text-[11px] font-semibold inline-flex items-center gap-1 cursor-pointer shadow-soft"
-              >
-                <Hand className="w-3.5 h-3.5" strokeWidth={1.75} />
-                Move cue
-              </button>
-              <button
-                type="button"
-                onClick={() => {
-                  soundEngine.playUiTap();
-                  game.restartCurrentMatch();
-                }}
-                className="press-feedback min-h-[36px] px-3 rounded-full bg-white border border-[#ECECEE] text-[#111111] text-[11px] font-semibold inline-flex items-center gap-1 cursor-pointer shadow-soft"
-              >
-                <RotateCcw className="w-3.5 h-3.5" strokeWidth={1.75} />
-                Re-rack
-              </button>
-            </div>
-          ) : (
-            isOpponentMatch && (
-              <div
-                className={`flex items-center gap-1.5 px-2 py-0.5 rounded-full bg-white/95 shadow-soft min-w-0 transition-colors ${
-                  p2Active ? 'border-[1.5px] border-[#F05A1A]' : 'border border-[#ECECEE]'
-                }`}
-              >
-                <div className="min-w-0 flex items-center gap-1.5">
-                  <BallTray
-                    group={game.playerGroups[1]}
-                    pocketedIds={game.pocketedIds}
-                    ballSkin={ballSkin}
-                    poolVariant={game.poolVariant}
-                    isActivePlayer={p2Active}
-                  />
-                  {showShotClock && p2Active && !isBotTurn(1) && (
-                    <span
-                      className={`text-[10px] font-semibold font-num leading-none ${
-                        clockUrgent ? 'text-[#F05A1A]' : 'text-[#8A8A8E]'
-                      }`}
-                    >
-                      {Math.max(0, Math.ceil(game.shotTimerRemainingSec))}s
-                    </span>
-                  )}
-                  <span className="text-[11px] font-semibold text-[#111111] truncate max-w-[54px] sm:max-w-[78px] leading-none">
-                    {game.playerNames[1]}
-                  </span>
-                </div>
-                <PlayerAvatarTimer
-                  label={game.playKind === 'local_2p' ? 'P2' : 'AI'}
-                  isActive={p2Active}
-                  showTimer={
-                    showShotClock &&
-                    p2Active &&
-                    !isBotTurn(1) &&
-                    (game.turnPhase === 'aiming' || game.turnPhase === 'ball_in_hand')
-                  }
-                  remainingSec={game.shotTimerRemainingSec}
-                  limitSec={game.shotTimeLimitSec}
-                />
-              </div>
-            )
           )}
-        </div>
 
-        {/* Context Bar: World Table, Race Score, Call Pocket, Push-Out, Ball-in-Hand, Foul/Status */}
-        {!paused && (
-          <div className="pointer-events-none absolute top-11 left-1/2 -translate-x-1/2 z-30 flex items-center gap-1.5 max-w-[94%] flex-wrap justify-center">
-            {stage && (
-              <div className="px-2.5 py-1 rounded-full bg-white/95 border border-[#ECECEE] text-[10px] font-semibold text-[#111111] shadow-soft whitespace-nowrap shrink-0">
-                World table
-              </div>
-            )}
-
-            {championship && (
-              <div className="px-2.5 py-1 rounded-full bg-[#111111] text-white text-[10px] font-semibold shadow-soft whitespace-nowrap shrink-0">
-                {championship.name} · {championship.tableSkin.name}
-              </div>
-            )}
-
-            {tournament && (
-              <div className="px-2.5 py-1 rounded-full bg-[#111111]/90 text-white text-[10px] font-semibold shadow-soft whitespace-nowrap shrink-0">
-                {tournament.name} ·{' '}
-                {getRoundLabel(game.activeTournamentTotalRounds, game.activeTournamentRoundIndex)} ·{' '}
-                {tournament.twist.summaryLabel}
-              </div>
-            )}
-
-            {challenge && (
-              <div className="px-2.5 py-1 rounded-full bg-white/95 border border-[#ECECEE] text-[10px] font-semibold text-[#111111] shadow-soft whitespace-nowrap shrink-0">
-                Lv.{challenge.level} · {challenge.goalText}
-              </div>
-            )}
-
-            {challenge?.spinRule && (
-              <div className="px-2.5 py-1 rounded-full bg-[#FFF1EA] border border-[#F05A1A]/35 text-[10px] font-semibold text-[#F05A1A] shadow-soft whitespace-nowrap shrink-0">
-                {challenge.spinRule.label}
-              </div>
-            )}
-
-            {(stage || tournament) && game.raceTo > 1 && (
-              <div className="px-2.5 py-1 rounded-full bg-[#111111] text-white text-[10px] font-semibold font-num shadow-soft whitespace-nowrap shrink-0">
-                Race to {game.raceTo} · {game.rackScore[0]}–{game.rackScore[1]}
-              </div>
-            )}
-
-            {stage?.winCondition.type === 'run_out' && (
-              <div className="px-2.5 py-1 rounded-full bg-[#FFF1EA] border border-[#F05A1A]/35 text-[11px] font-semibold font-num text-[#F05A1A] shadow-soft whitespace-nowrap shrink-0">
-                Next #{stage.winCondition.targetOrder[game.orderedIndex] ?? '—'}
-              </div>
-            )}
-
-            {needsPocketCall &&
-              (game.turnPhase === 'aiming' || game.turnPhase === 'shooting') && (
-                <div
-                  className={`px-2.5 py-1 rounded-full border text-[10px] font-semibold inline-flex items-center gap-1 shadow-soft whitespace-nowrap shrink-0 ${
-                    game.calledPocketId !== null
-                      ? 'bg-[#FFF1EA] border-[#F05A1A]/35 text-[#F05A1A]'
-                      : 'bg-white/95 border-[#ECECEE] text-[#111111]'
-                  }`}
-                >
-                  <Target className="w-3 h-3" strokeWidth={2} />
-                  {game.calledPocketId !== null
-                    ? `Called: ${POCKETS[game.calledPocketId]?.name ?? 'Pocket'}`
-                    : 'Tap pocket to call'}
-                </div>
-              )}
-
-            {game.pushOutAvailable &&
-              game.turnPhase === 'aiming' &&
-              !isBotTurn(game.currentPlayer) && (
-                <button
-                  type="button"
-                  onClick={() => {
-                    soundEngine.playUiTap();
-                    game.togglePushOutShot();
-                  }}
-                  className={`pointer-events-auto press-feedback px-3 py-1 rounded-full text-[11px] font-semibold shadow-soft whitespace-nowrap cursor-pointer border transition-colors ${
-                    game.isPushOutShot
-                      ? 'bg-[#F05A1A] border-[#F05A1A] text-white'
-                      : 'bg-white/95 border-[#ECECEE] text-[#111111]'
-                  }`}
-                >
-                  {game.isPushOutShot ? 'Push-out active' : 'Push-out'}
-                </button>
-              )}
-
-            {game.turnPhase === 'push_out_decision' && !isBotTurn(game.currentPlayer) && (
-              <div className="pointer-events-auto flex items-center gap-2 px-3 py-1.5 rounded-full bg-white border border-[#ECECEE] shadow-soft animate-card-enter">
-                <span className="text-[11px] font-medium text-[#111111] whitespace-nowrap">
-                  Push-out played
-                </span>
-                <button
-                  type="button"
-                  onClick={() => {
-                    soundEngine.playUiTap();
-                    game.resolvePushOutDecision(true);
-                  }}
-                  className="press-feedback min-h-[30px] px-2.5 rounded-full bg-[#F05A1A] text-white font-semibold text-[11px] cursor-pointer whitespace-nowrap"
-                >
-                  Accept table
-                </button>
-                <button
-                  type="button"
-                  onClick={() => {
-                    soundEngine.playUiTap();
-                    game.resolvePushOutDecision(false);
-                  }}
-                  className="press-feedback min-h-[30px] px-2.5 rounded-full bg-[#F4F4F6] text-[#111111] font-semibold text-[11px] cursor-pointer whitespace-nowrap"
-                >
-                  Pass back
-                </button>
-              </div>
-            )}
-
-            {game.turnPhase === 'ball_in_hand' ? (
-              <div className="pointer-events-auto flex items-center gap-2.5 px-3 py-1.5 rounded-full bg-white border border-[#ECECEE] shadow-soft animate-card-enter">
-                <span className="text-[11px] sm:text-[12px] font-medium text-[#111111] whitespace-nowrap">
-                  {game.foulMessage ? `${game.foulMessage} · ` : ''}
-                  {game.kitchenOnly ? 'Place behind line' : 'Drag cue ball'}
-                </span>
-                <button
-                  type="button"
-                  onClick={confirmBallPlacement}
-                  className="press-feedback min-h-[34px] px-3 rounded-full bg-[#F05A1A] text-white font-semibold text-[11px] inline-flex items-center gap-1 whitespace-nowrap cursor-pointer"
-                >
-                  <Check className="w-3.5 h-3.5" strokeWidth={2} />
-                  Place & aim
-                </button>
-              </div>
-            ) : game.foulMessage ? (
-              <div className="px-3 py-1 rounded-full bg-[#FFF1EA] border border-[#F05A1A]/35 text-[11px] font-semibold text-[#F05A1A] shadow-soft truncate">
-                {game.foulMessage}
-              </div>
-            ) : (
-              (stage || challenge || championship || tournament || liveEvent || activeClub) && (
-                <div className="px-3 py-1 rounded-full bg-white/95 border border-[#ECECEE] text-[11px] font-medium text-[#111111] shadow-soft truncate">
-                  {game.statusMessage}
-                </div>
-              )
-            )}
-          </div>
-        )}
-      </div>
-
-      {leftHanded ? (
-        <div className="z-20 h-full flex flex-col items-center gap-1 py-1 shrink-0 w-14 sm:w-16">
           <button
             type="button"
             onClick={() => {
@@ -2296,141 +2241,159 @@ export const GameScreen: React.FC = () => {
               setPaused(true);
             }}
             aria-label="Pause match"
-            className="press-feedback w-12 h-12 rounded-full bg-white border border-[#ECECEE] flex items-center justify-center text-[#111111] cursor-pointer shadow-soft shrink-0"
+            className="press-feedback w-11 h-11 rounded-full bg-white border border-[#ECECEE] flex items-center justify-center text-[#111111] cursor-pointer shadow-soft shrink-0"
           >
             <Pause className="w-5 h-5" strokeWidth={1.75} />
           </button>
-          <div className="flex-1 min-h-0 flex items-center">
-            <PowerSlider
-              disabled={controlsDisabled}
-              onPowerChange={(p) => {
-                pullBackRef.current = p;
-              }}
-              onReleaseShot={(p) => {
-                fireShot(p);
-              }}
-            />
-          </div>
         </div>
-      ) : (
-        precisionColumn(false)
-      )}
+      </header>
 
-      {paused && (
-        <div className="fixed inset-0 z-50 bg-black/45 flex items-center justify-center p-4">
-          <div className="w-full max-w-sm rounded-[20px] bg-white border border-[#ECECEE] p-5 space-y-4 animate-card-enter">
-            <div className="flex items-start justify-between gap-3">
-              <div className="min-w-0">
-                <h2 className="text-[20px] font-semibold text-[#111111]">
-                  Match paused
-                </h2>
-                <p className="text-[13px] text-[#8A8A8E] mt-0.5 truncate">
-                  {stage
-                    ? `${mode.shortLabel} · ${stage.title} · ${stage.subtitle}`
-                    : tournament
-                    ? `${tournament.name} · ${getRoundLabel(
-                        game.activeTournamentTotalRounds,
-                        game.activeTournamentRoundIndex
-                      )} vs ${game.playerNames[1]}`
-                    : championship
-                    ? `${championship.name} · ${championship.tableSkin.name}`
-                    : liveEvent
-                    ? `${liveEvent.title} · ${liveEvent.cadenceLabel}`
-                    : activeClub
-                    ? `[${activeClub.tag}] ${activeClub.name} · Club Sparring`
-                    : challenge
-                    ? `Level ${challenge.level} · ${challenge.goalText}`
-                    : `${game.playerNames[0]} vs ${game.playerNames[1]}`}
-                </p>
-              </div>
-              <Chip variant="neutral">{game.shotsTaken} shots</Chip>
-            </div>
+      {/* Main Play Row: Slim Side Controls + Unobstructed Table Canvas */}
+      <div className="flex-1 min-h-0 flex items-stretch gap-1.5 sm:gap-2 overflow-hidden">
+        {leftHanded ? precisionColumn : powerColumn}
 
-            <div className="space-y-2 pt-1">
-              <Button
-                variant="primary"
-                fullWidth
-                onClick={() => {
+        <div ref={containerRef} className="z-0 relative flex-1 h-full min-w-0 overflow-hidden">
+          <canvas
+            ref={canvasRef}
+            onPointerDown={(e) => {
+              soundEngine.unlock();
+              if (paused) return;
+              if (game.turnPhase !== 'aiming' && game.turnPhase !== 'ball_in_hand') {
+                return;
+              }
+              if (game.turnPhase === 'aiming' && needsPocketCall) {
+                const pt = clientToTable(e.clientX, e.clientY);
+                const tappedPocket = POCKETS.find(
+                  (p) => Math.hypot(pt.x - p.x, pt.y - p.y) <= p.visualRadius + 18
+                );
+                if (tappedPocket) {
+                  manualPocketCallRef.current = true;
+                  game.setCalledPocketId(tappedPocket.id);
                   soundEngine.playUiTap();
-                  setPaused(false);
-                }}
-              >
-                Resume match
-              </Button>
-              {game.playKind !== 'tournament' && (
-                <Button
-                  variant="secondary"
-                  fullWidth
-                  disabled={
-                    game.playKind === 'vs_bot' &&
-                    (!isTierUnlocked(prog.coins, game.botDifficulty) ||
-                      prog.coins < entryFee(game.botDifficulty))
-                  }
-                  onClick={() => {
-                    soundEngine.playUiTap();
-                    game.restartCurrentMatch();
-                  }}
-                >
-                  {game.playKind === 'vs_bot'
-                    ? `New match · ${entryFee(game.botDifficulty)} coins`
-                    : 'Restart rack'}
-                </Button>
-              )}
-              <Button
-                variant="secondary"
-                fullWidth
-                onClick={() => {
-                  soundEngine.playUiTap();
-                  prog.toggleMute();
-                }}
-              >
-                {prog.settings.muted
-                  ? 'Sound: Off (tap to unmute)'
-                  : 'Sound: On (tap to mute)'}
-              </Button>
-              <Button
-                variant="secondary"
-                fullWidth
-                onClick={() => {
-                  soundEngine.playUiTap();
-                  if (game.playKind === 'tournament') {
-                    prog.forfeitActiveTournamentMatch();
-                    game.navigate('tournaments');
-                  } else if (game.playKind === 'tour') {
-                    game.openTour(game.tourId);
-                  } else if (game.playKind === 'championship') {
-                    game.navigate('championships');
-                  } else if (game.playKind === 'challenge') {
-                    game.navigate('challenges');
-                  } else if (game.playKind === 'event') {
-                    game.navigate('events');
-                  } else if (game.playKind === 'club') {
-                    game.navigate('clubs');
-                  } else {
-                    game.navigate('menu');
-                  }
-                }}
-              >
-                {game.playKind === 'tournament'
-                  ? 'Forfeit match & quit (counts as loss)'
-                  : `Quit to ${
-                      game.playKind === 'tour'
-                        ? 'tours'
-                        : game.playKind === 'championship'
-                        ? 'championships'
-                        : game.playKind === 'challenge'
-                        ? 'challenges'
-                        : game.playKind === 'event'
-                        ? 'events'
-                        : game.playKind === 'club'
-                        ? 'clubs'
-                        : 'home'
-                    }`}
-              </Button>
-            </div>
-          </div>
+                  return;
+                }
+              }
+              try {
+                e.currentTarget.setPointerCapture(e.pointerId);
+              } catch {
+                // ignore if synthetic
+              }
+              isPointerDraggingRef.current = true;
+              handleCanvasPointer(e.clientX, e.clientY);
+            }}
+            onPointerMove={(e) => {
+              if (!isPointerDraggingRef.current || paused) return;
+              handleCanvasPointer(e.clientX, e.clientY);
+            }}
+            onPointerUp={() => {
+              isPointerDraggingRef.current = false;
+            }}
+            onPointerCancel={() => {
+              isPointerDraggingRef.current = false;
+            }}
+            className="block w-full h-full touch-none-canvas cursor-crosshair"
+          />
         </div>
-      )}
+
+        {leftHanded ? powerColumn : precisionColumn}
+      </div>
+
+      {/* Unified Match Pause Modal */}
+      <Modal
+        open={paused}
+        onClose={() => {
+          soundEngine.playUiTap();
+          setPaused(false);
+        }}
+        title="Match paused"
+        subtitle={pauseSubtitle}
+        headerBadge={<Chip variant="neutral">{game.shotsTaken} shots</Chip>}
+        zLayer="interrupt"
+        maxWidthClass="max-w-sm"
+      >
+        <div className="space-y-2.5">
+          <Button
+            variant="primary"
+            fullWidth
+            onClick={() => {
+              soundEngine.playUiTap();
+              setPaused(false);
+            }}
+          >
+            Resume match
+          </Button>
+          {game.playKind !== 'tournament' && (
+            <Button
+              variant="secondary"
+              fullWidth
+              disabled={
+                game.playKind === 'vs_bot' &&
+                (!isTierUnlocked(prog.coins, game.botDifficulty) ||
+                  prog.coins < entryFee(game.botDifficulty))
+              }
+              onClick={() => {
+                soundEngine.playUiTap();
+                game.restartCurrentMatch();
+              }}
+            >
+              {game.playKind === 'vs_bot'
+                ? `New match · ${entryFee(game.botDifficulty)} coins`
+                : 'Restart rack'}
+            </Button>
+          )}
+          <Button
+            variant="secondary"
+            fullWidth
+            onClick={() => {
+              soundEngine.playUiTap();
+              prog.toggleMute();
+            }}
+          >
+            {prog.settings.muted
+              ? 'Sound: Off (tap to unmute)'
+              : 'Sound: On (tap to mute)'}
+          </Button>
+          <Button
+            variant="secondary"
+            fullWidth
+            onClick={() => {
+              soundEngine.playUiTap();
+              if (game.playKind === 'tournament') {
+                prog.forfeitActiveTournamentMatch();
+                game.navigate('tournaments');
+              } else if (game.playKind === 'tour') {
+                game.openTour(game.tourId);
+              } else if (game.playKind === 'championship') {
+                game.navigate('championships');
+              } else if (game.playKind === 'challenge') {
+                game.navigate('challenges');
+              } else if (game.playKind === 'event') {
+                game.navigate('events');
+              } else if (game.playKind === 'club') {
+                game.navigate('clubs');
+              } else {
+                game.navigate('menu');
+              }
+            }}
+          >
+            {game.playKind === 'tournament'
+              ? 'Forfeit match & quit (counts as loss)'
+              : `Quit to ${
+                  game.playKind === 'tour'
+                    ? 'tours'
+                    : game.playKind === 'championship'
+                    ? 'championships'
+                    : game.playKind === 'challenge'
+                    ? 'challenges'
+                    : game.playKind === 'event'
+                    ? 'events'
+                    : game.playKind === 'club'
+                    ? 'clubs'
+                    : 'home'
+                }`}
+          </Button>
+        </div>
+      </Modal>
     </div>
   );
 };

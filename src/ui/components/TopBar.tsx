@@ -18,15 +18,15 @@ export const TopBar: React.FC<TopBarProps> = ({
 }) => {
   return (
     <header
-      className={`w-full flex items-center justify-between gap-3 shrink-0 min-h-[48px] h-compact:min-h-[44px] ${className}`}
+      className={`z-20 w-full flex items-center justify-between gap-2 shrink-0 min-h-[44px] ${className}`}
     >
-      <div className="flex items-center gap-2.5 min-w-0">
+      <div className="flex items-center gap-2 min-w-0 flex-1">
         {leftMode !== 'none' && (
           <button
             type="button"
             onClick={onLeftClick}
             aria-label={leftMode === 'back' ? 'Go back' : 'Open menu'}
-            className="press-feedback w-12 h-12 h-compact:w-11 h-compact:h-11 rounded-full bg-white border border-[#ECECEE] flex items-center justify-center text-[#111111] cursor-pointer shrink-0"
+            className="press-feedback w-11 h-11 rounded-full bg-white border border-[#ECECEE] flex items-center justify-center text-[#111111] cursor-pointer shrink-0"
           >
             {leftMode === 'back' ? (
               <ArrowLeft className="w-5 h-5" strokeWidth={1.75} />
@@ -36,14 +36,16 @@ export const TopBar: React.FC<TopBarProps> = ({
           </button>
         )}
 
-        <h1 className="text-[20px] h-compact:text-[18px] font-semibold text-[#111111] tracking-tight truncate">
+        <h1 className="text-[clamp(16px,2.5dvw,20px)] font-semibold text-[#111111] tracking-tight truncate">
           {title}
         </h1>
       </div>
 
-      <div className="flex items-center justify-end gap-2 shrink-0">
-        {rightContent}
-      </div>
+      {rightContent && (
+        <div className="flex items-center justify-end gap-2 shrink-0 min-w-0">
+          {rightContent}
+        </div>
+      )}
     </header>
   );
 };

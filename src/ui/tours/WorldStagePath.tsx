@@ -2,6 +2,7 @@ import React, { useEffect, useRef } from 'react';
 import { Check, Crown, Lock, Star } from 'lucide-react';
 import { StageDef, StageObjectiveType, WorldDef } from '../../modes/types';
 import { StageRecord, WorldUnlockStatus } from '../../store/useProgressionStore';
+import { useSwipeGuard } from '../components';
 
 interface WorldStagePathProps {
   world: WorldDef;
@@ -36,6 +37,7 @@ export const WorldStagePath: React.FC<WorldStagePathProps> = ({
   onSelectStage,
 }) => {
   const nodeRefs = useRef<Record<string, HTMLButtonElement | null>>({});
+  const swipeGuard = useSwipeGuard();
 
   useEffect(() => {
     const targetId =
@@ -65,20 +67,20 @@ export const WorldStagePath: React.FC<WorldStagePathProps> = ({
               World {world.world} · {world.name}
             </h2>
           </div>
-          <p className="text-[12px] h-compact:text-[11px] text-[#8A8A8E] truncate mt-0.5">
+          <p className="text-[12px] text-[#8A8A8E] truncate mt-0.5">
             {worldUnlockStatus.unlocked
               ? world.subtitle
               : worldUnlockStatus.reason ?? `Defeat World ${world.world - 1} boss to unlock`}
           </p>
         </div>
 
-        <div className="flex items-center gap-1.5 shrink-0">
-          <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-[8px] bg-[#F4F4F6] text-[11px] font-semibold font-num text-[#111111]">
-            <Star className="w-3 h-3 text-[#F05A1A] fill-[#F05A1A]" strokeWidth={1.75} />
+        <div className="flex items-center gap-2 shrink-0">
+          <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-[8px] bg-[#F4F4F6] text-[12px] font-semibold font-num text-[#111111]">
+            <Star className="w-3.5 h-3.5 text-[#F05A1A] fill-[#F05A1A]" strokeWidth={1.75} />
             {worldStars}/30
           </span>
           <span
-            className={`px-2.5 py-1 rounded-[8px] text-[11px] font-semibold font-num ${
+            className={`px-2.5 py-1 rounded-[8px] text-[12px] font-semibold font-num ${
               clearedCount === 10
                 ? 'bg-[#FFF1EA] text-[#F05A1A]'
                 : 'bg-[#F4F4F6] text-[#111111]'
@@ -89,8 +91,11 @@ export const WorldStagePath: React.FC<WorldStagePathProps> = ({
         </div>
       </div>
 
-      <div className="flex-1 min-h-0 flex items-center overflow-x-auto custom-scroll px-1 py-2">
-        <div className="flex items-center min-w-max mx-auto gap-1.5 sm:gap-2">
+      <div
+        {...swipeGuard}
+        className="flex-1 min-h-0 flex items-center overflow-x-auto custom-scroll px-1 py-2"
+      >
+        <div className="flex items-center min-w-max mx-auto gap-2">
           {stages.map((stage, idx) => {
             const unlocked = isStageUnlocked(stage.id);
             const rec = tourProgress[stage.id];
@@ -171,7 +176,7 @@ export const WorldStagePath: React.FC<WorldStagePathProps> = ({
                   </button>
 
                   <span
-                    className={`text-[10px] font-medium leading-none whitespace-nowrap ${
+                    className={`text-[12px] font-medium leading-none whitespace-nowrap ${
                       isSelected
                         ? 'text-[#F05A1A] font-semibold'
                         : completed
@@ -196,7 +201,7 @@ export const WorldStagePath: React.FC<WorldStagePathProps> = ({
         </div>
       </div>
 
-      <div className="flex items-center justify-between gap-2 text-[11px] text-[#8A8A8E] shrink-0 pt-1 border-t border-[#F4F4F6]">
+      <div className="flex items-center justify-between gap-2 text-[12px] text-[#8A8A8E] shrink-0 pt-1 border-t border-[#F4F4F6]">
         <div className="flex items-center gap-3">
           <span className="inline-flex items-center gap-1.5">
             <span className="w-2.5 h-2.5 rounded-full bg-[#111111]" />

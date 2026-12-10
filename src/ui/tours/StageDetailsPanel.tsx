@@ -76,8 +76,8 @@ export const StageDetailsPanel: React.FC<StageDetailsPanelProps> = ({
     : 'Clear previous stage';
 
   return (
-    <aside className="w-[245px] sm:w-[285px] lg:w-[320px] shrink-0 h-full bg-white border border-[#ECECEE] rounded-[20px] p-3.5 h-compact:p-2.5 shadow-soft flex flex-col justify-between gap-2 animate-panel-right overflow-hidden">
-      <div className="flex-1 min-h-0 overflow-y-auto custom-scroll space-y-2.5 h-compact:space-y-1.5 pr-0.5">
+    <aside className="w-[clamp(215px,35dvw,310px)] shrink-0 h-full bg-white border border-[#ECECEE] rounded-[20px] p-3 h-compact:p-2.5 shadow-soft flex flex-col justify-between gap-2 animate-panel-right overflow-hidden">
+      <div className="flex-1 min-h-0 overflow-y-auto custom-scroll space-y-2 h-compact:space-y-1.5 pr-0.5">
         <div className="flex items-center justify-between gap-2">
           <Chip variant={unlocked ? 'accent' : 'neutral'}>
             W{stage.world} · Stage {stage.stageNumber}
@@ -98,24 +98,24 @@ export const StageDetailsPanel: React.FC<StageDetailsPanelProps> = ({
         </div>
 
         <div>
-          <h3 className="text-[17px] h-compact:text-[15px] font-semibold text-[#111111] leading-snug">
+          <h3 className="text-[clamp(14px,2dvw,17px)] font-semibold text-[#111111] leading-snug">
             {stage.title}
           </h3>
           <p className="text-[12px] text-[#8A8A8E] mt-0.5 leading-snug">{stage.subtitle}</p>
         </div>
 
         <div className="rounded-[14px] bg-[#F4F4F6] p-2.5 h-compact:p-2 flex items-center gap-2.5">
-          <div className="w-[82px] h-compact:w-[70px] shrink-0 rounded-[10px] overflow-hidden">
+          <div className="w-[clamp(64px,10dvw,82px)] shrink-0 rounded-[10px] overflow-hidden">
             <TablePreviewCanvas table={worldTable} compact />
           </div>
           <div className="min-w-0 flex-1 space-y-1">
-            <span className="inline-block px-2 py-0.5 rounded-[6px] bg-white text-[10px] font-semibold text-[#111111] border border-[#ECECEE]">
+            <span className="inline-block px-2 py-0.5 rounded-[6px] bg-white text-[12px] font-semibold text-[#111111] border border-[#ECECEE]">
               World table
             </span>
             <div className="text-[12px] font-semibold text-[#111111] truncate">
               {worldTable.name}
             </div>
-            <div className="text-[11px] text-[#8A8A8E] truncate">
+            <div className="text-[12px] text-[#8A8A8E] truncate">
               {worldTable.feltStyle} felt · {worldTable.pocketType}
             </div>
           </div>
@@ -128,14 +128,14 @@ export const StageDetailsPanel: React.FC<StageDetailsPanelProps> = ({
           </div>
           <div className="flex items-center justify-between gap-2">
             <span className="text-[#8A8A8E] inline-flex items-center gap-1">
-              <ShieldAlert className="w-3 h-3" strokeWidth={1.75} />
+              <ShieldAlert className="w-3.5 h-3.5" strokeWidth={1.75} />
               Rules
             </span>
             <span className="font-medium text-[#111111] truncate">{stage.ruleSet.levelName}</span>
           </div>
           <div className="flex items-center justify-between gap-2">
             <span className="text-[#8A8A8E] inline-flex items-center gap-1">
-              <Clock className="w-3 h-3" strokeWidth={1.75} />
+              <Clock className="w-3.5 h-3.5" strokeWidth={1.75} />
               Shot clock
             </span>
             <span className="font-semibold font-num text-[#111111]">{stage.shotTimeSec}s</span>
@@ -169,7 +169,7 @@ export const StageDetailsPanel: React.FC<StageDetailsPanelProps> = ({
           )
         }
         onClick={onPlay}
-        className="min-h-[46px] h-compact:min-h-[42px] shrink-0"
+        className="min-h-[44px] shrink-0"
       >
         {unlocked ? (record?.completed ? 'Replay stage' : 'Play stage') : lockCta}
       </Button>

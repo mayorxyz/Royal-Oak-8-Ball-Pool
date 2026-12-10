@@ -96,10 +96,10 @@ export const ResultsScreen: React.FC = () => {
       />
 
       <div className="flex-1 min-h-0 grid grid-cols-12 gap-3 overflow-hidden max-w-5xl w-full mx-auto">
-        <div className="col-span-5 h-full flex flex-col justify-between gap-2.5">
-          <Card className="flex-1 flex flex-col justify-between gap-3">
-            <div className="space-y-2">
-              <div className="flex items-center justify-between">
+        <div className="col-span-5 h-full min-h-0 flex flex-col justify-between gap-2.5 overflow-hidden">
+          <Card className="flex-1 min-h-0 flex flex-col justify-between gap-2.5 overflow-hidden">
+            <div className="flex-1 min-h-0 overflow-y-auto custom-scroll pr-0.5 space-y-2">
+              <div className="flex items-center justify-between gap-2">
                 <Chip variant={resultSummary.won ? 'accent' : 'neutral'}>
                   {isTournament
                     ? `${resultSummary.tournamentName ?? 'Tournament'} · ${
@@ -118,7 +118,7 @@ export const ResultsScreen: React.FC = () => {
                     : 'Frame ended'}
                 </Chip>
                 {(resultSummary.isTour || isChampionship) && (
-                  <div className="flex items-center gap-1">
+                  <div className="flex items-center gap-1 shrink-0">
                     {[1, 2, 3].map((n) => (
                       <Star
                         key={n}
@@ -134,7 +134,7 @@ export const ResultsScreen: React.FC = () => {
                 )}
               </div>
 
-              <h2 className="text-[20px] h-compact:text-[18px] font-bold text-[#111111]">
+              <h2 className="text-[clamp(16px,2.8dvw,20px)] font-bold text-[#111111]">
                 {resultSummary.title}
               </h2>
               <p className="text-[13px] text-[#8A8A8E] leading-snug">
@@ -143,7 +143,7 @@ export const ResultsScreen: React.FC = () => {
 
               {isChampionship && resultSummary.championshipStarsTarget !== undefined && (
                 <div className="rounded-[14px] bg-[#F4F4F6] p-2.5 space-y-1.5">
-                  <div className="flex items-center justify-between text-[11px]">
+                  <div className="flex items-center justify-between text-[12px]">
                     <span className="text-[#8A8A8E]">
                       {resultSummary.antiFarmCapped
                         ? 'Unlock bar complete · Coins only'
@@ -161,7 +161,7 @@ export const ResultsScreen: React.FC = () => {
                     />
                   </div>
                   {resultSummary.unlockedChampionshipName && (
-                    <div className="text-[11px] font-semibold text-[#F05A1A] inline-flex items-center gap-1 pt-0.5">
+                    <div className="text-[12px] font-semibold text-[#F05A1A] inline-flex items-center gap-1 pt-0.5">
                       <Trophy className="w-3.5 h-3.5" strokeWidth={2} />
                       Unlocked {resultSummary.unlockedChampionshipName}!
                     </div>
@@ -209,10 +209,10 @@ export const ResultsScreen: React.FC = () => {
               )}
             </div>
 
-            <div className="p-3.5 h-compact:p-2.5 rounded-[16px] bg-[#F4F4F6] flex items-center justify-between gap-2">
+            <div className="shrink-0 p-3 h-compact:p-2.5 rounded-[16px] bg-[#F4F4F6] flex items-center justify-between gap-2">
               <div>
-                <div className="text-[11px] text-[#8A8A8E]">Before</div>
-                <div className="text-[26px] h-compact:text-[22px] font-bold font-num text-[#111111] leading-tight">
+                <div className="text-[12px] text-[#8A8A8E]">Before</div>
+                <div className="text-[clamp(20px,3.2dvw,26px)] font-bold font-num text-[#111111] leading-tight">
                   {coinsBefore}
                 </div>
               </div>
@@ -222,8 +222,8 @@ export const ResultsScreen: React.FC = () => {
               </div>
 
               <div className="text-right">
-                <div className="text-[11px] text-[#8A8A8E]">After</div>
-                <div className="text-[26px] h-compact:text-[22px] font-bold font-num text-[#F05A1A] leading-tight">
+                <div className="text-[12px] text-[#8A8A8E]">After</div>
+                <div className="text-[clamp(20px,3.2dvw,26px)] font-bold font-num text-[#F05A1A] leading-tight">
                   {coinsAfter}
                 </div>
               </div>
@@ -327,7 +327,7 @@ export const ResultsScreen: React.FC = () => {
               variant="secondary"
               icon={<Home className="w-4 h-4" strokeWidth={1.75} />}
               onClick={handleExit}
-              className="min-h-[46px] h-compact:min-h-[44px]"
+              className="min-h-[44px]"
             >
               {resultSummary.isTour
                 ? 'Tours'
@@ -354,7 +354,7 @@ export const ResultsScreen: React.FC = () => {
                     resultSummary.tournamentWonCup ? 'tournament_trophy' : 'tournaments'
                   );
                 }}
-                className="min-h-[46px] h-compact:min-h-[44px]"
+                className="min-h-[44px]"
               >
                 {resultSummary.tournamentWonCup
                   ? 'View Trophy'
@@ -370,7 +370,7 @@ export const ResultsScreen: React.FC = () => {
                   soundEngine.playUiTap();
                   startChallenge(resultSummary.nextChallengeLevel!);
                 }}
-                className="min-h-[46px] h-compact:min-h-[44px]"
+                className="min-h-[44px]"
               >
                 Next level ({resultSummary.nextChallengeLevel})
               </Button>
@@ -386,7 +386,7 @@ export const ResultsScreen: React.FC = () => {
                     startTourStage(resultSummary.tourId, nextStage!.id);
                   }
                 }}
-                className="min-h-[46px] h-compact:min-h-[44px]"
+                className="min-h-[44px]"
               >
                 Next stage
               </Button>
@@ -399,7 +399,7 @@ export const ResultsScreen: React.FC = () => {
                   const started = restartCurrentMatch();
                   if (!started) navigate('mode_select');
                 }}
-                className="min-h-[46px] h-compact:min-h-[44px]"
+                className="min-h-[44px]"
               >
                 {isVsBot
                   ? `Replay · ${replayFee}`
@@ -414,7 +414,7 @@ export const ResultsScreen: React.FC = () => {
                   soundEngine.playUiTap();
                   navigate('mode_select');
                 }}
-                className="min-h-[46px] h-compact:min-h-[44px]"
+                className="min-h-[44px]"
               >
                 Choose mode
               </Button>

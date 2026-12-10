@@ -19,7 +19,7 @@ import {
 import { getTournamentById } from '../modes/tournaments';
 import { useGameStore } from '../store/useGameStore';
 import { useProgressionStore } from '../store/useProgressionStore';
-import { Button, Chip, NavRail, TopBar } from './components';
+import { Button, Chip, Modal, NavRail, TopBar } from './components';
 import { TournamentTrophySvg } from './components/TournamentTrophySvg';
 import {
   BallSetPreviewCanvas,
@@ -85,10 +85,10 @@ export const InventoryScreen: React.FC = () => {
   };
 
   return (
-    <div className="h-dvh w-screen bg-[#F2F2F4] flex safe-area-landscape gap-3 overflow-hidden">
+    <div className="h-dvh w-screen bg-[#F2F2F4] flex safe-area-landscape gap-2 overflow-hidden">
       <NavRail activeTab="home" />
 
-      <div className="flex-1 min-w-0 h-full flex flex-col gap-2.5 h-compact:gap-2 overflow-hidden">
+      <div className="flex-1 min-w-0 h-full flex flex-col gap-2 overflow-hidden">
         <TopBar
           title="Inventory"
           leftMode="back"
@@ -98,102 +98,91 @@ export const InventoryScreen: React.FC = () => {
           }}
           rightContent={
             <div className="flex items-center gap-2">
-              {actionNotice && (
-                <Chip variant="accent" className="py-1.5 px-3">
-                  {actionNotice}
-                </Chip>
-              )}
-              {prog.inventory.coinBoostWinsRemaining > 0 && (
-                <Chip variant="accent" className="py-1.5 px-3">
-                  <Zap className="w-3.5 h-3.5" strokeWidth={2} />
-                  <span className="font-num">
-                    2x Coins ({prog.inventory.coinBoostWinsRemaining} wins)
-                  </span>
-                </Chip>
-              )}
               <button
                 type="button"
                 onClick={() => {
                   soundEngine.playUiTap();
                   navigate('shop');
                 }}
-                className="press-feedback min-h-[38px] px-3 rounded-full bg-white border border-[#ECECEE] text-[12px] font-semibold text-[#111111] inline-flex items-center gap-1.5 cursor-pointer"
+                className="press-feedback hit-expand min-h-[38px] px-3 rounded-full bg-white border border-[#ECECEE] text-[12px] font-semibold text-[#111111] inline-flex items-center gap-1.5 cursor-pointer"
               >
                 <ShoppingBag className="w-3.5 h-3.5 text-[#F05A1A]" strokeWidth={1.75} />
                 Pro shop
               </button>
-              <Chip variant="neutral" className="py-2 px-3 rounded-full bg-white border border-[#ECECEE]">
-                <Coins className="w-4 h-4 text-[#F05A1A]" strokeWidth={1.75} />
-                <span className="font-num font-semibold text-[13px]">{prog.coins}</span>
+              <Chip variant="neutral" className="py-1.5 px-2.5 rounded-full bg-white border border-[#ECECEE]">
+                <Coins className="w-3.5 h-3.5 text-[#F05A1A]" strokeWidth={1.75} />
+                <span className="font-num font-semibold text-[12px]">{prog.coins}</span>
               </Chip>
             </div>
           }
         />
 
-        <div className="flex-1 min-h-0 flex gap-2.5 overflow-hidden">
-          {/* Left Vertical Category Rail */}
-          <div className="w-[86px] sm:w-[98px] shrink-0 h-full flex flex-col justify-between gap-2">
-            <div className="bg-white border border-[#ECECEE] rounded-[18px] p-1.5 flex flex-col gap-1 shadow-soft">
-              {(
-                [
-                  { id: 'items', label: 'Items', count: totalConsumables },
-                  { id: 'cues', label: 'Cues', count: ownedCues.length },
-                  { id: 'tables', label: 'Tables', count: ownedTables.length },
-                  { id: 'balls', label: 'Balls', count: ownedBalls.length },
-                ] as { id: InventoryTab; label: string; count: number }[]
-              ).map((c) => {
-                const active = tab === c.id;
-                return (
-                  <button
-                    key={c.id}
-                    type="button"
-                    onClick={() => {
-                      soundEngine.playUiTap();
-                      setTab(c.id);
-                    }}
-                    className={`press-feedback min-h-[46px] h-compact:min-h-[40px] px-2 rounded-[14px] flex flex-col items-center justify-center cursor-pointer transition-colors ${
-                      active
-                        ? 'bg-[#111111] text-white'
-                        : 'text-[#8A8A8E] hover:bg-[#F4F4F6] hover:text-[#111111]'
-                    }`}
-                  >
-                    <span className="text-[12px] font-semibold leading-none">{c.label}</span>
-                    <span className="text-[10px] font-num opacity-75 mt-1 leading-none">
-                      {c.count}
-                    </span>
-                  </button>
-                );
-              })}
-            </div>
-
-            <div className="bg-white border border-[#ECECEE] rounded-[16px] p-2.5 text-center shadow-soft">
-              <div className="text-[10px] text-[#8A8A8E]">Collection</div>
-              <div className="text-[13px] font-num font-bold text-[#111111] mt-0.5">
-                {ownedCues.length + ownedTables.length + ownedBalls.length}/
-                {CUE_SKINS.length + TABLE_SKINS.length + BALL_SET_SKINS.length}
-              </div>
-            </div>
-          </div>
-
+        <div className="flex-1 min-h-0 flex gap-2 overflow-hidden">
           {/* Center Pane */}
           <div className="flex-1 min-w-0 h-full flex flex-col gap-2 overflow-hidden">
+            {/* Horizontal Category Strip + Collection Count */}
+            <div className="shrink-0 flex items-center justify-between gap-2 flex-wrap">
+              <div className="flex items-center gap-1 bg-white border border-[#ECECEE] rounded-[14px] p-1 shadow-soft">
+                {(
+                  [
+                    { id: 'items', label: 'Items', count: totalConsumables },
+                    { id: 'cues', label: 'Cues', count: ownedCues.length },
+                    { id: 'tables', label: 'Tables', count: ownedTables.length },
+                    { id: 'balls', label: 'Balls', count: ownedBalls.length },
+                  ] as { id: InventoryTab; label: string; count: number }[]
+                ).map((c) => {
+                  const active = tab === c.id;
+                  return (
+                    <button
+                      key={c.id}
+                      type="button"
+                      onClick={() => {
+                        soundEngine.playUiTap();
+                        setTab(c.id);
+                      }}
+                      className={`press-feedback hit-expand min-h-[36px] px-2.5 rounded-[10px] inline-flex items-center gap-1.5 text-[12px] font-semibold cursor-pointer transition-colors ${
+                        active
+                          ? 'bg-[#111111] text-white'
+                          : 'text-[#8A8A8E] hover:bg-[#F4F4F6] hover:text-[#111111]'
+                      }`}
+                    >
+                      <span>{c.label}</span>
+                      <span className="font-num opacity-75">{c.count}</span>
+                    </button>
+                  );
+                })}
+              </div>
+
+              <div className="flex items-center gap-2 shrink-0">
+                {actionNotice && (
+                  <Chip variant="accent" className="py-1.5 px-2.5">
+                    {actionNotice}
+                  </Chip>
+                )}
+                <div className="bg-white border border-[#ECECEE] rounded-[12px] px-2.5 py-1.5 text-[12px] font-num font-semibold text-[#111111] shadow-soft">
+                  {ownedCues.length + ownedTables.length + ownedBalls.length}/
+                  {CUE_SKINS.length + TABLE_SKINS.length + BALL_SET_SKINS.length} skins
+                </div>
+              </div>
+            </div>
+
             {tab === 'items' ? (
               <>
-                <div className="rounded-[18px] bg-[#111111] text-white p-3.5 h-compact:p-2.5 flex items-center justify-between gap-3 shrink-0">
+                <div className="rounded-[18px] bg-[#111111] text-white p-3 h-compact:p-2.5 flex items-center justify-between gap-3 shrink-0">
                   <div>
-                    <div className="text-[11px] text-white/70">Active match modifier</div>
-                    <div className="text-[16px] font-bold mt-0.5">
+                    <div className="text-[12px] text-white/70">Active match modifier</div>
+                    <div className="text-[clamp(14px,2dvw,16px)] font-bold mt-0.5">
                       {prog.inventory.coinBoostWinsRemaining > 0
                         ? `2x Coin Boost active · ${prog.inventory.coinBoostWinsRemaining} wins left`
                         : 'No active coin boost'}
                     </div>
                   </div>
-                  <span className="px-3 py-1 rounded-full bg-[#F05A1A] text-white text-[11px] font-semibold font-num shrink-0">
+                  <span className="px-3 py-1 rounded-full bg-[#F05A1A] text-white text-[12px] font-semibold font-num shrink-0">
                     {prog.inventory.coinBoostWinsRemaining > 0 ? '2x ON' : '1x'}
                   </span>
                 </div>
 
-                <div className="flex-1 min-h-0 grid grid-cols-2 gap-2.5 overflow-y-auto custom-scroll pr-0.5">
+                <div className="flex-1 min-h-0 grid grid-cols-2 gap-2 overflow-y-auto custom-scroll pr-0.5">
                   {(
                     [
                       {
@@ -261,11 +250,11 @@ export const InventoryScreen: React.FC = () => {
                           </div>
                           <Chip variant={item.highlight ? 'accent' : 'neutral'}>{item.qty}</Chip>
                         </div>
-                        <div>
+                        <div className="min-w-0">
                           <div className="text-[14px] font-semibold text-[#111111]">
                             {item.name}
                           </div>
-                          <div className="text-[11px] text-[#8A8A8E] mt-0.5 leading-snug">
+                          <div className="text-[12px] text-[#8A8A8E] mt-0.5 leading-snug">
                             {item.subtitle}
                           </div>
                         </div>
@@ -276,11 +265,11 @@ export const InventoryScreen: React.FC = () => {
               </>
             ) : (
               <>
-                <div className="bg-white border border-[#ECECEE] rounded-[18px] p-2.5 shrink-0 shadow-soft">
+                <div className="bg-white border border-[#ECECEE] rounded-[18px] p-2 shrink-0 shadow-soft">
                   {tab === 'cues' && <CuePreviewCanvas cue={activeCue} />}
                   {tab === 'tables' && (
-                    <div className="max-w-[340px] mx-auto">
-                      <TablePreviewCanvas table={activeTable} />
+                    <div className="max-w-[300px] mx-auto">
+                      <TablePreviewCanvas table={activeTable} compact />
                     </div>
                   )}
                   {tab === 'balls' && <BallSetPreviewCanvas ballSet={activeBalls} />}
@@ -317,7 +306,7 @@ export const InventoryScreen: React.FC = () => {
                               <div className="text-[12px] font-semibold text-[#111111] truncate">
                                 {cue.name}
                               </div>
-                              <div className="text-[10px] text-[#8A8A8E] capitalize">
+                              <div className="text-[12px] text-[#8A8A8E] capitalize">
                                 {cue.rarity}
                               </div>
                             </div>
@@ -357,7 +346,7 @@ export const InventoryScreen: React.FC = () => {
                               <div className="text-[12px] font-semibold text-[#111111] truncate">
                                 {tbl.name}
                               </div>
-                              <div className="text-[10px] text-[#8A8A8E] capitalize">
+                              <div className="text-[12px] text-[#8A8A8E] capitalize">
                                 {tbl.rarity}
                               </div>
                             </div>
@@ -402,7 +391,7 @@ export const InventoryScreen: React.FC = () => {
                               <div className="text-[12px] font-semibold text-[#111111] truncate">
                                 {bs.name}
                               </div>
-                              <div className="text-[10px] text-[#8A8A8E] capitalize">
+                              <div className="text-[12px] text-[#8A8A8E] capitalize">
                                 {bs.rarity}
                               </div>
                             </div>
@@ -417,7 +406,7 @@ export const InventoryScreen: React.FC = () => {
           </div>
 
           {/* Right Inspector Panel */}
-          <aside className="w-[215px] sm:w-[250px] lg:w-[285px] shrink-0 h-full bg-white border border-[#ECECEE] rounded-[20px] p-3.5 shadow-soft flex flex-col justify-between gap-2.5 overflow-hidden">
+          <aside className="w-[clamp(195px,33dvw,285px)] shrink-0 h-full bg-white border border-[#ECECEE] rounded-[20px] p-3 h-compact:p-2.5 shadow-soft flex flex-col justify-between gap-2 overflow-hidden">
             {tab === 'items' ? (
               <>
                 <div className="space-y-2.5 min-h-0 overflow-y-auto custom-scroll pr-0.5">
@@ -433,7 +422,7 @@ export const InventoryScreen: React.FC = () => {
                           Championships, Challenges, Events, and Clubs.
                         </p>
                       </div>
-                      <div className="rounded-[12px] bg-[#F4F4F6] p-2.5 text-[11px] space-y-1">
+                      <div className="rounded-[12px] bg-[#F4F4F6] p-2.5 text-[12px] space-y-1">
                         <div className="flex justify-between">
                           <span className="text-[#8A8A8E]">Owned packs</span>
                           <span className="font-num font-semibold text-[#111111]">
@@ -461,7 +450,7 @@ export const InventoryScreen: React.FC = () => {
                           Save tokens for high-roller Fridays or Sunday Showcase wheels!
                         </p>
                       </div>
-                      <div className="rounded-[12px] bg-[#F4F4F6] p-2.5 text-[11px] flex justify-between">
+                      <div className="rounded-[12px] bg-[#F4F4F6] p-2.5 text-[12px] flex justify-between">
                         <span className="text-[#8A8A8E]">Tokens ready</span>
                         <span className="font-num font-semibold text-[#111111]">
                           {prog.inventory.spinTokens}
@@ -481,7 +470,7 @@ export const InventoryScreen: React.FC = () => {
                           Pays 350 coins if every collection item is already owned.
                         </p>
                       </div>
-                      <div className="rounded-[12px] bg-[#F4F4F6] p-2.5 text-[11px] flex justify-between">
+                      <div className="rounded-[12px] bg-[#F4F4F6] p-2.5 text-[12px] flex justify-between">
                         <span className="text-[#8A8A8E]">Unopened crates</span>
                         <span className="font-num font-semibold text-[#111111]">
                           {prog.inventory.mysteryCrates}
@@ -516,10 +505,10 @@ export const InventoryScreen: React.FC = () => {
                                 className="shrink-0"
                               />
                               <div className="min-w-0 flex-1">
-                                <div className="text-[11.5px] font-semibold truncate">
+                                <div className="text-[12px] font-semibold truncate">
                                   {tr.trophyName}
                                 </div>
-                                <div className="text-[10px] text-white/70 truncate">
+                                <div className="text-[12px] text-white/70 truncate">
                                   {tr.tournamentName} · Won ×{tr.winsCount}
                                 </div>
                               </div>
@@ -530,7 +519,7 @@ export const InventoryScreen: React.FC = () => {
                         {prog.inventory.eventTrophies.map((t) => (
                           <div
                             key={t}
-                            className="rounded-[10px] bg-[#FFF1EA] px-2.5 py-1.5 text-[11px] font-semibold text-[#F05A1A] flex items-center gap-1.5"
+                            className="rounded-[10px] bg-[#FFF1EA] px-2.5 py-1.5 text-[12px] font-semibold text-[#F05A1A] flex items-center gap-1.5"
                           >
                             <Trophy className="w-3.5 h-3.5 shrink-0" strokeWidth={1.75} />
                             <span className="truncate">{t}</span>
@@ -539,7 +528,7 @@ export const InventoryScreen: React.FC = () => {
 
                         {prog.tournaments.trophies.length === 0 &&
                           prog.inventory.eventTrophies.length === 0 && (
-                            <div className="rounded-[12px] bg-[#F4F4F6] p-2.5 text-[11px] text-[#8A8A8E]">
+                            <div className="rounded-[12px] bg-[#F4F4F6] p-2.5 text-[12px] text-[#8A8A8E]">
                               No trophies yet. Win a Tournament Cup or Live Event to earn your first!
                             </div>
                           )}
@@ -599,7 +588,7 @@ export const InventoryScreen: React.FC = () => {
                 )}
 
                 {selectedItemKind === 'trophies' && (
-                  <div className="grid grid-cols-2 gap-1.5">
+                  <div className="grid grid-cols-2 gap-2">
                     <Button
                       fullWidth
                       variant="secondary"
@@ -607,6 +596,7 @@ export const InventoryScreen: React.FC = () => {
                         soundEngine.playUiTap();
                         navigate('events');
                       }}
+                      className="min-h-[44px]"
                     >
                       Events
                     </Button>
@@ -617,6 +607,7 @@ export const InventoryScreen: React.FC = () => {
                         soundEngine.playUiTap();
                         navigate('tournaments');
                       }}
+                      className="min-h-[44px]"
                     >
                       Tournaments
                     </Button>
@@ -651,7 +642,7 @@ export const InventoryScreen: React.FC = () => {
                           {activeTable.description}
                         </p>
                       </div>
-                      <div className="rounded-[12px] bg-[#F4F4F6] p-2.5 space-y-1.5 text-[11px]">
+                      <div className="rounded-[12px] bg-[#F4F4F6] p-2.5 space-y-1.5 text-[12px]">
                         <div className="flex justify-between">
                           <span className="text-[#8A8A8E]">Pockets</span>
                           <span className="font-medium text-[#111111] capitalize">
@@ -678,7 +669,7 @@ export const InventoryScreen: React.FC = () => {
                           {activeBalls.description}
                         </p>
                       </div>
-                      <div className="rounded-[12px] bg-[#F4F4F6] p-2.5 space-y-1.5 text-[11px]">
+                      <div className="rounded-[12px] bg-[#F4F4F6] p-2.5 space-y-1.5 text-[12px]">
                         <div className="flex justify-between">
                           <span className="text-[#8A8A8E]">Finish</span>
                           <span className="font-medium text-[#111111] capitalize">
@@ -727,32 +718,37 @@ export const InventoryScreen: React.FC = () => {
       </div>
 
       {/* Mystery Crate Opening Modal */}
-      {crateModal && (
-        <div className="fixed inset-0 z-50 bg-black/45 flex items-center justify-center p-4">
-          <div className="w-full max-w-sm rounded-[22px] bg-white border border-[#ECECEE] p-5 text-center space-y-3 animate-card-enter">
-            <div className="w-12 h-12 rounded-full bg-[#FFF1EA] text-[#F05A1A] flex items-center justify-center mx-auto">
-              <Sparkles className="w-6 h-6" strokeWidth={1.75} />
-            </div>
-            <div>
-              <div className="text-[11px] font-semibold text-[#F05A1A] uppercase tracking-wider">
-                Mystery crate unlocked
-              </div>
-              <h3 className="text-[20px] font-bold text-[#111111] mt-1">{crateModal.title}</h3>
-              <p className="text-[12px] text-[#8A8A8E] mt-1">{crateModal.detail}</p>
-            </div>
-            <Button
-              fullWidth
-              variant="primary"
-              onClick={() => {
-                soundEngine.playUiTap();
-                setCrateModal(null);
-              }}
-            >
-              Awesome
-            </Button>
+      <Modal
+        open={Boolean(crateModal)}
+        onClose={() => {
+          soundEngine.playUiTap();
+          setCrateModal(null);
+        }}
+        title={crateModal?.title ?? 'Mystery crate'}
+        subtitle="Mystery crate unlocked"
+        maxWidthClass="max-w-sm"
+        footer={
+          <Button
+            fullWidth
+            variant="primary"
+            onClick={() => {
+              soundEngine.playUiTap();
+              setCrateModal(null);
+            }}
+          >
+            Awesome
+          </Button>
+        }
+      >
+        <div className="text-center space-y-3 py-1">
+          <div className="w-12 h-12 rounded-full bg-[#FFF1EA] text-[#F05A1A] flex items-center justify-center mx-auto">
+            <Sparkles className="w-6 h-6" strokeWidth={1.75} />
           </div>
+          {crateModal && (
+            <p className="text-[13px] text-[#8A8A8E] leading-snug">{crateModal.detail}</p>
+          )}
         </div>
-      )}
+      </Modal>
     </div>
   );
 };

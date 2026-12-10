@@ -18,13 +18,22 @@
     --accent-tint: #FFF1EA;
     --chip-neutral: #F4F4F6;
     --font-sans: 'Inter', -apple-system, BlinkMacSystemFont, 'SF Pro Text', system-ui, sans-serif;
+
+    /* Unified Z-Index Layer Scale */
+    --z-base: 0;
+    --z-controls: 10;
+    --z-hud: 20;
+    --z-popover: 30;
+    --z-modal: 40;
+    --z-interrupt: 50;
+    --z-rotate: 60;
   }
 
   html,
   body,
   #root {
     height: 100dvh;
-    width: 100vw;
+    width: 100dvw;
     margin: 0;
     padding: 0;
     overflow: hidden;
@@ -34,6 +43,8 @@
     overscroll-behavior: none;
     touch-action: manipulation;
     -webkit-tap-highlight-color: transparent;
+    -webkit-touch-callout: none;
+    -webkit-user-select: none;
     user-select: none;
   }
 }
@@ -51,14 +62,27 @@
 }
 
 .safe-area-landscape {
-  padding-top: max(8px, env(safe-area-inset-top, 0px));
-  padding-right: max(12px, env(safe-area-inset-right, 0px));
-  padding-bottom: max(8px, env(safe-area-inset-bottom, 0px));
-  padding-left: max(12px, env(safe-area-inset-left, 0px));
+  padding-top: max(clamp(6px, 1.5dvh, 10px), env(safe-area-inset-top, 0px));
+  padding-right: max(clamp(8px, 1.5dvw, 14px), env(safe-area-inset-right, 0px));
+  padding-bottom: max(clamp(6px, 1.5dvh, 10px), env(safe-area-inset-bottom, 0px));
+  padding-left: max(clamp(8px, 1.5dvw, 14px), env(safe-area-inset-left, 0px));
 }
 
 .touch-none-canvas {
   touch-action: none;
+  -webkit-user-select: none;
+  user-select: none;
+}
+
+/* Guarantees minimum 44x44px tap area even when visual icon/pill is smaller */
+.hit-expand {
+  position: relative;
+}
+
+.hit-expand::after {
+  content: '';
+  position: absolute;
+  inset: -6px;
 }
 
 .press-feedback {

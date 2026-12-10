@@ -38,32 +38,36 @@ export const PurchaseSheet: React.FC<PurchaseSheetProps> = ({
 
   return (
     <div
-      className="fixed inset-0 z-50 bg-black/45 flex justify-end"
+      role="dialog"
+      aria-modal="true"
+      className="fixed inset-0 z-40 bg-black/45 flex justify-end"
       onClick={onCancel}
     >
       <div
-        className="w-[360px] max-w-[calc(100vw-24px)] h-full bg-white border-l border-[#ECECEE] rounded-l-[24px] p-4 flex flex-col justify-between gap-3 animate-panel-right overflow-y-auto custom-scroll safe-area-inset"
+        className="w-[min(360px,calc(100dvw-20px))] h-dvh bg-white border-l border-[#ECECEE] rounded-l-[24px] flex flex-col overflow-hidden animate-panel-right safe-area-inset"
         onClick={(e) => e.stopPropagation()}
       >
-        <div className="space-y-3">
-          <div className="flex items-start justify-between gap-3">
-            <div className="min-w-0">
-              <div className="flex items-center gap-2 flex-wrap">
-                <h2 className="text-[18px] font-semibold text-[#111111]">{item.name}</h2>
-                <RarityChip rarity={item.rarity} />
-              </div>
-              <p className="text-[12px] text-[#8A8A8E] mt-1">{item.description}</p>
+        <div className="shrink-0 p-3.5 border-b border-[#ECECEE] flex items-start justify-between gap-2.5">
+          <div className="min-w-0 flex-1">
+            <div className="flex items-center gap-2 flex-wrap">
+              <h2 className="text-[clamp(16px,2.2dvw,18px)] font-semibold text-[#111111] leading-tight">
+                {item.name}
+              </h2>
+              <RarityChip rarity={item.rarity} />
             </div>
-            <button
-              type="button"
-              onClick={onCancel}
-              aria-label="Close purchase confirmation"
-              className="press-feedback w-11 h-11 rounded-full bg-[#F4F4F6] flex items-center justify-center text-[#111111] shrink-0 cursor-pointer"
-            >
-              <X className="w-5 h-5" strokeWidth={1.75} />
-            </button>
+            <p className="text-[12px] text-[#8A8A8E] mt-1 leading-snug">{item.description}</p>
           </div>
+          <button
+            type="button"
+            onClick={onCancel}
+            aria-label="Close purchase confirmation"
+            className="press-feedback w-11 h-11 rounded-full bg-[#F4F4F6] hover:bg-[#ECECEE] flex items-center justify-center text-[#111111] shrink-0 cursor-pointer"
+          >
+            <X className="w-5 h-5" strokeWidth={1.75} />
+          </button>
+        </div>
 
+        <div className="flex-1 min-h-0 overflow-y-auto custom-scroll p-3.5 space-y-3">
           {category === 'cues' && <CuePreviewCanvas cue={item} />}
           {category === 'tables' && <TablePreviewCanvas table={item} compact />}
           {category === 'balls' && <BallSetPreviewCanvas ballSet={item} />}
@@ -91,8 +95,8 @@ export const PurchaseSheet: React.FC<PurchaseSheetProps> = ({
           </div>
         </div>
 
-        <div className="grid grid-cols-2 gap-2.5 pt-1 shrink-0">
-          <Button variant="secondary" fullWidth onClick={onCancel} className="min-h-[46px]">
+        <div className="shrink-0 p-3.5 border-t border-[#ECECEE] bg-white grid grid-cols-2 gap-2.5">
+          <Button variant="secondary" fullWidth onClick={onCancel} className="min-h-[44px]">
             Cancel
           </Button>
           <Button
@@ -101,7 +105,7 @@ export const PurchaseSheet: React.FC<PurchaseSheetProps> = ({
             disabled={!canAfford}
             icon={<Coins className="w-4 h-4" strokeWidth={1.75} />}
             onClick={onConfirm}
-            className="min-h-[46px]"
+            className="min-h-[44px]"
           >
             Buy & equip
           </Button>

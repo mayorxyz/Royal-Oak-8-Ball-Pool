@@ -55,7 +55,7 @@ export const SplashScreen: React.FC = () => {
             </div>
           </div>
 
-          <h1 className="text-[26px] h-compact:text-[22px] font-bold tracking-[-0.02em] text-white">
+          <h1 className="text-[clamp(22px,3.5dvw,26px)] font-bold tracking-[-0.02em] text-white">
             Royal Oak Pool
           </h1>
           <p className="text-[13px] text-[#9A9A9A] mt-1">
@@ -77,7 +77,7 @@ export const SplashScreen: React.FC = () => {
           variant="primary"
           icon={<Play className="w-5 h-5" strokeWidth={1.75} />}
           onClick={handleEnter}
-          className="min-w-[220px]"
+          className="min-w-[220px] min-h-[44px]"
         >
           Enter billiards hall
         </Button>

@@ -1,4 +1,4 @@
-import React, { useRef, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 
 interface PowerSliderProps {
   disabled?: boolean;
@@ -13,6 +13,8 @@ export const PowerSlider: React.FC<PowerSliderProps> = ({
 }) => {
   const trackRef = useRef<HTMLDivElement | null>(null);
   const startYRef = useRef<number>(0);
+  const activeRef = useRef<boolean>(false);
+  const pullRatioRef = useRef<number>(0);
   const [pullRatio, setPullRatio] = useState(0);
   const [active, setActive] = useState(false);
 
@@ -20,33 +22,16 @@ export const PowerSlider: React.FC<PowerSliderProps> = ({
     const el = trackRef.current;
     if (!el) return 0;
     const rect = el.getBoundingClientRect();
-    const usable = Math.max(80, rect.height - 52);
+    const usable = Math.max(64, rect.height - 44);
     const delta = Math.max(0, clientY - startYRef.current);
     return Math.max(0, Math.min(1, delta / usable));
   };
 
-  const handlePointerDown = (e: React.PointerEvent<HTMLDivElement>) => {
-    if (disabled) return;
-    e.preventDefault();
-    e.currentTarget.setPointerCapture(e.pointerId);
-    const rect = e.currentTarget.getBoundingClientRect();
-    startYRef.current = Math.min(e.clientY, rect.top + 32);
-    setActive(true);
-    const r = computeRatio(e.clientY);
-    setPullRatio(r);
-    onPowerChange(r);
-  };
-
-  const handlePointerMove = (e: React.PointerEvent<HTMLDivElement>) => {
-    if (!active || disabled) return;
-    const r = computeRatio(e.clientY);
-    setPullRatio(r);
-    onPowerChange(r);
-  };
-
-  const handlePointerEnd = (cancel: boolean) => {
-    if (!active) return;
-    const finalPower = pullRatio;
+  const finishDrag = (cancel: boolean) => {
+    if (!activeRef.current) return;
+    const finalPower = pullRatioRef.current;
+    activeRef.current = false;
+    pullRatioRef.current = 0;
     setActive(false);
     setPullRatio(0);
     onPowerChange(0);
@@ -55,51 +40,101 @@ export const PowerSlider: React.FC<PowerSliderProps> = ({
     }
   };
 
+  useEffect(() => {
+    const onWinMove = (e: PointerEvent) => {
+      if (!activeRef.current) return;
+      const r = computeRatio(e.clientY);
+      pullRatioRef.current = r;
+      setPullRatio(r);
+      onPowerChange(r);
+    };
+    const onWinUp = () => finishDrag(false);
+    const onWinCancel = () => finishDrag(true);
+
+    window.addEventListener('pointermove', onWinMove);
+    window.addEventListener('pointerup', onWinUp);
+    window.addEventListener('pointercancel', onWinCancel);
+    return () => {
+      window.removeEventListener('pointermove', onWinMove);
+      window.removeEventListener('pointerup', onWinUp);
+      window.removeEventListener('pointercancel', onWinCancel);
+    };
+  });
+
+  const handlePointerDown = (e: React.PointerEvent<HTMLDivElement>) => {
+    if (disabled) return;
+    e.preventDefault();
+    e.stopPropagation();
+    try {
+      e.currentTarget.setPointerCapture(e.pointerId);
+    } catch {
+      // Fallback window listeners handle release
+    }
+    const rect = e.currentTarget.getBoundingClientRect();
+    startYRef.current = Math.min(e.clientY, rect.top + 28);
+    activeRef.current = true;
+    setActive(true);
+    const r = computeRatio(e.clientY);
+    pullRatioRef.current = r;
+    setPullRatio(r);
+    onPowerChange(r);
+  };
+
   const pct = Math.round(pullRatio * 100);
   const isCancelZone = active && pullRatio < 0.06;
 
   return (
-    <div className="h-full w-14 sm:w-16 flex flex-col items-center gap-1.5 select-none py-1">
-      <span className="text-[11px] font-num font-semibold text-[#111111] shrink-0">
+    <div className="h-full w-11 flex flex-col items-center gap-1 select-none py-0.5 touch-none-canvas">
+      <span className="text-[11px] font-num font-semibold text-[#111111] shrink-0 leading-none">
         {active ? (isCancelZone ? 'Cancel' : `${pct}%`) : 'Power'}
       </span>
 
       <div
         ref={trackRef}
         onPointerDown={handlePointerDown}
-        onPointerMove={handlePointerMove}
-        onPointerUp={() => handlePointerEnd(false)}
-        onPointerCancel={() => handlePointerEnd(true)}
-        className={`relative w-12 sm:w-14 flex-1 min-h-[160px] rounded-[18px] border transition-colors touch-none shadow-soft ${
+        onPointerMove={(e) => {
+          e.stopPropagation();
+          if (!activeRef.current || disabled) return;
+          const r = computeRatio(e.clientY);
+          pullRatioRef.current = r;
+          setPullRatio(r);
+          onPowerChange(r);
+        }}
+        onPointerUp={(e) => {
+          e.stopPropagation();
+          finishDrag(false);
+        }}
+        onPointerCancel={(e) => {
+          e.stopPropagation();
+          finishDrag(true);
+        }}
+        className={`relative w-10 flex-1 min-h-[120px] rounded-[16px] border transition-colors touch-none-canvas shadow-soft ${
           disabled
             ? 'bg-white/60 border-[#ECECEE] opacity-45 cursor-not-allowed'
             : 'bg-white border-[#ECECEE] hover:border-[#111111] cursor-ns-resize'
         }`}
       >
-        {/* Solid Orange Power Fill */}
         <div
-          className="absolute left-2 right-2 top-3 rounded-[10px] bg-[#F05A1A] pointer-events-none transition-[height] duration-75"
+          className="absolute left-1.5 right-1.5 top-2.5 rounded-[8px] bg-[#F05A1A] pointer-events-none transition-[height] duration-75"
           style={{
-            height: `${Math.max(0, pullRatio * 84)}%`,
+            height: `${Math.max(0, pullRatio * 82)}%`,
           }}
         />
 
-        {/* Tick marks */}
-        <div className="absolute inset-x-3.5 top-6 bottom-6 flex flex-col justify-between pointer-events-none">
-          {[0, 1, 2, 3, 4, 5].map((idx) => (
+        <div className="absolute inset-x-2.5 top-5 bottom-5 flex flex-col justify-between pointer-events-none">
+          {[0, 1, 2, 3, 4].map((idx) => (
             <div key={idx} className="h-px bg-[#ECECEE]" />
           ))}
         </div>
 
-        {/* Cue Pull Handle */}
         <div
-          className="absolute left-1.5 right-1.5 h-10 rounded-[12px] bg-[#111111] flex flex-col items-center justify-center gap-1 pointer-events-none"
+          className="absolute left-1 right-1 h-9 rounded-[10px] bg-[#111111] flex flex-col items-center justify-center gap-1 pointer-events-none"
           style={{
-            top: `calc(${pullRatio * 80}% + 6px)`,
+            top: `calc(${pullRatio * 78}% + 5px)`,
           }}
         >
-          <div className="w-4 h-0.5 bg-white/85 rounded-full" />
-          <div className="w-4 h-0.5 bg-white/85 rounded-full" />
+          <div className="w-3.5 h-0.5 bg-white/85 rounded-full" />
+          <div className="w-3.5 h-0.5 bg-white/85 rounded-full" />
         </div>
       </div>
     </div>

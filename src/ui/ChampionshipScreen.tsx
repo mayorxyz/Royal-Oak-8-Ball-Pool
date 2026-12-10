@@ -24,10 +24,10 @@ export const ChampionshipScreen: React.FC = () => {
   );
 
   return (
-    <div className="h-dvh w-screen bg-[#F2F2F4] flex safe-area-landscape gap-3 overflow-hidden">
+    <div className="h-dvh w-screen bg-[#F2F2F4] flex safe-area-landscape gap-2 overflow-hidden">
       <NavRail activeTab="play" />
 
-      <div className="flex-1 min-w-0 h-full flex flex-col gap-2.5 h-compact:gap-2 overflow-hidden">
+      <div className="flex-1 min-w-0 h-full flex flex-col gap-2 overflow-hidden">
         <TopBar
           title="Championships"
           leftMode="back"
@@ -36,10 +36,10 @@ export const ChampionshipScreen: React.FC = () => {
             navigate('menu');
           }}
           rightContent={
-            <>
+            <div className="flex items-center gap-2">
               <Chip
                 variant="neutral"
-                className="py-1.5 px-3 rounded-full bg-white border border-[#ECECEE]"
+                className="py-1.5 px-2.5 rounded-full bg-white border border-[#ECECEE]"
               >
                 <Trophy className="w-3.5 h-3.5 text-[#F05A1A]" strokeWidth={1.75} />
                 <span className="font-num font-semibold text-[12px]">
@@ -48,19 +48,19 @@ export const ChampionshipScreen: React.FC = () => {
               </Chip>
               <Chip
                 variant="neutral"
-                className="py-1.5 px-3 rounded-full bg-white border border-[#ECECEE]"
+                className="py-1.5 px-2.5 rounded-full bg-white border border-[#ECECEE]"
               >
                 <Star className="w-3.5 h-3.5 text-[#F05A1A] fill-[#F05A1A]" strokeWidth={1.75} />
                 <span className="font-num font-semibold text-[12px]">{totalStars}</span>
               </Chip>
               <Chip
                 variant="neutral"
-                className="py-1.5 px-3 rounded-full bg-white border border-[#ECECEE]"
+                className="py-1.5 px-2.5 rounded-full bg-white border border-[#ECECEE]"
               >
                 <Coins className="w-3.5 h-3.5 text-[#F05A1A]" strokeWidth={1.75} />
                 <span className="font-num font-semibold text-[12px]">{prog.coins}</span>
               </Chip>
-            </>
+            </div>
           }
         />
 
@@ -87,7 +87,7 @@ export const ChampionshipScreen: React.FC = () => {
                   <div className="space-y-2">
                     <div className="relative">
                       <TablePreviewCanvas table={champ.tableSkin} compact />
-                      <div className="absolute top-1.5 left-1.5 px-2 py-0.5 rounded-full bg-[#111111]/85 text-white text-[10px] font-semibold font-num">
+                      <div className="absolute top-1.5 left-1.5 px-2 py-0.5 rounded-full bg-[#111111]/85 text-white text-[12px] font-semibold font-num">
                         #{champ.index} · {champ.gameType === 'nineBall' ? '9-Ball' : '8-Ball'}
                       </div>
                       {!unlocked && (
@@ -104,7 +104,7 @@ export const ChampionshipScreen: React.FC = () => {
                         <h3 className="text-[14px] font-semibold text-[#111111] truncate leading-tight">
                           {champ.name}
                         </h3>
-                        <p className="text-[11px] text-[#8A8A8E] truncate mt-0.5">
+                        <p className="text-[12px] text-[#8A8A8E] truncate mt-0.5">
                           {champ.tableSkin.name} · AI {diffPct}% · {rec.wins}/{rec.matchesPlayed} W
                         </p>
                       </div>
@@ -114,11 +114,11 @@ export const ChampionshipScreen: React.FC = () => {
                     </div>
 
                     <div className="space-y-1">
-                      <div className="flex items-center justify-between text-[11px]">
+                      <div className="flex items-center justify-between text-[12px]">
                         <span className="text-[#8A8A8E]">Unlock progress</span>
                         <span className="font-num font-semibold text-[#111111] inline-flex items-center gap-1">
                           <Star
-                            className="w-3 h-3 text-[#F05A1A] fill-[#F05A1A]"
+                            className="w-3.5 h-3.5 text-[#F05A1A] fill-[#F05A1A]"
                             strokeWidth={1.75}
                           />
                           {rec.stars}/{target}
@@ -142,12 +142,12 @@ export const ChampionshipScreen: React.FC = () => {
                         soundEngine.playUiTap();
                         startChampionship(champ.id);
                       }}
-                      className="min-h-[38px] text-[13px]"
+                      className="min-h-[44px] text-[13px]"
                     >
                       {maxed ? 'Play (Coins only)' : 'Play match'}
                     </Button>
                   ) : (
-                    <div className="min-h-[38px] rounded-full bg-[#F4F4F6] border border-[#ECECEE] px-3 flex items-center justify-center gap-1.5 text-[11px] font-medium text-[#8A8A8E]">
+                    <div className="min-h-[44px] rounded-full bg-[#F4F4F6] border border-[#ECECEE] px-3 flex items-center justify-center gap-1.5 text-[12px] font-medium text-[#8A8A8E]">
                       <Lock className="w-3.5 h-3.5 shrink-0" strokeWidth={2} />
                       <span className="truncate">{lockReason ?? 'Locked'}</span>
                     </div>

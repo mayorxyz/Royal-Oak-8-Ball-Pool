@@ -172,10 +172,10 @@ export const ShopScreen: React.FC = () => {
   const affordable = prog.coins >= detail.price;
 
   return (
-    <div className="h-dvh w-screen bg-[#F2F2F4] flex safe-area-landscape gap-3 overflow-hidden">
+    <div className="h-dvh w-screen bg-[#F2F2F4] flex safe-area-landscape gap-2 overflow-hidden">
       <NavRail activeTab="home" />
 
-      <div className="flex-1 min-w-0 h-full flex flex-col gap-2.5 h-compact:gap-2 overflow-hidden">
+      <div className="flex-1 min-w-0 h-full flex flex-col gap-2 overflow-hidden">
         <TopBar
           title="Pro shop"
           leftMode="back"
@@ -191,85 +191,83 @@ export const ShopScreen: React.FC = () => {
                   soundEngine.playUiTap();
                   navigate('inventory');
                 }}
-                className="press-feedback min-h-[38px] px-3 rounded-full bg-white border border-[#ECECEE] text-[12px] font-semibold text-[#111111] inline-flex items-center gap-1.5 cursor-pointer"
+                className="press-feedback hit-expand min-h-[38px] px-3 rounded-full bg-white border border-[#ECECEE] text-[12px] font-semibold text-[#111111] inline-flex items-center gap-1.5 cursor-pointer"
               >
                 <Backpack className="w-3.5 h-3.5 text-[#F05A1A]" strokeWidth={1.75} />
                 Inventory
               </button>
-              <Chip variant="neutral" className="py-2 px-3 rounded-full bg-white border border-[#ECECEE]">
-                <Coins className="w-4 h-4 text-[#F05A1A]" strokeWidth={1.75} />
-                <span className="font-num font-semibold text-[13px]">{prog.coins}</span>
+              <Chip variant="neutral" className="py-1.5 px-2.5 rounded-full bg-white border border-[#ECECEE]">
+                <Coins className="w-3.5 h-3.5 text-[#F05A1A]" strokeWidth={1.75} />
+                <span className="font-num font-semibold text-[12px]">{prog.coins}</span>
               </Chip>
             </div>
           }
         />
 
-        {/* Shop 3-pane Landscape Layout: Vertical Category Tabs | Preview + Grid | Details Right Panel */}
-        <div className="flex-1 min-h-0 flex gap-2.5 overflow-hidden">
-          {/* Left Vertical Category Tabs + Filter/Sort */}
-          <div className="w-[86px] sm:w-[98px] shrink-0 h-full flex flex-col justify-between gap-2">
-            <div className="bg-white border border-[#ECECEE] rounded-[18px] p-1.5 flex flex-col gap-1 shadow-soft">
-              {(
-                [
-                  { id: 'cues', label: 'Cues', count: CUE_SKINS.length },
-                  { id: 'tables', label: 'Tables', count: TABLE_SKINS.length },
-                  { id: 'balls', label: 'Balls', count: BALL_SET_SKINS.length },
-                ] as { id: ShopCategory; label: string; count: number }[]
-              ).map((c) => {
-                const active = tab === c.id;
-                return (
-                  <button
-                    key={c.id}
-                    type="button"
-                    onClick={() => {
-                      soundEngine.playUiTap();
-                      setTab(c.id);
-                    }}
-                    className={`press-feedback min-h-[48px] h-compact:min-h-[44px] px-2 rounded-[14px] flex flex-col items-center justify-center cursor-pointer transition-colors ${
-                      active
-                        ? 'bg-[#111111] text-white'
-                        : 'text-[#8A8A8E] hover:bg-[#F4F4F6] hover:text-[#111111]'
-                    }`}
-                  >
-                    <span className="text-[12px] font-semibold leading-none">{c.label}</span>
-                    <span className="text-[10px] font-num opacity-75 mt-1 leading-none">
-                      {c.count}
-                    </span>
-                  </button>
-                );
-              })}
-            </div>
-
-            <div className="flex flex-col gap-1.5">
-              <button
-                type="button"
-                onClick={cycleFilter}
-                className="press-feedback min-h-[44px] px-2 rounded-[14px] bg-white border border-[#ECECEE] text-[11px] font-medium text-[#111111] flex items-center justify-center gap-1 capitalize cursor-pointer shadow-soft"
-              >
-                <Filter className="w-3.5 h-3.5 text-[#F05A1A] shrink-0" strokeWidth={1.75} />
-                <span className="truncate">{filter}</span>
-              </button>
-              <button
-                type="button"
-                onClick={cycleSort}
-                className="press-feedback min-h-[44px] px-2 rounded-[14px] bg-white border border-[#ECECEE] text-[11px] font-medium text-[#111111] flex items-center justify-center gap-1 cursor-pointer shadow-soft"
-              >
-                <ArrowUpDown className="w-3.5 h-3.5 shrink-0" strokeWidth={1.75} />
-                <span className="truncate">
-                  {sortMode === 'price_asc' ? 'Low' : sortMode === 'price_desc' ? 'High' : 'Sort'}
-                </span>
-              </button>
-            </div>
-          </div>
-
-          {/* Center: Live Preview Panel Top + Scrollable Item Grid Below */}
+        {/* Spacious 2-pane Landscape Layout: Preview + Filter + Grid | Right Details Inspector */}
+        <div className="flex-1 min-h-0 flex gap-2 overflow-hidden">
+          {/* Center: Compact Category/Filter Strip + Live Preview + Scrollable Grid */}
           <div className="flex-1 min-w-0 h-full flex flex-col gap-2 overflow-hidden">
+            {/* Horizontal Category + Filter/Sort Strip */}
+            <div className="shrink-0 flex items-center justify-between gap-2 flex-wrap">
+              <div className="flex items-center gap-1 bg-white border border-[#ECECEE] rounded-[14px] p-1 shadow-soft">
+                {(
+                  [
+                    { id: 'cues', label: 'Cues', count: CUE_SKINS.length },
+                    { id: 'tables', label: 'Tables', count: TABLE_SKINS.length },
+                    { id: 'balls', label: 'Balls', count: BALL_SET_SKINS.length },
+                  ] as { id: ShopCategory; label: string; count: number }[]
+                ).map((c) => {
+                  const active = tab === c.id;
+                  return (
+                    <button
+                      key={c.id}
+                      type="button"
+                      onClick={() => {
+                        soundEngine.playUiTap();
+                        setTab(c.id);
+                      }}
+                      className={`press-feedback hit-expand min-h-[36px] px-2.5 rounded-[10px] inline-flex items-center gap-1.5 text-[12px] font-semibold cursor-pointer transition-colors ${
+                        active
+                          ? 'bg-[#111111] text-white'
+                          : 'text-[#8A8A8E] hover:bg-[#F4F4F6] hover:text-[#111111]'
+                      }`}
+                    >
+                      <span>{c.label}</span>
+                      <span className="font-num opacity-75">{c.count}</span>
+                    </button>
+                  );
+                })}
+              </div>
+
+              <div className="flex items-center gap-2 shrink-0">
+                <button
+                  type="button"
+                  onClick={cycleFilter}
+                  className="press-feedback hit-expand min-h-[38px] px-2.5 rounded-[12px] bg-white border border-[#ECECEE] text-[12px] font-medium text-[#111111] inline-flex items-center gap-1.5 capitalize cursor-pointer shadow-soft"
+                >
+                  <Filter className="w-3.5 h-3.5 text-[#F05A1A] shrink-0" strokeWidth={1.75} />
+                  <span>{filter}</span>
+                </button>
+                <button
+                  type="button"
+                  onClick={cycleSort}
+                  className="press-feedback hit-expand min-h-[38px] px-2.5 rounded-[12px] bg-white border border-[#ECECEE] text-[12px] font-medium text-[#111111] inline-flex items-center gap-1.5 cursor-pointer shadow-soft"
+                >
+                  <ArrowUpDown className="w-3.5 h-3.5 shrink-0" strokeWidth={1.75} />
+                  <span>
+                    {sortMode === 'price_asc' ? 'Low' : sortMode === 'price_desc' ? 'High' : 'Sort'}
+                  </span>
+                </button>
+              </div>
+            </div>
+
             {/* Live Preview Strip */}
-            <div className="bg-white border border-[#ECECEE] rounded-[18px] p-2.5 shrink-0 shadow-soft">
+            <div className="bg-white border border-[#ECECEE] rounded-[18px] p-2 shrink-0 shadow-soft">
               {tab === 'cues' && <CuePreviewCanvas cue={activeCue} />}
               {tab === 'tables' && (
-                <div className="max-w-[340px] mx-auto">
-                  <TablePreviewCanvas table={activeTable} />
+                <div className="max-w-[300px] mx-auto">
+                  <TablePreviewCanvas table={activeTable} compact />
                 </div>
               )}
               {tab === 'balls' && <BallSetPreviewCanvas ballSet={activeBalls} />}
@@ -292,7 +290,7 @@ export const ShopScreen: React.FC = () => {
                           soundEngine.playUiTap();
                           setSelectedIds((prev) => ({ ...prev, cues: cue.id }));
                         }}
-                        className={`press-feedback text-left bg-white rounded-[16px] p-2.5 shadow-soft flex flex-col justify-between gap-2 cursor-pointer min-h-[82px] ${
+                        className={`press-feedback text-left bg-white rounded-[16px] p-2.5 shadow-soft flex flex-col justify-between gap-2 cursor-pointer min-h-[78px] ${
                           selected
                             ? 'border-[1.5px] border-[#111111]'
                             : 'border border-[#ECECEE]'
@@ -308,7 +306,7 @@ export const ShopScreen: React.FC = () => {
                           ) : owned ? (
                             <Chip variant="neutral">Owned</Chip>
                           ) : (
-                            <span className="text-[11px] font-num font-semibold text-[#111111]">
+                            <span className="text-[12px] font-num font-semibold text-[#111111]">
                               {price === 0 ? 'Free' : price}
                             </span>
                           )}
@@ -317,7 +315,7 @@ export const ShopScreen: React.FC = () => {
                           <div className="text-[12px] font-semibold text-[#111111] truncate">
                             {cue.name}
                           </div>
-                          <div className="text-[10px] text-[#8A8A8E] capitalize truncate">
+                          <div className="text-[12px] text-[#8A8A8E] capitalize truncate">
                             {cue.rarity}
                           </div>
                         </div>
@@ -342,7 +340,7 @@ export const ShopScreen: React.FC = () => {
                           soundEngine.playUiTap();
                           setSelectedIds((prev) => ({ ...prev, tables: tbl.id }));
                         }}
-                        className={`press-feedback text-left bg-white rounded-[16px] p-2.5 shadow-soft flex flex-col justify-between gap-2 cursor-pointer min-h-[82px] ${
+                        className={`press-feedback text-left bg-white rounded-[16px] p-2.5 shadow-soft flex flex-col justify-between gap-2 cursor-pointer min-h-[78px] ${
                           selected
                             ? 'border-[1.5px] border-[#111111]'
                             : 'border border-[#ECECEE]'
@@ -358,7 +356,7 @@ export const ShopScreen: React.FC = () => {
                           ) : owned ? (
                             <Chip variant="neutral">Owned</Chip>
                           ) : (
-                            <span className="text-[11px] font-num font-semibold text-[#111111]">
+                            <span className="text-[12px] font-num font-semibold text-[#111111]">
                               {price === 0 ? 'Free' : price}
                             </span>
                           )}
@@ -367,7 +365,7 @@ export const ShopScreen: React.FC = () => {
                           <div className="text-[12px] font-semibold text-[#111111] truncate">
                             {tbl.name}
                           </div>
-                          <div className="text-[10px] text-[#8A8A8E] capitalize truncate">
+                          <div className="text-[12px] text-[#8A8A8E] capitalize truncate">
                             {tbl.rarity}
                           </div>
                         </div>
@@ -392,7 +390,7 @@ export const ShopScreen: React.FC = () => {
                           soundEngine.playUiTap();
                           setSelectedIds((prev) => ({ ...prev, balls: bs.id }));
                         }}
-                        className={`press-feedback text-left bg-white rounded-[16px] p-2.5 shadow-soft flex flex-col justify-between gap-2 cursor-pointer min-h-[82px] ${
+                        className={`press-feedback text-left bg-white rounded-[16px] p-2.5 shadow-soft flex flex-col justify-between gap-2 cursor-pointer min-h-[78px] ${
                           selected
                             ? 'border-[1.5px] border-[#111111]'
                             : 'border border-[#ECECEE]'
@@ -413,7 +411,7 @@ export const ShopScreen: React.FC = () => {
                           ) : owned ? (
                             <Chip variant="neutral">Owned</Chip>
                           ) : (
-                            <span className="text-[11px] font-num font-semibold text-[#111111]">
+                            <span className="text-[12px] font-num font-semibold text-[#111111]">
                               {price === 0 ? 'Free' : price}
                             </span>
                           )}
@@ -422,7 +420,7 @@ export const ShopScreen: React.FC = () => {
                           <div className="text-[12px] font-semibold text-[#111111] truncate">
                             {bs.name}
                           </div>
-                          <div className="text-[10px] text-[#8A8A8E] capitalize truncate">
+                          <div className="text-[12px] text-[#8A8A8E] capitalize truncate">
                             {bs.rarity}
                           </div>
                         </div>
@@ -435,8 +433,8 @@ export const ShopScreen: React.FC = () => {
           </div>
 
           {/* Right Panel: Selected Item Details + Buy / Equip CTA */}
-          <aside className="w-[215px] sm:w-[250px] lg:w-[290px] shrink-0 h-full bg-white border border-[#ECECEE] rounded-[20px] p-3.5 shadow-soft flex flex-col justify-between gap-2.5 overflow-hidden">
-            <div className="space-y-2.5 min-h-0 overflow-y-auto custom-scroll pr-0.5">
+          <aside className="w-[clamp(195px,33dvw,285px)] shrink-0 h-full bg-white border border-[#ECECEE] rounded-[20px] p-3 h-compact:p-2.5 shadow-soft flex flex-col justify-between gap-2 overflow-hidden">
+            <div className="space-y-2 min-h-0 overflow-y-auto custom-scroll pr-0.5">
               <div className="flex items-center justify-between gap-2 flex-wrap">
                 <RarityChip rarity={detail.item.rarity} />
                 <Chip variant="neutral">
@@ -452,7 +450,7 @@ export const ShopScreen: React.FC = () => {
               </div>
 
               <div>
-                <h2 className="text-[16px] font-semibold text-[#111111] leading-snug">
+                <h2 className="text-[clamp(14px,2dvw,16px)] font-semibold text-[#111111] leading-snug">
                   {detail.item.name}
                 </h2>
                 <p className="text-[12px] text-[#8A8A8E] mt-1 leading-snug">
@@ -465,7 +463,7 @@ export const ShopScreen: React.FC = () => {
               )}
 
               {detail.category === 'tables' && (
-                <div className="rounded-[12px] bg-[#F4F4F6] p-2.5 space-y-1.5 text-[11px]">
+                <div className="rounded-[12px] bg-[#F4F4F6] p-2.5 space-y-1.5 text-[12px]">
                   <div className="flex items-center justify-between">
                     <span className="text-[#8A8A8E]">Pockets</span>
                     <span className="font-medium text-[#111111] capitalize">
@@ -482,7 +480,7 @@ export const ShopScreen: React.FC = () => {
               )}
 
               {detail.category === 'balls' && (
-                <div className="rounded-[12px] bg-[#F4F4F6] p-2.5 space-y-1.5 text-[11px]">
+                <div className="rounded-[12px] bg-[#F4F4F6] p-2.5 space-y-1.5 text-[12px]">
                   <div className="flex items-center justify-between">
                     <span className="text-[#8A8A8E]">Finish</span>
                     <span className="font-medium text-[#111111] capitalize">
@@ -503,7 +501,7 @@ export const ShopScreen: React.FC = () => {
               fullWidth
               variant={detail.equipped ? 'secondary' : detail.owned ? 'dark' : 'primary'}
               disabled={detail.equipped || (!detail.owned && !affordable)}
-              className="min-h-[46px] h-compact:min-h-[44px] shrink-0"
+              className="min-h-[44px] shrink-0"
               icon={
                 detail.equipped ? (
                   <Check className="w-4 h-4" strokeWidth={1.75} />

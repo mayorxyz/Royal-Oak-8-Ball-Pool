@@ -81,18 +81,36 @@ export default function App() {
         }
       } else if (autoPausedByPortraitRef.current) {
         autoPausedByPortraitRef.current = false;
-        if (store.screen === 'game') {
+        if (store.screen === 'game' && !document.hidden) {
           store.setPaused(false);
         }
+      }
+    };
+
+    const pauseOnBackground = () => {
+      const store = useGameStore.getState();
+      if (store.screen === 'game' && !store.paused) {
+        autoPausedByPortraitRef.current = false;
+        store.setPaused(true);
+      }
+    };
+
+    const onVisibilityChange = () => {
+      if (document.hidden) {
+        pauseOnBackground();
       }
     };
 
     syncOrientation();
     window.addEventListener('resize', syncOrientation);
     window.addEventListener('orientationchange', syncOrientation);
+    document.addEventListener('visibilitychange', onVisibilityChange);
+    window.addEventListener('blur', pauseOnBackground);
     return () => {
       window.removeEventListener('resize', syncOrientation);
       window.removeEventListener('orientationchange', syncOrientation);
+      document.removeEventListener('visibilitychange', onVisibilityChange);
+      window.removeEventListener('blur', pauseOnBackground);
     };
   }, []);
 

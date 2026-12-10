@@ -90,9 +90,9 @@ export const SimulatorScreen: React.FC = () => {
         <div className="flex-1 min-h-0 grid grid-cols-12 gap-3 overflow-hidden">
           {/* Left: Controls + SVG Chart */}
           <div className="col-span-6 h-full min-h-0 flex flex-col gap-2.5">
-            <Card padding="sm" className="flex items-center justify-between gap-2 shrink-0 flex-wrap">
-              <div className="flex items-center gap-1">
-                <span className="text-[11px] font-medium text-[#8A8A8E] mr-1">Players:</span>
+            <Card padding="sm" className="flex items-center justify-between gap-2.5 shrink-0 flex-wrap">
+              <div className="flex items-center gap-2">
+                <span className="text-[12px] font-medium text-[#8A8A8E]">Players:</span>
                 {[20, 40, 80].map((n) => (
                   <button
                     key={n}
@@ -101,7 +101,7 @@ export const SimulatorScreen: React.FC = () => {
                       soundEngine.playUiTap();
                       setPlayersPerProfile(n);
                     }}
-                    className={`min-h-[30px] px-2.5 rounded-full text-[11px] font-num font-semibold cursor-pointer ${
+                    className={`hit-expand relative min-h-[36px] px-2.5 rounded-full text-[12px] font-num font-semibold cursor-pointer ${
                       playersPerProfile === n
                         ? 'bg-[#111111] text-white'
                         : 'bg-[#F4F4F6] text-[#111111]'
@@ -112,8 +112,8 @@ export const SimulatorScreen: React.FC = () => {
                 ))}
               </div>
 
-              <div className="flex items-center gap-1">
-                <span className="text-[11px] font-medium text-[#8A8A8E] mr-1">Days:</span>
+              <div className="flex items-center gap-2">
+                <span className="text-[12px] font-medium text-[#8A8A8E]">Days:</span>
                 {[30, 60, 90].map((d) => (
                   <button
                     key={d}
@@ -122,7 +122,7 @@ export const SimulatorScreen: React.FC = () => {
                       soundEngine.playUiTap();
                       setDays(d);
                     }}
-                    className={`min-h-[30px] px-2.5 rounded-full text-[11px] font-num font-semibold cursor-pointer ${
+                    className={`hit-expand relative min-h-[36px] px-2.5 rounded-full text-[12px] font-num font-semibold cursor-pointer ${
                       days === d
                         ? 'bg-[#111111] text-white'
                         : 'bg-[#F4F4F6] text-[#111111]'
@@ -137,7 +137,7 @@ export const SimulatorScreen: React.FC = () => {
             <Card padding="sm" className="flex-1 min-h-0 flex flex-col justify-between gap-2">
               <div className="flex items-center justify-between gap-2 shrink-0">
                 <h2 className="text-[14px] font-semibold text-[#111111]">Wallet curve</h2>
-                <div className="flex items-center gap-1 p-0.5 rounded-full bg-[#F4F4F6]">
+                <div className="flex items-center gap-2 p-1 rounded-full bg-[#F4F4F6]">
                   {[5, 15, 30].map((m) => (
                     <button
                       key={m}
@@ -146,7 +146,7 @@ export const SimulatorScreen: React.FC = () => {
                         soundEngine.playUiTap();
                         setChartMatchesPerDay(m);
                       }}
-                      className={`min-h-[26px] px-2 rounded-full text-[11px] font-num font-semibold cursor-pointer ${
+                      className={`hit-expand relative min-h-[34px] px-2.5 rounded-full text-[12px] font-num font-semibold cursor-pointer ${
                         chartMatchesPerDay === m
                           ? 'bg-[#111111] text-white'
                           : 'text-[#8A8A8E]'
@@ -223,7 +223,7 @@ export const SimulatorScreen: React.FC = () => {
                 </svg>
               </div>
 
-              <div className="flex items-center gap-3 text-[11px] shrink-0">
+              <div className="flex items-center gap-3 text-[12px] shrink-0">
                 {chartProfiles.map((prof, idx) => (
                   <span key={prof.id} className="inline-flex items-center gap-1 font-num text-[#111111]">
                     <span
@@ -241,17 +241,17 @@ export const SimulatorScreen: React.FC = () => {
           <Card padding="none" className="col-span-6 h-full min-h-0 flex flex-col overflow-hidden">
             <div className="px-3.5 py-2.5 border-b border-[#ECECEE] flex items-center justify-between shrink-0">
               <h2 className="text-[14px] font-semibold text-[#111111]">Cohort pacing table</h2>
-              <span className="text-[11px] text-[#8A8A8E]">Days to unlock</span>
+              <span className="text-[12px] text-[#8A8A8E]">Days to unlock</span>
             </div>
 
             {output.warnings.length > 0 && (
-              <div className="px-3.5 py-2 bg-[#FFF1EA] border-b border-[#F05A1A]/30 text-[11px] text-[#F05A1A] shrink-0">
+              <div className="px-3.5 py-2 bg-[#FFF1EA] border-b border-[#F05A1A]/30 text-[12px] text-[#F05A1A] shrink-0">
                 {output.warnings[0]}
               </div>
             )}
 
             <div className="flex-1 min-h-0 overflow-y-auto custom-scroll">
-              <table className="w-full text-left border-collapse text-[11px]">
+              <table className="w-full text-left border-collapse text-[12px]">
                 <thead className="sticky top-0 bg-[#FAFAFB] z-10">
                   <tr className="border-b border-[#ECECEE] text-[#8A8A8E]">
                     <th className="py-2 px-3 font-medium">Profile</th>

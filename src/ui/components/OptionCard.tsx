@@ -77,7 +77,7 @@ export const OptionCard: React.FC<OptionCardProps> = ({
             {rightValue}
           </div>
           {rightSubValue && (
-            <div className="text-[11px] font-num text-[#8A8A8E] whitespace-nowrap mt-0.5">
+            <div className="text-[12px] font-num text-[#8A8A8E] whitespace-nowrap mt-0.5">
               {rightSubValue}
             </div>
           )}

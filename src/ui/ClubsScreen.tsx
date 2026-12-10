@@ -12,7 +12,6 @@ import {
   Shield,
   Trophy,
   Users,
-  X,
 } from 'lucide-react';
 import { soundEngine } from '../audio/soundEngine';
 import { getTableSkin } from '../data/skins';
@@ -27,7 +26,7 @@ import {
 import { PoolVariant } from '../modes/types';
 import { useGameStore } from '../store/useGameStore';
 import { useProgressionStore } from '../store/useProgressionStore';
-import { Button, Card, Chip, NavRail, TopBar } from './components';
+import { Button, Card, Chip, Modal, NavRail, TopBar } from './components';
 
 const EMBLEM_OPTIONS: Array<{
   id: ClubEmblemId;
@@ -137,10 +136,10 @@ export const ClubsScreen: React.FC = () => {
   const showDirectory = !activeClub || browsing;
 
   return (
-    <div className="h-dvh w-screen bg-[#F2F2F4] flex safe-area-landscape gap-3 overflow-hidden">
+    <div className="h-dvh w-screen bg-[#F2F2F4] flex safe-area-landscape gap-2 overflow-hidden">
       <NavRail activeTab="home" />
 
-      <div className="flex-1 min-w-0 h-full flex flex-col gap-2.5 h-compact:gap-2 overflow-hidden">
+      <div className="flex-1 min-w-0 h-full flex flex-col gap-2 overflow-hidden">
         <TopBar
           title="Pool clubs"
           leftMode="back"
@@ -155,7 +154,7 @@ export const ClubsScreen: React.FC = () => {
           rightContent={
             <div className="flex items-center gap-2">
               {notice && (
-                <Chip variant="accent" className="py-1.5 px-3">
+                <Chip variant="accent" className="py-1.5 px-2.5 hidden sm:inline-flex">
                   {notice}
                 </Chip>
               )}
@@ -165,27 +164,14 @@ export const ClubsScreen: React.FC = () => {
                   soundEngine.playUiTap();
                   setCreateOpen(true);
                 }}
-                className="press-feedback min-h-[38px] px-3 rounded-full bg-white border border-[#ECECEE] text-[12px] font-semibold text-[#111111] inline-flex items-center gap-1.5 cursor-pointer"
+                className="press-feedback hit-expand min-h-[38px] px-3 rounded-full bg-white border border-[#ECECEE] text-[12px] font-semibold text-[#111111] inline-flex items-center gap-1.5 cursor-pointer"
               >
                 <Plus className="w-3.5 h-3.5 text-[#F05A1A]" strokeWidth={2} />
                 Create club
               </button>
-              {activeClub && !browsing && (
-                <button
-                  type="button"
-                  onClick={() => {
-                    soundEngine.playUiTap();
-                    setBrowsing(true);
-                  }}
-                  className="press-feedback min-h-[38px] px-3 rounded-full bg-[#111111] text-white text-[12px] font-semibold inline-flex items-center gap-1.5 cursor-pointer"
-                >
-                  <Users className="w-3.5 h-3.5" strokeWidth={1.75} />
-                  Switch
-                </button>
-              )}
-              <Chip variant="neutral" className="py-2 px-3 rounded-full bg-white border border-[#ECECEE]">
-                <Coins className="w-4 h-4 text-[#F05A1A]" strokeWidth={1.75} />
-                <span className="font-num font-semibold text-[13px]">{prog.coins}</span>
+              <Chip variant="neutral" className="py-1.5 px-2.5 rounded-full bg-white border border-[#ECECEE]">
+                <Coins className="w-3.5 h-3.5 text-[#F05A1A]" strokeWidth={1.75} />
+                <span className="font-num font-semibold text-[12px]">{prog.coins}</span>
               </Chip>
             </div>
           }
@@ -220,7 +206,7 @@ export const ClubsScreen: React.FC = () => {
                       />
                       <div className="min-w-0">
                         <div className="flex items-center gap-1.5">
-                          <span className="text-[11px] font-bold font-num text-[#F05A1A]">
+                          <span className="text-[12px] font-bold font-num text-[#F05A1A]">
                             [{club.tag}]
                           </span>
                           <span className="text-[13px] font-semibold truncate">
@@ -228,7 +214,7 @@ export const ClubsScreen: React.FC = () => {
                           </span>
                         </div>
                         <div
-                          className={`text-[11px] truncate ${
+                          className={`text-[12px] truncate ${
                             selected ? 'text-white/70' : 'text-[#8A8A8E]'
                           }`}
                         >
@@ -242,7 +228,7 @@ export const ClubsScreen: React.FC = () => {
                       <Chip variant="accent">Joined</Chip>
                     ) : (
                       <span
-                        className={`text-[11px] font-num font-semibold shrink-0 ${
+                        className={`text-[12px] font-num font-semibold shrink-0 ${
                           selected ? 'text-white/80' : 'text-[#8A8A8E]'
                         }`}
                       >
@@ -261,10 +247,10 @@ export const ClubsScreen: React.FC = () => {
                     <ClubEmblemBadge emblem={browseClub.emblem} accent={browseClub.accentColor} />
                     <div className="min-w-0">
                       <div className="flex items-center gap-2">
-                        <span className="px-2 py-0.5 rounded-full bg-white/12 text-[11px] font-num font-bold">
+                        <span className="px-2 py-0.5 rounded-full bg-white/12 text-[12px] font-num font-bold">
                           {browseClub.tag}
                         </span>
-                        <span className="text-[11px] text-white/70">
+                        <span className="text-[12px] text-white/70">
                           {browseClub.preferredVariant === 'nineBall' ? '9-Ball focus' : '8-Ball focus'}
                         </span>
                       </div>
@@ -274,7 +260,7 @@ export const ClubsScreen: React.FC = () => {
                     </div>
                   </div>
                   <div className="text-right shrink-0">
-                    <div className="text-[10px] text-white/60">Club home table</div>
+                    <div className="text-[12px] text-white/60">Club home table</div>
                     <div className="text-[12px] font-semibold">
                       {getTableSkin(browseClub.tableSkinId).name}
                     </div>
@@ -283,7 +269,7 @@ export const ClubsScreen: React.FC = () => {
 
                 <p className="text-[12px] text-white/80 leading-snug">{browseClub.motto}</p>
 
-                <div className="grid grid-cols-3 gap-2 pt-1 border-t border-white/10 text-[11px]">
+                <div className="grid grid-cols-3 gap-2 pt-1 border-t border-white/10 text-[12px]">
                   <div>
                     <div className="text-white/60">Captain</div>
                     <div className="font-semibold truncate">{browseClub.captainName}</div>
@@ -313,7 +299,7 @@ export const ClubsScreen: React.FC = () => {
                     >
                       <div className="flex items-center gap-2 min-w-0">
                         <span className="font-semibold text-[#111111] truncate">{m.name}</span>
-                        <span className="text-[10px] px-2 py-0.5 rounded-full bg-[#F4F4F6] text-[#8A8A8E]">
+                        <span className="text-[12px] px-2 py-0.5 rounded-full bg-[#F4F4F6] text-[#8A8A8E]">
                           {m.role}
                         </span>
                       </div>
@@ -367,10 +353,10 @@ export const ClubsScreen: React.FC = () => {
                     />
                     <div className="min-w-0">
                       <div className="flex items-center gap-1.5">
-                        <span className="px-2 py-0.5 rounded-full bg-[#F05A1A] text-white text-[10px] font-bold font-num">
+                        <span className="px-2 py-0.5 rounded-full bg-[#F05A1A] text-white text-[12px] font-bold font-num">
                           {activeClub.tag}
                         </span>
-                        <span className="text-[11px] text-white/70 truncate">
+                        <span className="text-[12px] text-white/70 truncate">
                           Your XP: <strong className="text-white font-num">{clubsProg.clubXp}</strong>
                         </span>
                       </div>
@@ -378,23 +364,36 @@ export const ClubsScreen: React.FC = () => {
                     </div>
                   </div>
 
-                  <button
-                    type="button"
-                    onClick={() => {
-                      soundEngine.playUiTap();
-                      prog.leaveClub();
-                      setBrowsing(true);
-                    }}
-                    aria-label="Leave club"
-                    className="press-feedback w-9 h-9 rounded-full bg-white/10 hover:bg-white/20 flex items-center justify-center text-white/80 cursor-pointer shrink-0"
-                    title="Leave club"
-                  >
-                    <LogOut className="w-4 h-4" strokeWidth={1.75} />
-                  </button>
+                  <div className="flex items-center gap-2 shrink-0">
+                    <button
+                      type="button"
+                      onClick={() => {
+                        soundEngine.playUiTap();
+                        setBrowsing(true);
+                      }}
+                      className="press-feedback hit-expand min-h-[38px] px-2.5 rounded-full bg-white/12 hover:bg-white/20 text-white text-[12px] font-semibold inline-flex items-center gap-1.5 cursor-pointer"
+                    >
+                      <Users className="w-3.5 h-3.5" strokeWidth={1.75} />
+                      Switch
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        soundEngine.playUiTap();
+                        prog.leaveClub();
+                        setBrowsing(true);
+                      }}
+                      aria-label="Leave club"
+                      className="press-feedback w-11 h-11 rounded-full bg-white/10 hover:bg-white/20 flex items-center justify-center text-white/80 cursor-pointer shrink-0"
+                      title="Leave club"
+                    >
+                      <LogOut className="w-4 h-4" strokeWidth={1.75} />
+                    </button>
+                  </div>
                 </div>
 
                 <div className="flex items-center justify-between gap-2 pt-1 border-t border-white/10">
-                  <div className="text-[11px] text-white/75 truncate">
+                  <div className="text-[12px] text-white/75 truncate">
                     {activeClub.preferredVariant === 'nineBall' ? '9-Ball' : '8-Ball'} ·{' '}
                     {getTableSkin(activeClub.tableSkinId).name}
                   </div>
@@ -405,7 +404,7 @@ export const ClubsScreen: React.FC = () => {
                       soundEngine.playUiTap();
                       startClubMatch();
                     }}
-                    className="min-h-[36px] px-3.5 py-1.5 text-[12px] shrink-0"
+                    className="min-h-[44px] px-3.5 text-[12px] shrink-0"
                   >
                     Spar vs Captain
                   </Button>
@@ -450,20 +449,20 @@ export const ClubsScreen: React.FC = () => {
                           <span className="text-[12px] font-semibold text-[#111111] truncate">
                             {tier.name}
                           </span>
-                          <span className="text-[10px] font-num text-[#8A8A8E] shrink-0">
+                          <span className="text-[12px] font-num text-[#8A8A8E] shrink-0">
                             {tier.xpRequired} XP
                           </span>
                         </div>
 
-                        <div className="text-[11px] font-num text-[#8A8A8E] truncate">
+                        <div className="text-[12px] font-num text-[#8A8A8E] truncate">
                           +{tier.coins} coins
                           {tier.spinTokens > 0 ? ` · +${tier.spinTokens} spin` : ''}
                           {tier.boostPacks > 0 ? ` · +${tier.boostPacks} 2x` : ''}
                         </div>
 
                         {claimed ? (
-                          <div className="min-h-[28px] px-2 rounded-full bg-[#ECECEE] text-[#8A8A8E] text-[10px] font-semibold inline-flex items-center justify-center gap-1">
-                            <Check className="w-3 h-3" strokeWidth={2} />
+                          <div className="min-h-[38px] px-2 rounded-full bg-[#ECECEE] text-[#8A8A8E] text-[12px] font-semibold inline-flex items-center justify-center gap-1">
+                            <Check className="w-3.5 h-3.5" strokeWidth={2} />
                             Claimed
                           </div>
                         ) : unlocked ? (
@@ -476,12 +475,12 @@ export const ClubsScreen: React.FC = () => {
                                 flashNotice(`Opened ${tier.name}!`);
                               }
                             }}
-                            className="press-feedback min-h-[28px] px-2 rounded-full bg-[#F05A1A] text-white text-[11px] font-semibold cursor-pointer"
+                            className="press-feedback hit-expand min-h-[38px] px-2 rounded-full bg-[#F05A1A] text-white text-[12px] font-semibold cursor-pointer"
                           >
                             Open chest
                           </button>
                         ) : (
-                          <div className="min-h-[28px] px-2 rounded-full bg-[#F4F4F6] text-[#8A8A8E] text-[10px] font-medium inline-flex items-center justify-center">
+                          <div className="min-h-[38px] px-2 rounded-full bg-[#F4F4F6] text-[#8A8A8E] text-[12px] font-medium inline-flex items-center justify-center">
                             Need {tier.xpRequired - totalClubXp} XP
                           </div>
                         )}
@@ -494,7 +493,7 @@ export const ClubsScreen: React.FC = () => {
 
             {/* Right Column: Daily Bounties / Roster Tabs */}
             <Card padding="none" className="col-span-6 h-full min-h-0 flex flex-col overflow-hidden">
-              <div className="px-3.5 py-2.5 border-b border-[#ECECEE] flex items-center justify-between gap-2 shrink-0">
+              <div className="px-3 py-2 border-b border-[#ECECEE] flex items-center justify-between gap-2 shrink-0">
                 <div className="flex items-center gap-1 p-1 rounded-full bg-[#F4F4F6]">
                   <button
                     type="button"
@@ -502,7 +501,7 @@ export const ClubsScreen: React.FC = () => {
                       soundEngine.playUiTap();
                       setRightTab('bounties');
                     }}
-                    className={`min-h-[32px] px-3 rounded-full text-[12px] font-semibold cursor-pointer transition-colors ${
+                    className={`hit-expand min-h-[36px] px-3 rounded-full text-[12px] font-semibold cursor-pointer transition-colors ${
                       rightTab === 'bounties'
                         ? 'bg-[#111111] text-white'
                         : 'text-[#8A8A8E] hover:text-[#111111]'
@@ -516,17 +515,19 @@ export const ClubsScreen: React.FC = () => {
                       soundEngine.playUiTap();
                       setRightTab('roster');
                     }}
-                    className={`min-h-[32px] px-3 rounded-full text-[12px] font-semibold cursor-pointer transition-colors ${
+                    className={`hit-expand min-h-[36px] px-3 rounded-full text-[12px] font-semibold cursor-pointer transition-colors ${
                       rightTab === 'roster'
                         ? 'bg-[#111111] text-white'
                         : 'text-[#8A8A8E] hover:text-[#111111]'
                     }`}
                   >
-                    Club roster ({roster.length})
+                    Roster ({roster.length})
                   </button>
                 </div>
 
-                <span className="text-[11px] text-[#8A8A8E]">Updates every match</span>
+                <span className="text-[12px] text-[#8A8A8E] hidden lg:inline">
+                  Updates every match
+                </span>
               </div>
 
               <div className="flex-1 min-h-0 overflow-y-auto custom-scroll p-3 space-y-2">
@@ -555,7 +556,7 @@ export const ClubsScreen: React.FC = () => {
                               <div className="text-[13px] font-semibold text-[#111111]">
                                 {b.title}
                               </div>
-                              <div className="text-[11px] text-[#8A8A8E]">{b.description}</div>
+                              <div className="text-[12px] text-[#8A8A8E]">{b.description}</div>
                             </div>
 
                             {claimed ? (
@@ -570,12 +571,12 @@ export const ClubsScreen: React.FC = () => {
                                     flashNotice(`+${b.rewardCoins} coins · +${b.rewardXp} XP`);
                                   }
                                 }}
-                                className="press-feedback min-h-[30px] px-3 rounded-full bg-[#F05A1A] text-white text-[11px] font-semibold cursor-pointer shrink-0"
+                                className="press-feedback hit-expand min-h-[38px] px-3 rounded-full bg-[#F05A1A] text-white text-[12px] font-semibold cursor-pointer shrink-0"
                               >
                                 Claim
                               </button>
                             ) : (
-                              <span className="text-[11px] font-num font-semibold text-[#111111] shrink-0">
+                              <span className="text-[12px] font-num font-semibold text-[#111111] shrink-0">
                                 {clamped}/{b.target}
                               </span>
                             )}
@@ -588,7 +589,7 @@ export const ClubsScreen: React.FC = () => {
                                 style={{ width: `${pct}%` }}
                               />
                             </div>
-                            <div className="text-[10px] font-num text-[#8A8A8E]">
+                            <div className="text-[12px] font-num text-[#8A8A8E]">
                               Reward: +{b.rewardCoins} coins · +{b.rewardXp} club XP
                             </div>
                           </div>
@@ -605,14 +606,14 @@ export const ClubsScreen: React.FC = () => {
                         }`}
                       >
                         <div className="flex items-center gap-2.5 min-w-0">
-                          <span className="w-6 h-6 rounded-full bg-white border border-[#ECECEE] text-[11px] font-num font-bold text-[#111111] flex items-center justify-center shrink-0">
+                          <span className="w-6 h-6 rounded-full bg-white border border-[#ECECEE] text-[12px] font-num font-bold text-[#111111] flex items-center justify-center shrink-0">
                             {idx + 1}
                           </span>
                           <div className="min-w-0">
                             <div className="text-[13px] font-semibold text-[#111111] truncate">
                               {member.name}
                             </div>
-                            <div className="text-[10px] text-[#8A8A8E]">
+                            <div className="text-[12px] text-[#8A8A8E]">
                               {member.role} · {member.wins} wins
                             </div>
                           </div>
@@ -629,133 +630,126 @@ export const ClubsScreen: React.FC = () => {
       </div>
 
       {/* Create Club Modal */}
-      {createOpen && (
-        <div className="fixed inset-0 z-50 bg-black/45 flex items-center justify-center p-4">
-          <form
-            onSubmit={handleCreateClub}
-            className="w-full max-w-lg rounded-[20px] bg-white border border-[#ECECEE] p-4 space-y-3 animate-card-enter"
-          >
-            <div className="flex items-center justify-between">
-              <h2 className="text-[17px] font-semibold text-[#111111]">Create a pool club</h2>
-              <button
-                type="button"
-                onClick={() => setCreateOpen(false)}
-                className="w-8 h-8 rounded-full bg-[#F4F4F6] flex items-center justify-center text-[#111111] cursor-pointer"
-              >
-                <X className="w-4 h-4" strokeWidth={1.75} />
-              </button>
+      <Modal
+        open={createOpen}
+        onClose={() => setCreateOpen(false)}
+        title="Create a pool club"
+        maxWidthClass="max-w-lg"
+        footer={
+          <div className="flex items-center justify-end gap-2">
+            <Button variant="secondary" type="button" onClick={() => setCreateOpen(false)}>
+              Cancel
+            </Button>
+            <Button variant="primary" type="submit" form="create-club-form">
+              Create & join
+            </Button>
+          </div>
+        }
+      >
+        <form id="create-club-form" onSubmit={handleCreateClub} className="grid grid-cols-12 gap-2.5">
+          <div className="col-span-8">
+            <label className="text-[12px] font-medium text-[#8A8A8E] block mb-1">
+              Club name
+            </label>
+            <input
+              type="text"
+              maxLength={28}
+              value={newName}
+              onChange={(e) => setNewName(e.target.value)}
+              placeholder="Apex Billiards"
+              className="w-full min-h-[44px] px-3 rounded-[12px] bg-[#F4F4F6] border border-[#ECECEE] text-[13px] text-[#111111] focus:outline-none focus:border-[#111111]"
+            />
+          </div>
+
+          <div className="col-span-4">
+            <label className="text-[12px] font-medium text-[#8A8A8E] block mb-1">
+              Tag (2–4)
+            </label>
+            <input
+              type="text"
+              maxLength={4}
+              value={newTag}
+              onChange={(e) => setNewTag(e.target.value.toUpperCase())}
+              placeholder="APX"
+              className="w-full min-h-[44px] px-3 rounded-[12px] bg-[#F4F4F6] border border-[#ECECEE] text-[13px] font-num uppercase text-[#111111] focus:outline-none focus:border-[#111111]"
+            />
+          </div>
+
+          <div className="col-span-12">
+            <label className="text-[12px] font-medium text-[#8A8A8E] block mb-1">
+              Club motto
+            </label>
+            <input
+              type="text"
+              maxLength={72}
+              value={newMotto}
+              onChange={(e) => setNewMotto(e.target.value)}
+              placeholder="Clean runs, smart safeties, daily frames."
+              className="w-full min-h-[44px] px-3 rounded-[12px] bg-[#F4F4F6] border border-[#ECECEE] text-[13px] text-[#111111] focus:outline-none focus:border-[#111111]"
+            />
+          </div>
+
+          <div className="col-span-6">
+            <label className="text-[12px] font-medium text-[#8A8A8E] block mb-1">Emblem</label>
+            <div className="flex items-center gap-2 flex-wrap">
+              {EMBLEM_OPTIONS.map(({ id, Icon }) => (
+                <button
+                  key={id}
+                  type="button"
+                  onClick={() => setNewEmblem(id)}
+                  className={`w-11 h-11 rounded-[12px] flex items-center justify-center cursor-pointer border ${
+                    newEmblem === id
+                      ? 'bg-[#111111] text-white border-[#111111]'
+                      : 'bg-[#F4F4F6] text-[#8A8A8E] border-[#ECECEE]'
+                  }`}
+                >
+                  <Icon className="w-4 h-4" strokeWidth={1.75} />
+                </button>
+              ))}
             </div>
+          </div>
 
-            <div className="grid grid-cols-12 gap-2.5">
-              <div className="col-span-8">
-                <label className="text-[11px] font-medium text-[#8A8A8E] block mb-1">
-                  Club name
-                </label>
-                <input
-                  type="text"
-                  maxLength={28}
-                  value={newName}
-                  onChange={(e) => setNewName(e.target.value)}
-                  placeholder="Apex Billiards"
-                  className="w-full h-9 px-3 rounded-[12px] bg-[#F4F4F6] border border-[#ECECEE] text-[13px] text-[#111111] focus:outline-none focus:border-[#111111]"
-                />
-              </div>
-
-              <div className="col-span-4">
-                <label className="text-[11px] font-medium text-[#8A8A8E] block mb-1">
-                  Tag (2–4)
-                </label>
-                <input
-                  type="text"
-                  maxLength={4}
-                  value={newTag}
-                  onChange={(e) => setNewTag(e.target.value.toUpperCase())}
-                  placeholder="APX"
-                  className="w-full h-9 px-3 rounded-[12px] bg-[#F4F4F6] border border-[#ECECEE] text-[13px] font-num uppercase text-[#111111] focus:outline-none focus:border-[#111111]"
-                />
-              </div>
-
-              <div className="col-span-12">
-                <label className="text-[11px] font-medium text-[#8A8A8E] block mb-1">
-                  Club motto
-                </label>
-                <input
-                  type="text"
-                  maxLength={72}
-                  value={newMotto}
-                  onChange={(e) => setNewMotto(e.target.value)}
-                  placeholder="Clean runs, smart safeties, daily frames."
-                  className="w-full h-9 px-3 rounded-[12px] bg-[#F4F4F6] border border-[#ECECEE] text-[13px] text-[#111111] focus:outline-none focus:border-[#111111]"
-                />
-              </div>
-
-              <div className="col-span-6">
-                <label className="text-[11px] font-medium text-[#8A8A8E] block mb-1">Emblem</label>
-                <div className="flex items-center gap-1.5">
-                  {EMBLEM_OPTIONS.map(({ id, Icon }) => (
-                    <button
-                      key={id}
-                      type="button"
-                      onClick={() => setNewEmblem(id)}
-                      className={`w-9 h-9 rounded-[10px] flex items-center justify-center cursor-pointer border ${
-                        newEmblem === id
-                          ? 'bg-[#111111] text-white border-[#111111]'
-                          : 'bg-[#F4F4F6] text-[#8A8A8E] border-[#ECECEE]'
-                      }`}
-                    >
-                      <Icon className="w-4 h-4" strokeWidth={1.75} />
-                    </button>
-                  ))}
-                </div>
-              </div>
-
-              <div className="col-span-6">
-                <label className="text-[11px] font-medium text-[#8A8A8E] block mb-1">
-                  Badge color & table format
-                </label>
-                <div className="flex items-center justify-between gap-2">
-                  <div className="flex items-center gap-1.5">
-                    {ACCENT_SWATCHES.map((hex) => (
-                      <button
-                        key={hex}
-                        type="button"
-                        onClick={() => setNewAccent(hex)}
-                        className={`w-6 h-6 rounded-full cursor-pointer border-2 ${
-                          newAccent === hex ? 'border-[#111111] scale-110' : 'border-white'
-                        }`}
-                        style={{ backgroundColor: hex }}
-                      />
-                    ))}
-                  </div>
-                  <div className="flex items-center gap-1 p-0.5 rounded-full bg-[#F4F4F6]">
-                    {(['eightBall', 'nineBall'] as PoolVariant[]).map((v) => (
-                      <button
-                        key={v}
-                        type="button"
-                        onClick={() => setNewVariant(v)}
-                        className={`px-2.5 py-1 rounded-full text-[11px] font-semibold cursor-pointer ${
-                          newVariant === v ? 'bg-[#111111] text-white' : 'text-[#8A8A8E]'
-                        }`}
-                      >
-                        {v === 'eightBall' ? '8-Ball' : '9-Ball'}
-                      </button>
-                    ))}
-                  </div>
-                </div>
+          <div className="col-span-6 space-y-2">
+            <div>
+              <label className="text-[12px] font-medium text-[#8A8A8E] block mb-1">
+                Badge color
+              </label>
+              <div className="flex items-center gap-2.5 flex-wrap">
+                {ACCENT_SWATCHES.map((hex) => (
+                  <button
+                    key={hex}
+                    type="button"
+                    onClick={() => setNewAccent(hex)}
+                    className={`hit-expand w-8 h-8 rounded-full cursor-pointer border-2 ${
+                      newAccent === hex ? 'border-[#111111] scale-110' : 'border-white'
+                    }`}
+                    style={{ backgroundColor: hex }}
+                  />
+                ))}
               </div>
             </div>
-
-            <div className="flex items-center justify-end gap-2 pt-1">
-              <Button variant="secondary" type="button" onClick={() => setCreateOpen(false)}>
-                Cancel
-              </Button>
-              <Button variant="primary" type="submit">
-                Create & join
-              </Button>
+            <div>
+              <label className="text-[12px] font-medium text-[#8A8A8E] block mb-1">
+                Format
+              </label>
+              <div className="inline-flex items-center gap-1 p-1 rounded-full bg-[#F4F4F6]">
+                {(['eightBall', 'nineBall'] as PoolVariant[]).map((v) => (
+                  <button
+                    key={v}
+                    type="button"
+                    onClick={() => setNewVariant(v)}
+                    className={`hit-expand min-h-[36px] px-3 rounded-full text-[12px] font-semibold cursor-pointer ${
+                      newVariant === v ? 'bg-[#111111] text-white' : 'text-[#8A8A8E]'
+                    }`}
+                  >
+                    {v === 'eightBall' ? '8-Ball' : '9-Ball'}
+                  </button>
+                ))}
+              </div>
             </div>
-          </form>
-        </div>
-      )}
+          </div>
+        </form>
+      </Modal>
     </div>
   );
 };

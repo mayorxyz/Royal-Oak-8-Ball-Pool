@@ -32,23 +32,23 @@ export const TournamentTrophyScreen: React.FC = () => {
         }}
       />
 
-      <div className="relative z-10 max-w-xl w-full rounded-[26px] bg-[#111111]/75 backdrop-blur-md border border-white/15 p-6 text-center space-y-4 shadow-card animate-card-enter">
-        <div className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-white/12 text-[11px] font-semibold uppercase tracking-wider text-white/90">
+      <div className="relative z-10 max-w-xl w-full max-h-[calc(100dvh-20px)] overflow-y-auto custom-scroll rounded-[24px] bg-[#111111]/75 backdrop-blur-md border border-white/15 p-[clamp(14px,3dvh,24px)] text-center space-y-[clamp(8px,2dvh,14px)] shadow-card animate-card-enter">
+        <div className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-white/12 text-[12px] font-semibold uppercase tracking-wider text-white/90">
           <Sparkles className="w-3.5 h-3.5 text-[#F05A1A]" strokeWidth={2} />
           {tourn.theme.city} · Tournament Champion
         </div>
 
-        <div className="flex justify-center py-1">
+        <div className="flex justify-center">
           <TournamentTrophySvg
             motif={tourn.theme.trophyPalette.motif}
             primary={tourn.theme.trophyPalette.primary}
             secondary={tourn.theme.trophyPalette.secondary}
-            size={132}
+            size={92}
           />
         </div>
 
         <div className="space-y-1">
-          <h1 className="text-[26px] h-compact:text-[22px] font-bold tracking-tight leading-tight">
+          <h1 className="text-[clamp(20px,3.2dvw,26px)] font-bold tracking-tight leading-tight">
             {tourn.theme.trophyName}
           </h1>
           <p className="text-[13px] text-white/80">
@@ -57,24 +57,24 @@ export const TournamentTrophyScreen: React.FC = () => {
         </div>
 
         <div className="grid grid-cols-2 gap-2.5 max-w-md mx-auto">
-          <div className="rounded-[14px] bg-white/10 border border-white/10 p-3">
-            <div className="text-[11px] text-white/70">Champion Prize</div>
-            <div className="text-[22px] font-bold font-num text-[#FACC15] inline-flex items-center gap-1 mt-0.5">
+          <div className="rounded-[14px] bg-white/10 border border-white/10 p-2.5">
+            <div className="text-[12px] text-white/70">Champion Prize</div>
+            <div className="text-[clamp(18px,2.5dvw,22px)] font-bold font-num text-[#FACC15] inline-flex items-center gap-1 mt-0.5">
               <Coins className="w-4 h-4" strokeWidth={1.85} />
               +{resultSummary.prizeCoins.toLocaleString()}
             </div>
           </div>
 
-          <div className="rounded-[14px] bg-white/10 border border-white/10 p-3">
-            <div className="text-[11px] text-white/70">New Bankroll</div>
-            <div className="text-[22px] font-bold font-num text-white mt-0.5">
+          <div className="rounded-[14px] bg-white/10 border border-white/10 p-2.5">
+            <div className="text-[12px] text-white/70">New Bankroll</div>
+            <div className="text-[clamp(18px,2.5dvw,22px)] font-bold font-num text-white mt-0.5">
               {coins.toLocaleString()}
             </div>
           </div>
         </div>
 
         {resultSummary.unlockedNextTournamentName && (
-          <div className="rounded-[14px] bg-[#F05A1A]/20 border border-[#F05A1A]/50 px-3.5 py-2 text-[12.5px] font-semibold text-white inline-flex items-center gap-2">
+          <div className="rounded-[14px] bg-[#F05A1A]/20 border border-[#F05A1A]/50 px-3.5 py-2 text-[12px] font-semibold text-white inline-flex items-center gap-2">
             <Award className="w-4 h-4 text-[#F05A1A] shrink-0" strokeWidth={2} />
             Unlocked Next Stop: {resultSummary.unlockedNextTournamentName}!
           </div>

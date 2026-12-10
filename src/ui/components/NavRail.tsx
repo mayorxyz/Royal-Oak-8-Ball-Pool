@@ -18,7 +18,7 @@ const ITEMS: {
   { id: 'home', label: 'Home', icon: Home },
   { id: 'play', label: 'Play', icon: Play },
   { id: 'stats', label: 'Stats', icon: BarChart3 },
-  { id: 'profile', label: 'Profile', icon: User },
+  { id: 'profile', label: 'More', icon: User },
 ];
 
 export const NavRail: React.FC<NavRailProps> = ({ activeTab, onSelect }) => {
@@ -39,9 +39,9 @@ export const NavRail: React.FC<NavRailProps> = ({ activeTab, onSelect }) => {
   return (
     <aside
       aria-label="Primary navigation"
-      className="w-[72px] shrink-0 h-full flex flex-col justify-center py-1"
+      className="z-20 w-[clamp(56px,8.5dvw,66px)] shrink-0 h-full flex flex-col justify-center py-0.5"
     >
-      <nav className="w-[72px] max-h-full bg-[#111111] rounded-[28px] p-1.5 flex flex-col items-center justify-between gap-1 h-compact:gap-0.5 shadow-soft">
+      <nav className="w-full max-h-full bg-[#111111] rounded-[24px] p-1.5 flex flex-col items-center justify-between gap-2 shadow-soft">
         {ITEMS.map((item) => {
           const Icon = item.icon;
           const active = activeTab === item.id;
@@ -50,13 +50,13 @@ export const NavRail: React.FC<NavRailProps> = ({ activeTab, onSelect }) => {
               key={item.id}
               type="button"
               onClick={() => handleSelect(item.id)}
-              className={`press-feedback w-full min-h-[54px] h-compact:min-h-[48px] rounded-[22px] flex flex-col items-center justify-center gap-1 cursor-pointer transition-colors ${
+              className={`press-feedback w-full min-h-[44px] h-[clamp(44px,12dvh,56px)] rounded-[18px] flex flex-col items-center justify-center gap-0.5 cursor-pointer transition-colors ${
                 active
-                  ? 'bg-white/12 text-white'
+                  ? 'bg-white/14 text-white'
                   : 'text-[#8A8A8E] hover:text-white/85'
               }`}
             >
-              <Icon className="w-5 h-5" strokeWidth={1.85} />
+              <Icon className="w-4 h-4 sm:w-5 sm:h-5" strokeWidth={1.85} />
               <span className="text-[11px] font-medium leading-none whitespace-nowrap">
                 {item.label}
               </span>

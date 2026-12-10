@@ -33,8 +33,8 @@ const CanvasPreviewBox: React.FC<CanvasBoxProps> = ({
 
       // Size the backing store for the rendered CSS width, not just the
       // preview's logical dimensions, so wide previews stay crisp on HiDPI screens.
-      const dpr = Math.max(2, getSafeDpr());
-      const pixelScale = Math.min(6, Math.max(2, (width / logicalWidth) * dpr));
+      const dpr = getSafeDpr();
+      const pixelScale = Math.min(4, Math.max(1.5, (width / logicalWidth) * dpr));
       canvas.width = Math.round(logicalWidth * pixelScale);
       canvas.height = Math.round(logicalHeight * pixelScale);
       const ctx = canvas.getContext('2d');
@@ -42,7 +42,7 @@ const CanvasPreviewBox: React.FC<CanvasBoxProps> = ({
 
       ctx.setTransform(pixelScale, 0, 0, pixelScale, 0, 0);
       ctx.clearRect(0, 0, logicalWidth, logicalHeight);
-      draw(ctx, logicalWidth, logicalHeight, Math.min(3, pixelScale));
+      draw(ctx, logicalWidth, logicalHeight, Math.min(2, pixelScale));
     };
 
     const observer = new ResizeObserver(render);

@@ -57,18 +57,18 @@ export const WalletHistoryScreen: React.FC = () => {
         />
 
         <div className="flex-1 min-h-0 grid grid-cols-12 gap-3 overflow-hidden">
-          <div className="col-span-4 flex flex-col gap-2.5">
+          <div className="col-span-4 h-full min-h-0 overflow-y-auto custom-scroll pr-0.5 flex flex-col gap-2">
             <Card padding="sm" className="space-y-1">
-              <div className="text-[11px] text-[#8A8A8E]">Current balance</div>
-              <div className="text-[28px] font-bold font-num text-[#111111]">{coins}</div>
+              <div className="text-[12px] text-[#8A8A8E]">Current balance</div>
+              <div className="text-[clamp(20px,3.2dvw,28px)] font-bold font-num text-[#111111]">{coins}</div>
             </Card>
             <Card padding="sm" className="space-y-1">
-              <div className="text-[11px] text-[#8A8A8E]">Daily streak</div>
-              <div className="text-[24px] font-bold font-num text-[#F05A1A]">{dailyStreak}d</div>
+              <div className="text-[12px] text-[#8A8A8E]">Daily streak</div>
+              <div className="text-[clamp(18px,2.8dvw,24px)] font-bold font-num text-[#F05A1A]">{dailyStreak}d</div>
             </Card>
             <Card padding="sm" className="space-y-1">
-              <div className="text-[11px] text-[#8A8A8E]">Practice cap today</div>
-              <div className="text-[24px] font-bold font-num text-[#111111]">
+              <div className="text-[12px] text-[#8A8A8E]">Practice cap today</div>
+              <div className="text-[clamp(18px,2.8dvw,24px)] font-bold font-num text-[#111111]">
                 {practiceRemaining}/{ECONOMY_CONFIG.practiceDailyCap}
               </div>
             </Card>
@@ -120,7 +120,7 @@ export const WalletHistoryScreen: React.FC = () => {
                           <div className="text-[13px] font-medium text-[#111111] truncate">
                             {tx.reason}
                           </div>
-                          <div className="text-[11px] text-[#8A8A8E]">
+                          <div className="text-[12px] text-[#8A8A8E]">
                             {TYPE_LABELS[tx.type]} · {formatTimestamp(tx.timestamp)}
                           </div>
                         </div>

@@ -50,7 +50,7 @@ export function hashString(value: string): number {
 
 export function getSafeDpr(dpr?: number): number {
   const raw = dpr ?? (typeof window !== 'undefined' ? window.devicePixelRatio || 1 : 1);
-  return Math.max(1, Math.min(3, raw));
+  return Math.max(1, Math.min(2, raw));
 }
 
 function createCanvas(
