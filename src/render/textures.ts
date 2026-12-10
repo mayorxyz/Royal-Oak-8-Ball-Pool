@@ -505,33 +505,6 @@ export function getCueSprite(rawSkin: CueSkin, dpr?: number): HTMLCanvasElement 
 const tableSpriteCache = new Map<string, HTMLCanvasElement>();
 const miniTableSpriteCache = new Map<string, HTMLCanvasElement>();
 
-function drawPocketNetOverlay(
-  ctx: CanvasRenderingContext2D,
-  cx: number,
-  cy: number,
-  r: number
-): void {
-  ctx.save();
-  ctx.beginPath();
-  ctx.arc(cx, cy, r, 0, Math.PI * 2);
-  ctx.clip();
-  ctx.strokeStyle = 'rgba(255, 255, 255, 0.25)';
-  ctx.lineWidth = Math.max(0.6, r * 0.08);
-  const step = Math.max(2, r * 0.36);
-  for (let k = -r; k <= r; k += step) {
-    ctx.beginPath();
-    ctx.moveTo(cx + k, cy - r);
-    ctx.lineTo(cx + k, cy + r);
-    ctx.stroke();
-
-    ctx.beginPath();
-    ctx.moveTo(cx - r, cy + k);
-    ctx.lineTo(cx + r, cy + k);
-    ctx.stroke();
-  }
-  ctx.restore();
-}
-
 export function getFullTableSprite(
   rawSkin: TableClothSkin | WorldTableSkin,
   dpr?: number
@@ -647,24 +620,7 @@ export function getFullTableSprite(
   ctx.stroke();
   ctx.restore();
 
-  // 2. Pocket trim castings
-  ctx.save();
-  for (const p of POCKETS) {
-    ctx.beginPath();
-    if (p.isCorner) {
-      const cx = p.x < 0 ? -16 : TABLE_WIDTH + 16;
-      const cy = p.y < 0 ? -16 : TABLE_HEIGHT + 16;
-      ctx.arc(cx, cy, 34, 0, Math.PI * 2);
-    } else {
-      const cy = p.y < 0 ? -22 : TABLE_HEIGHT + 22;
-      ctx.arc(p.x, cy, 29, 0, Math.PI * 2);
-    }
-    ctx.fillStyle = skin.railTrim;
-    ctx.fill();
-  }
-  ctx.restore();
-
-  // 3. Felt playfield base + edge vignette + fine felt noise grain
+  // 2. Felt playfield base + edge vignette + fine felt noise grain
   ctx.save();
   ctx.beginPath();
   ctx.rect(0, 0, TABLE_WIDTH, TABLE_HEIGHT);
@@ -937,44 +893,13 @@ export function getFullTableSprite(
     ctx.restore();
   }
 
-  // 6. Pockets (drop vs net mesh) with leather/metal lip and inner shadow
+  // 5. Plain dark pocket openings, without decorative trim or overlays.
   for (const p of POCKETS) {
     ctx.save();
-    ctx.beginPath();
-    ctx.arc(p.x, p.y, p.visualRadius + 3, 0, Math.PI * 2);
-    ctx.fillStyle = tex.pocketRim;
-    ctx.fill();
-    ctx.strokeStyle = 'rgba(255, 255, 255, 0.16)';
-    ctx.lineWidth = 1;
-    ctx.stroke();
-
     ctx.beginPath();
     ctx.arc(p.x, p.y, p.visualRadius, 0, Math.PI * 2);
     ctx.fillStyle = '#0b0b0b';
     ctx.fill();
-
-    // Inner shadow falling into the pocket depth
-    if (tex.pocketDepth > 0.01) {
-      const depth = ctx.createRadialGradient(
-        p.x,
-        p.y,
-        p.visualRadius * 0.35,
-        p.x,
-        p.y,
-        p.visualRadius
-      );
-      depth.addColorStop(0, 'rgba(0, 0, 0, 0)');
-      depth.addColorStop(0.75, `rgba(0, 0, 0, ${0.35 * tex.pocketDepth})`);
-      depth.addColorStop(1, `rgba(0, 0, 0, ${0.85 * tex.pocketDepth})`);
-      ctx.fillStyle = depth;
-      ctx.beginPath();
-      ctx.arc(p.x, p.y, p.visualRadius, 0, Math.PI * 2);
-      ctx.fill();
-    }
-
-    if (skin.pocketType === 'net') {
-      drawPocketNetOverlay(ctx, p.x, p.y, p.visualRadius * 0.9);
-    }
     ctx.restore();
   }
 
@@ -1143,18 +1068,9 @@ export function getMiniTableSprite(
   ];
   for (const [px, py] of pockets) {
     ctx.beginPath();
-    ctx.arc(px, py, pR + 1.5, 0, Math.PI * 2);
-    ctx.fillStyle = skin.railTrim;
-    ctx.fill();
-
-    ctx.beginPath();
     ctx.arc(px, py, pR, 0, Math.PI * 2);
     ctx.fillStyle = '#0b0b0b';
     ctx.fill();
-
-    if (skin.pocketType === 'net') {
-      drawPocketNetOverlay(ctx, px, py, pR * 0.9);
-    }
   }
 
   miniTableSpriteCache.set(key, canvas);

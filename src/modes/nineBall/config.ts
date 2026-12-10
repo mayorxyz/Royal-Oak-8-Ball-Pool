@@ -7,13 +7,13 @@ export const NINE_BALL_CONFIG = {
   description: 'Fast rotation pool — hit the lowest ball first, combo or run out to the 9.',
 
   // Shot timer (seconds, floor 15s enforced in core/shotTimer)
-  stageShotTimeMax: 60,
-  stageShotTimeMin: 15,
+  stageShotTimeMax: 30,
+  stageShotTimeMin: 8,
   quickPlayShotTime: {
-    easy: 45,
-    medium: 35,
-    hard: 25,
-    pro: 15,
+    easy: 30,
+    medium: 20,
+    hard: 15,
+    pro: 8,
   } as Record<BotTier, number>,
 
   // Bot difficulty tiers & error scaling

@@ -6,14 +6,14 @@ export const EIGHT_BALL_CONFIG = {
   shortLabel: '8-Ball',
   description: 'Classic solids & stripes across 10 venues and escalating rules.',
 
-  // Shot timer (seconds, floor 15s enforced in core/shotTimer)
-  stageShotTimeMax: 60,
-  stageShotTimeMin: 15,
+  // Shot timer (seconds, floor 8s enforced in core/shotTimer)
+  stageShotTimeMax: 30,
+  stageShotTimeMin: 8,
   quickPlayShotTime: {
-    easy: 45,
-    medium: 35,
-    hard: 25,
-    pro: 15,
+    easy: 30,
+    medium: 20,
+    hard: 15,
+    pro: 8,
   } as Record<BotTier, number>,
 
   // Bot difficulty tiers & error scaling
