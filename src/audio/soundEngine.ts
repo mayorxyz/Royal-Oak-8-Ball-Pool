@@ -1,5 +1,7 @@
 class SoundEngine {
   private ctx: AudioContext | null = null;
+  private out: AudioNode | null = null;
+  private noiseBuffer: AudioBuffer | null = null;
   private muted = false;
   private lastBallClickAt = 0;
   private lastCushionAt = 0;
@@ -11,11 +13,78 @@ class SoundEngine {
 
     if (!this.ctx) {
       this.ctx = new AudioCtx();
+
+      // Compressor stops the break shot from clipping
+      const comp = this.ctx.createDynamicsCompressor();
+      comp.threshold.value = -12;
+      comp.ratio.value = 5;
+      comp.attack.value = 0.002;
+      comp.release.value = 0.12;
+      comp.connect(this.ctx.destination);
+      this.out = comp;
+
+      const length = Math.floor(this.ctx.sampleRate * 0.5);
+      this.noiseBuffer = this.ctx.createBuffer(1, length, this.ctx.sampleRate);
+      const data = this.noiseBuffer.getChannelData(0);
+      for (let i = 0; i < length; i++) data[i] = Math.random() * 2 - 1;
     }
     if (this.ctx.state === 'suspended') {
       this.ctx.resume().catch(() => {});
     }
     return this.ctx;
+  }
+
+  /** A decaying pitched ring. */
+  private tone(
+    freq: number,
+    endFreq: number,
+    duration: number,
+    volume: number,
+    delay = 0,
+    type: OscillatorType = 'sine'
+  ): void {
+    const ctx = this.ensureContext();
+    if (!ctx || !this.out) return;
+    const start = ctx.currentTime + delay;
+    const osc = ctx.createOscillator();
+    const gain = ctx.createGain();
+    osc.type = type;
+    osc.frequency.setValueAtTime(freq, start);
+    osc.frequency.exponentialRampToValueAtTime(endFreq, start + duration);
+    gain.gain.setValueAtTime(0.0001, start);
+    gain.gain.exponentialRampToValueAtTime(Math.max(0.001, volume), start + 0.001);
+    gain.gain.exponentialRampToValueAtTime(0.0001, start + duration);
+    osc.connect(gain);
+    gain.connect(this.out);
+    osc.start(start);
+    osc.stop(start + duration + 0.01);
+  }
+
+  /** A filtered noise burst: gives impacts their physical "contact" texture. */
+  private noise(
+    filterType: BiquadFilterType,
+    freq: number,
+    duration: number,
+    volume: number,
+    delay = 0
+  ): void {
+    const ctx = this.ensureContext();
+    if (!ctx || !this.out || !this.noiseBuffer) return;
+    const start = ctx.currentTime + delay;
+    const source = ctx.createBufferSource();
+    const filter = ctx.createBiquadFilter();
+    const gain = ctx.createGain();
+    source.buffer = this.noiseBuffer;
+    filter.type = filterType;
+    filter.frequency.value = freq;
+    filter.Q.value = 0.9;
+    gain.gain.setValueAtTime(Math.max(0.001, volume), start);
+    gain.gain.exponentialRampToValueAtTime(0.0001, start + duration);
+    source.connect(filter);
+    filter.connect(gain);
+    gain.connect(this.out);
+    source.start(start, Math.random() * 0.2);
+    source.stop(start + duration + 0.01);
   }
 
   public unlock(): void {
@@ -31,190 +100,70 @@ class SoundEngine {
   }
 
   public playCueStrike(powerRatio: number): void {
-    const ctx = this.ensureContext();
-    if (!ctx) return;
-
-    const now = ctx.currentTime;
-    const vol = Math.max(0.12, Math.min(0.85, powerRatio * 0.85));
-
-    // Crisp tip transient
-    const osc = ctx.createOscillator();
-    const gain = ctx.createGain();
-    osc.type = 'triangle';
-    osc.frequency.setValueAtTime(340 + powerRatio * 180, now);
-    osc.frequency.exponentialRampToValueAtTime(95, now + 0.055);
-
-    gain.gain.setValueAtTime(vol * 0.55, now);
-    gain.gain.exponentialRampToValueAtTime(0.001, now + 0.065);
-
-    osc.connect(gain);
-    gain.connect(ctx.destination);
-    osc.start(now);
-    osc.stop(now + 0.07);
+    const p = Math.max(0, Math.min(1, powerRatio));
+    const vol = 0.18 + p * 0.6;
+    this.noise('bandpass', 1800 + p * 1200, 0.018, vol * 0.8); // leather tip
+    this.tone(1250, 1100, 0.035, vol * 0.35); // ball ring
+    this.tone(210 + p * 60, 90, 0.07, vol * 0.6, 0, 'triangle'); // cue body
   }
 
   public playBallHit(speed: number): void {
-    const ctx = this.ensureContext();
-    if (!ctx) return;
-
     const perfNow = performance.now();
-    if (perfNow - this.lastBallClickAt < 22) return;
+    if (perfNow - this.lastBallClickAt < 9) return;
     this.lastBallClickAt = perfNow;
 
-    const norm = Math.max(0.03, Math.min(1, speed / 950));
-    const vol = Math.pow(norm, 0.78) * 0.55;
-    if (vol < 0.02) return;
+    const norm = Math.max(0.03, Math.min(1, speed / 1900));
+    const vol = Math.pow(norm, 0.65) * 0.7;
+    const pitch = 0.95 + Math.random() * 0.1; // no two clicks identical
 
-    const now = ctx.currentTime;
-
-    // Phenolic resin clack: two high-Q harmonic clicks
-    const osc1 = ctx.createOscillator();
-    const osc2 = ctx.createOscillator();
-    const gain = ctx.createGain();
-
-    osc1.type = 'sine';
-    osc1.frequency.setValueAtTime(2250 + norm * 350, now);
-    osc1.frequency.exponentialRampToValueAtTime(950, now + 0.022);
-
-    osc2.type = 'sine';
-    osc2.frequency.setValueAtTime(4400 + norm * 400, now);
-    osc2.frequency.exponentialRampToValueAtTime(1800, now + 0.016);
-
-    gain.gain.setValueAtTime(vol, now);
-    gain.gain.exponentialRampToValueAtTime(0.001, now + 0.028);
-
-    osc1.connect(gain);
-    osc2.connect(gain);
-    gain.connect(ctx.destination);
-
-    osc1.start(now);
-    osc2.start(now);
-    osc1.stop(now + 0.032);
-    osc2.stop(now + 0.032);
+    this.noise('highpass', 3500, 0.006, vol * 0.9);
+    this.tone(2350 * pitch, 2300 * pitch, 0.04, vol * 0.5);
+    this.tone(4150 * pitch, 4050 * pitch, 0.022, vol * 0.3 * (0.4 + norm));
+    this.tone(6400 * pitch, 6300 * pitch, 0.012, vol * 0.2 * norm);
   }
 
   public playCushionHit(speed: number): void {
-    const ctx = this.ensureContext();
-    if (!ctx) return;
-
     const perfNow = performance.now();
-    if (perfNow - this.lastCushionAt < 35) return;
+    if (perfNow - this.lastCushionAt < 30) return;
     this.lastCushionAt = perfNow;
 
-    const norm = Math.max(0.04, Math.min(1, speed / 750));
-    const vol = Math.pow(norm, 0.8) * 0.42;
-    if (vol < 0.02) return;
+    const norm = Math.max(0.04, Math.min(1, speed / 1700));
+    const vol = Math.pow(norm, 0.7) * 0.6;
 
-    const now = ctx.currentTime;
-    const osc = ctx.createOscillator();
-    const gain = ctx.createGain();
-
-    osc.type = 'sine';
-    osc.frequency.setValueAtTime(145 + norm * 45, now);
-    osc.frequency.exponentialRampToValueAtTime(58, now + 0.075);
-
-    gain.gain.setValueAtTime(vol, now);
-    gain.gain.exponentialRampToValueAtTime(0.001, now + 0.085);
-
-    osc.connect(gain);
-    gain.connect(ctx.destination);
-    osc.start(now);
-    osc.stop(now + 0.09);
+    this.noise('lowpass', 500 + norm * 700, 0.05, vol); // rubber slap
+    this.tone(130 + norm * 40, 65, 0.1, vol * 0.8); // wooden rail
   }
 
   public playPocketDrop(): void {
-    const ctx = this.ensureContext();
-    if (!ctx) return;
-
-    const now = ctx.currentTime;
-
-    // Cup drop thud + subtle secondary rattle
-    [0, 0.075].forEach((delay, idx) => {
-      const osc = ctx.createOscillator();
-      const gain = ctx.createGain();
-      osc.type = 'sine';
-      osc.frequency.setValueAtTime(idx === 0 ? 190 : 125, now + delay);
-      osc.frequency.exponentialRampToValueAtTime(62, now + delay + 0.09);
-
-      gain.gain.setValueAtTime(idx === 0 ? 0.34 : 0.18, now + delay);
-      gain.gain.exponentialRampToValueAtTime(0.001, now + delay + 0.1);
-
-      osc.connect(gain);
-      gain.connect(ctx.destination);
-      osc.start(now + delay);
-      osc.stop(now + delay + 0.11);
+    this.noise('lowpass', 900, 0.07, 0.35); // leather catch
+    this.tone(165, 70, 0.13, 0.4);
+    // Ball settling in the pocket
+    [0.09, 0.15, 0.19].forEach((delay, i) => {
+      const vol = 0.18 / (i + 1);
+      this.noise('bandpass', 1400, 0.015, vol, delay);
+      this.tone(240, 150, 0.045, vol, delay);
     });
+    this.noise('lowpass', 260, 0.3, 0.12, 0.2); // roll down the return
   }
 
   public playFoul(): void {
-    const ctx = this.ensureContext();
-    if (!ctx) return;
-    const now = ctx.currentTime;
-    const osc = ctx.createOscillator();
-    const gain = ctx.createGain();
-    osc.type = 'triangle';
-    osc.frequency.setValueAtTime(220, now);
-    osc.frequency.linearRampToValueAtTime(150, now + 0.18);
-    gain.gain.setValueAtTime(0.22, now);
-    gain.gain.exponentialRampToValueAtTime(0.001, now + 0.2);
-    osc.connect(gain);
-    gain.connect(ctx.destination);
-    osc.start(now);
-    osc.stop(now + 0.22);
+    this.tone(233, 220, 0.14, 0.2, 0, 'triangle');
+    this.tone(175, 165, 0.22, 0.2, 0.13, 'triangle');
   }
 
   public playWin(): void {
-    const ctx = this.ensureContext();
-    if (!ctx) return;
-    const now = ctx.currentTime;
-    const notes = [523.25, 659.25, 783.99, 1046.5];
-    notes.forEach((freq, i) => {
-      const osc = ctx.createOscillator();
-      const gain = ctx.createGain();
-      osc.type = 'triangle';
-      const t = now + i * 0.085;
-      osc.frequency.setValueAtTime(freq, t);
-      gain.gain.setValueAtTime(0.16, t);
-      gain.gain.exponentialRampToValueAtTime(0.001, t + 0.28);
-      osc.connect(gain);
-      gain.connect(ctx.destination);
-      osc.start(t);
-      osc.stop(t + 0.3);
+    [523.25, 659.25, 783.99, 1046.5].forEach((freq, i) => {
+      this.tone(freq, freq, 0.35, 0.16, i * 0.09, 'triangle');
+      this.tone(freq * 2, freq * 2, 0.2, 0.04, i * 0.09);
     });
   }
 
   public playUiTap(): void {
-    const ctx = this.ensureContext();
-    if (!ctx) return;
-    const now = ctx.currentTime;
-    const osc = ctx.createOscillator();
-    const gain = ctx.createGain();
-    osc.type = 'sine';
-    osc.frequency.setValueAtTime(620, now);
-    osc.frequency.exponentialRampToValueAtTime(380, now + 0.025);
-    gain.gain.setValueAtTime(0.08, now);
-    gain.gain.exponentialRampToValueAtTime(0.001, now + 0.03);
-    osc.connect(gain);
-    gain.connect(ctx.destination);
-    osc.start(now);
-    osc.stop(now + 0.035);
+    this.tone(620, 380, 0.03, 0.08);
   }
 
   public playTimerTick(urgent = false): void {
-    const ctx = this.ensureContext();
-    if (!ctx) return;
-    const now = ctx.currentTime;
-    const osc = ctx.createOscillator();
-    const gain = ctx.createGain();
-    osc.type = 'sine';
-    osc.frequency.setValueAtTime(urgent ? 880 : 720, now);
-    osc.frequency.exponentialRampToValueAtTime(520, now + 0.035);
-    gain.gain.setValueAtTime(urgent ? 0.11 : 0.07, now);
-    gain.gain.exponentialRampToValueAtTime(0.001, now + 0.04);
-    osc.connect(gain);
-    gain.connect(ctx.destination);
-    osc.start(now);
-    osc.stop(now + 0.045);
+    this.tone(urgent ? 880 : 720, 520, 0.04, urgent ? 0.11 : 0.07);
   }
 }
 

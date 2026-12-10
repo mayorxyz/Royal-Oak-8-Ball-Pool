@@ -9,13 +9,16 @@ import {
   PHYSICS_SUBSTEPS,
   ROLLING_DECEL,
   SLEEP_SPEED,
-  SPIN_TRANSFER_RATE,
+  SLIDING_DECEL,
   SPIN_Z_DECAY,
   TABLE_HEIGHT,
   TABLE_WIDTH,
 } from './constants';
 import { checkPocketCapture } from './pockets';
 import { Ball, PhysicsEvent, ShotInput, ShotTelemetry } from './types';
+
+// spinVx/spinVy = ball surface speed minus travel speed.
+// 0 means pure rolling, -velocity means skidding with no spin (stun).
 
 export function strikeCueBall(
   balls: Ball[],
@@ -36,11 +39,11 @@ export function strikeCueBall(
   cue.vx = dirX * speed;
   cue.vy = dirY * speed;
 
-  const spinScale = cueSpinBonus;
-  const excessRoll = shot.spinY * speed * 0.72 * spinScale;
-  cue.spinVx = dirX * excessRoll;
-  cue.spinVy = dirY * excessRoll;
-  cue.spinZ = Math.max(-1.4, Math.min(1.4, shot.spinX * spinScale));
+  // Centre hit starts skidding, high hit adds follow, low hit adds draw
+  const slip = speed * (1.25 * shot.spinY * cueSpinBonus - 1);
+  cue.spinVx = dirX * slip;
+  cue.spinVy = dirY * slip;
+  cue.spinZ = Math.max(-1.4, Math.min(1.4, shot.spinX * cueSpinBonus));
 
   return {
     type: 'cue_strike',
@@ -49,6 +52,37 @@ export function strikeCueBall(
     x: cue.x,
     y: cue.y,
   };
+}
+
+/** Cloth friction: skid until the ball rolls, then slow gently. */
+function applyClothFriction(b: Ball, dt: number): void {
+  const slip = Math.hypot(b.spinVx, b.spinVy);
+
+  if (slip > 0) {
+    const step = SLIDING_DECEL * dt;
+    if (slip <= 3.5 * step) {
+      b.vx += b.spinVx / 3.5;
+      b.vy += b.spinVy / 3.5;
+      b.spinVx = 0;
+      b.spinVy = 0;
+    } else {
+      const ux = b.spinVx / slip;
+      const uy = b.spinVy / slip;
+      b.vx += ux * step;
+      b.vy += uy * step;
+      b.spinVx -= ux * step * 3.5;
+      b.spinVy -= uy * step * 3.5;
+    }
+    return;
+  }
+
+  const speed = Math.hypot(b.vx, b.vy);
+  if (speed === 0) return;
+  const factor =
+    Math.max(0, (speed - ROLLING_DECEL * dt) / speed) *
+    Math.pow(LINEAR_DAMPING, 1 / PHYSICS_SUBSTEPS);
+  b.vx *= factor;
+  b.vy *= factor;
 }
 
 export function stepPhysicsFrame(
@@ -95,10 +129,8 @@ export function stepPhysicsFrame(
       }
 
       if (b.orientation) {
-        // Pure rolling uses (-vy, vx, 0) normalized with angle = dist / R;
-        // overspin/draw spinVx,spinVy modulate longitudinal roll axis until traction completes.
-        const rollVx = b.vx + b.spinVx * 1.6;
-        const rollVy = b.vy + b.spinVy * 1.6;
+        const rollVx = b.vx + b.spinVx;
+        const rollVy = b.vy + b.spinVy;
         const rollSpeed = Math.hypot(rollVx, rollVy);
         if (rollSpeed > 1) {
           const rollAngle = (rollSpeed * subDt) / BALL_RADIUS;
@@ -115,40 +147,19 @@ export function stepPhysicsFrame(
         }
       }
 
-      const spinMag = Math.hypot(b.spinVx, b.spinVy);
-      if (spinMag > 1) {
-        const transfer = Math.min(1, SPIN_TRANSFER_RATE * subDt);
-        const dvx = b.spinVx * transfer;
-        const dvy = b.spinVy * transfer;
-        b.vx += dvx;
-        b.vy += dvy;
-        b.spinVx -= dvx;
-        b.spinVy -= dvy;
-      } else {
-        b.spinVx = 0;
-        b.spinVy = 0;
-      }
-
-      const curSpeed = Math.hypot(b.vx, b.vy);
-      if (curSpeed > 0) {
-        const decel = ROLLING_DECEL * subDt;
-        if (curSpeed <= decel && Math.hypot(b.spinVx, b.spinVy) < 12) {
-          b.vx = 0;
-          b.vy = 0;
-        } else {
-          const factor =
-            Math.max(0, (curSpeed - decel) / curSpeed) *
-            Math.pow(LINEAR_DAMPING, 1 / PHYSICS_SUBSTEPS);
-          b.vx *= factor;
-          b.vy *= factor;
-        }
-      }
+      applyClothFriction(b, subDt);
 
       b.spinZ *= Math.pow(SPIN_Z_DECAY, 1 / PHYSICS_SUBSTEPS);
       if (Math.abs(b.spinZ) < 0.005) b.spinZ = 0;
     }
 
+    // A ball hit changes travel speed but not forward spin
+    const before = balls.map((b) => ({ vx: b.vx, vy: b.vy }));
     const ballCol = resolveBallCollisions(balls, telemetry.firstContactBallId === null);
+    for (let i = 0; i < balls.length; i++) {
+      balls[i].spinVx -= balls[i].vx - before[i].vx;
+      balls[i].spinVy -= balls[i].vy - before[i].vy;
+    }
     if (ballCol.firstCueContactId !== null && telemetry.firstContactBallId === null) {
       telemetry.firstContactBallId = ballCol.firstCueContactId;
     }

@@ -1035,14 +1035,7 @@ export function getFullTableSprite(
     ctx.fillRect(0, 0, TABLE_WIDTH, TABLE_HEIGHT);
     drawTablePockets(ctx, skin, quality);
 
-    // Head string + spots
-    ctx.strokeStyle = 'rgba(255, 255, 255, 0.18)';
-    ctx.lineWidth = 1.5;
-    ctx.beginPath();
-    ctx.moveTo(HEAD_STRING_X, 0);
-    ctx.lineTo(HEAD_STRING_X, TABLE_HEIGHT);
-    ctx.stroke();
-
+    // Head / foot spots (the head-string line is intentionally not shown).
     ctx.fillStyle = 'rgba(255, 255, 255, 0.22)';
     ctx.beginPath();
     ctx.arc(HEAD_STRING_X, TABLE_HEIGHT * 0.5, 3, 0, Math.PI * 2);
@@ -1345,14 +1338,7 @@ export function getFullTableSprite(
     ctx.fillRect(rng() * TABLE_WIDTH, rng() * TABLE_HEIGHT, 1.5, 1.5);
   }
 
-  // Head string (1/4) + head/foot spots
-  ctx.strokeStyle = 'rgba(255, 255, 255, 0.18)';
-  ctx.lineWidth = 1.5;
-  ctx.beginPath();
-  ctx.moveTo(HEAD_STRING_X, 0);
-  ctx.lineTo(HEAD_STRING_X, TABLE_HEIGHT);
-  ctx.stroke();
-
+  // Head / foot spots (the head-string line is intentionally not shown).
   ctx.fillStyle = 'rgba(255, 255, 255, 0.22)';
   ctx.beginPath();
   ctx.arc(HEAD_STRING_X, TABLE_HEIGHT * 0.5, 3, 0, Math.PI * 2);

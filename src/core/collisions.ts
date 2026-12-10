@@ -9,6 +9,31 @@ import {
 import { CUSHION_SEGMENTS } from './pockets';
 import { Ball, PhysicsEvent } from './types';
 
+// Tuning values (move to constants.ts once they feel right)
+const SIDE_SPIN_SPEED = 100; // surface speed represented by spinZ = 1
+export const BALL_FRICTION = 0.06; // ball-to-ball, controls throw
+const CUSHION_FRICTION = 0.2; // rail grip, controls english
+const CUSHION_SPEED_LOSS = 0.12; // extra bounce lost on hard hits
+const HARD_HIT_SPEED = 2600; // matches MAX_SHOT_SPEED
+const MAX_REWIND = 1 / 120; // seconds
+
+const clamp = (v: number, limit: number) => Math.max(-limit, Math.min(limit, v));
+
+/** Seconds since two overlapping balls first touched (0 if unreliable). */
+function timeSinceContact(a: Ball, b: Ball, minDistSq: number): number {
+  const dx = b.x - a.x;
+  const dy = b.y - a.y;
+  const rvx = b.vx - a.vx;
+  const rvy = b.vy - a.vy;
+  const speedSq = rvx * rvx + rvy * rvy;
+  if (speedSq < 1e-6) return 0;
+
+  const dot = dx * rvx + dy * rvy;
+  const c = dx * dx + dy * dy - minDistSq;
+  const t = (dot + Math.sqrt(dot * dot - speedSq * c)) / speedSq;
+  return t > 0 && t <= MAX_REWIND ? t : 0;
+}
+
 export function resolveBallCollisions(
   balls: Ball[],
   trackFirstCueContact: boolean
@@ -26,59 +51,76 @@ export function resolveBallCollisions(
       const b = balls[j];
       if (b.pocketed || b.sinking) continue;
 
-      const dx = b.x - a.x;
-      const dy = b.y - a.y;
+      let dx = b.x - a.x;
+      let dy = b.y - a.y;
       const distSq = dx * dx + dy * dy;
-
       if (distSq >= minDistSq || distSq === 0) continue;
-
-      const dist = Math.sqrt(distSq);
-      const nx = dx / dist;
-      const ny = dy / dist;
 
       if (trackFirstCueContact && firstCueContactId === null) {
         if (a.id === 0) firstCueContactId = b.id;
         else if (b.id === 0) firstCueContactId = a.id;
       }
 
-      const overlap = minDist - dist;
-      const corrX = nx * (overlap * 0.505);
-      const corrY = ny * (overlap * 0.505);
-      a.x -= corrX;
-      a.y -= corrY;
-      b.x += corrX;
-      b.y += corrY;
+      // Step back to the true contact point so cut angles are accurate
+      const rewind = timeSinceContact(a, b, minDistSq);
+      a.x -= a.vx * rewind;
+      a.y -= a.vy * rewind;
+      b.x -= b.vx * rewind;
+      b.y -= b.vy * rewind;
 
-      const rvx = b.vx - a.vx;
-      const rvy = b.vy - a.vy;
-      const velAlongNormal = rvx * nx + rvy * ny;
-
-      if (velAlongNormal > 0) continue;
-
-      const jImpulse = -(1 + BALL_RESTITUTION) * velAlongNormal * 0.5;
-      const impX = jImpulse * nx;
-      const impY = jImpulse * ny;
-
-      a.vx -= impX;
-      a.vy -= impY;
-      b.vx += impX;
-      b.vy += impY;
-
+      dx = b.x - a.x;
+      dy = b.y - a.y;
+      const dist = Math.sqrt(dx * dx + dy * dy);
+      const nx = dx / dist;
+      const ny = dy / dist;
       const tx = -ny;
       const ty = nx;
-      if (a.id === 0 && Math.abs(a.spinZ) > 0.05) {
-        const throwMag = a.spinZ * Math.abs(velAlongNormal) * 0.045;
-        b.vx += tx * throwMag;
-        b.vy += ty * throwMag;
-        a.spinZ *= 0.65;
-      } else if (b.id === 0 && Math.abs(b.spinZ) > 0.05) {
-        const throwMag = b.spinZ * Math.abs(velAlongNormal) * 0.045;
-        a.vx += tx * throwMag;
-        a.vy += ty * throwMag;
-        b.spinZ *= 0.65;
+
+      const velAlongNormal = (b.vx - a.vx) * nx + (b.vy - a.vy) * ny;
+      let impactSpeed = 0;
+
+      if (velAlongNormal < 0) {
+        impactSpeed = -velAlongNormal;
+        const jn = (1 + BALL_RESTITUTION) * impactSpeed * 0.5;
+        a.vx -= jn * nx;
+        a.vy -= jn * ny;
+        b.vx += jn * nx;
+        b.vy += jn * ny;
+
+        // Friction: cut-induced and spin-induced throw, plus spin transfer
+        const slip =
+          (b.vx - a.vx) * tx +
+          (b.vy - a.vy) * ty -
+          (a.spinZ + b.spinZ) * SIDE_SPIN_SPEED;
+        const jt = clamp(-slip / 7, BALL_FRICTION * jn);
+        a.vx -= jt * tx;
+        a.vy -= jt * ty;
+        b.vx += jt * tx;
+        b.vy += jt * ty;
+
+        const spinChange = (2.5 * jt) / SIDE_SPIN_SPEED;
+        a.spinZ -= spinChange;
+        b.spinZ -= spinChange;
       }
 
-      const impactSpeed = Math.abs(velAlongNormal);
+      // Replay the rewound time with the new velocities
+      a.x += a.vx * rewind;
+      a.y += a.vy * rewind;
+      b.x += b.vx * rewind;
+      b.y += b.vy * rewind;
+
+      // Separate any remaining overlap
+      const sx = b.x - a.x;
+      const sy = b.y - a.y;
+      const sep = Math.sqrt(sx * sx + sy * sy);
+      if (sep > 0 && sep < minDist) {
+        const push = ((minDist - sep) * 0.505) / sep;
+        a.x -= sx * push;
+        a.y -= sy * push;
+        b.x += sx * push;
+        b.y += sy * push;
+      }
+
       if (impactSpeed > 18) {
         events.push({
           type: 'ball_hit',
@@ -126,13 +168,11 @@ export function resolveCushionCollisions(
       const diffX = b.x - closestX;
       const diffY = b.y - closestY;
       const distSq = diffX * diffX + diffY * diffY;
-
       if (distSq >= BALL_RADIUS * BALL_RADIUS) continue;
 
       const dist = Math.sqrt(distSq);
       const nx = dist > 0.0001 ? diffX / dist : seg.nx;
       const ny = dist > 0.0001 ? diffY / dist : seg.ny;
-
       if (nx * seg.nx + ny * seg.ny < -0.2) continue;
 
       const overlap = BALL_RADIUS - dist;
@@ -140,34 +180,38 @@ export function resolveCushionCollisions(
       b.y += ny * (overlap + 0.05);
 
       const vn = b.vx * nx + b.vy * ny;
-      if (vn < 0) {
-        const restitution = seg.isJaw ? JAW_RESTITUTION : CUSHION_RESTITUTION;
-        b.vx -= (1 + restitution) * vn * nx;
-        b.vy -= (1 + restitution) * vn * ny;
+      if (vn >= 0) continue;
 
-        if (!seg.isJaw && Math.abs(b.spinZ) > 0.05) {
-          const tx = -ny;
-          const ty = nx;
-          const englishKick = b.spinZ * Math.abs(vn) * 0.16;
-          b.vx += tx * englishKick;
-          b.vy += ty * englishKick;
-          b.spinZ *= 0.72;
-        }
+      const impactSpeed = -vn;
+      const base = seg.isJaw ? JAW_RESTITUTION : CUSHION_RESTITUTION;
+      const restitution =
+        base - CUSHION_SPEED_LOSS * Math.min(1, impactSpeed / HARD_HIT_SPEED);
+      const jn = (1 + restitution) * impactSpeed;
+      b.vx += jn * nx;
+      b.vy += jn * ny;
 
-        b.spinVx *= 0.6;
-        b.spinVy *= 0.6;
+      if (!seg.isJaw) {
+        const tx = -ny;
+        const ty = nx;
+        const slip = b.vx * tx + b.vy * ty - b.spinZ * SIDE_SPIN_SPEED;
+        const jt = clamp((-slip * 2) / 7, CUSHION_FRICTION * jn);
+        b.vx += jt * tx;
+        b.vy += jt * ty;
+        b.spinZ -= (2.5 * jt) / SIDE_SPIN_SPEED;
+      }
 
-        const impactSpeed = Math.abs(vn);
-        if (impactSpeed > 16) {
-          railHit = true;
-          events.push({
-            type: 'cushion_hit',
-            speed: impactSpeed,
-            ballA: b.id,
-            x: closestX,
-            y: closestY,
-          });
-        }
+      b.spinVx *= 0.6;
+      b.spinVy *= 0.6;
+
+      if (impactSpeed > 16) {
+        railHit = true;
+        events.push({
+          type: 'cushion_hit',
+          speed: impactSpeed,
+          ballA: b.id,
+          x: closestX,
+          y: closestY,
+        });
       }
     }
   }

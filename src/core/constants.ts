@@ -19,22 +19,23 @@ export const PHYSICS_SUBSTEPS = 3; // 360Hz effective collision resolution
 
 // Restitution & friction
 export const BALL_RESTITUTION = 0.95;
-export const CUSHION_RESTITUTION = 0.8;
+export const CUSHION_RESTITUTION = 0.85; // hard hits lose more in collisions.ts
 export const JAW_RESTITUTION = 0.72;
 
 // Rolling & sliding friction (px/s^2 and damping)
-export const ROLLING_DECEL = 115;
-export const LINEAR_DAMPING = 0.9965;
+export const ROLLING_DECEL = 70;
+export const SLIDING_DECEL = 700; // cloth grip while a ball skids
+export const LINEAR_DAMPING = 0.998;
 export const SPIN_TRANSFER_RATE = 4.2;
 export const SPIN_Z_DECAY = 0.992;
-export const SLEEP_SPEED = 4.5;
+export const SLEEP_SPEED = 4;
 
 // Shot power limits
-export const MIN_SHOT_SPEED = 140;
-export const MAX_SHOT_SPEED = 1480;
+export const MIN_SHOT_SPEED = 120;
+export const MAX_SHOT_SPEED = 2600;
 
 // Pocket geometry
-export const CORNER_CUT = 33;
-export const SIDE_CUT = 25.5;
+export const CORNER_CUT = 38; // mouth about 2 ball widths
+export const SIDE_CUT = 29; // slightly wider than corners, as on a real table
 export const POCKET_CAPTURE_CORNER = 21.5;
 export const POCKET_CAPTURE_SIDE = 20.0;

@@ -11,8 +11,12 @@ import type { Ball, ShotInput } from '../core/types';
 import { TABLE_SKINS, type TableClothSkin } from '../data/skins';
 import type { BotTier } from '../economy/config';
 import { matchReward } from '../economy/formulas';
-import { getEightBallGroup, getEightBallLegalTargets } from './eightBall/bot';
-import { getLowestNineBall } from './nineBall/bot';
+import {
+  getEightBallGroup,
+  getEightBallLegalTargets,
+  rateShot as rateEightBall,
+} from './eightBall/bot';
+import { getLowestNineBall, rateShot as rateNineBall } from './nineBall/bot';
 import { type ChampionshipGameType, MODES_CONFIG } from './modesConfig';
 import type { PlayerGroup } from './types';
 
@@ -94,11 +98,6 @@ export function getChampionships(): ChampionshipDef[] {
       cfg.gameTypeOverrides[String(index)] ??
       cfg.defaultGameType;
 
-    const baseDifficulty = Math.min(
-      cfg.difficulty.baseCap,
-      cfg.difficulty.baseMin + cfg.difficulty.baseStep * (index - 1)
-    );
-
     const guideMultiplier = Math.max(
       cfg.guideScale.min,
       cfg.guideScale.start - cfg.guideScale.stepPerIndex * (index - 1)
@@ -112,7 +111,7 @@ export function getChampionships(): ChampionshipDef[] {
       tableSkin,
       gameType,
       starsToUnlockNext: starsToUnlockNext(index),
-      baseDifficulty,
+      baseDifficulty: computeChampionshipDifficulty(index, 0),
       shotTimeSec: cfg.shotTimeSec,
       guideMultiplier,
     };
@@ -165,52 +164,34 @@ export function normalizeChampionshipProgress(
   return out;
 }
 
+/** 0 = first championship, 1 = toughest. Rematches add a little. */
 export function computeChampionshipDifficulty(
   index1Based: number,
   matchesPlayed: number
 ): number {
-  const cfg = MODES_CONFIG.championships.difficulty;
   const n = Math.max(1, Math.floor(index1Based));
   const m = Math.max(0, Math.floor(matchesPlayed));
-  const base = Math.min(cfg.baseCap, cfg.baseMin + cfg.baseStep * (n - 1));
-  return Math.min(cfg.maxDifficulty, base + cfg.perMatchStep * m);
+  const ladder = Math.min(1, (n - 1) / Math.max(1, TABLE_SKINS.length - 1));
+  return Math.min(1, ladder * 0.9 + Math.min(0.1, m * 0.01));
 }
 
 export function mapDifficultyToAIProfile(d: number): ChampionshipAIProfile {
   const clamped = Math.max(0, Math.min(1, d));
-  const mapCfg = MODES_CONFIG.championships.aiMapping;
+  const think = MODES_CONFIG.championships.aiMapping.thinkTimeMs;
 
-  // Higher difficulty => smaller aim & power errors, faster think time, more spin/safety/runout
-  const aimErrorDeg = lerp(mapCfg.aimErrorDeg.max, mapCfg.aimErrorDeg.min, clamped);
-  const powerError = lerp(mapCfg.powerError.max, mapCfg.powerError.min, clamped);
-  const spinUse = lerp(mapCfg.spinUse.min, mapCfg.spinUse.max, clamped);
-  const safetyPlayChance = lerp(
-    mapCfg.safetyPlayChance.min,
-    mapCfg.safetyPlayChance.max,
-    clamped
-  );
-  const breakAndRunChance = lerp(
-    mapCfg.breakAndRunChance.min,
-    mapCfg.breakAndRunChance.max,
-    clamped
-  );
-  const thinkTimeMinMs = Math.round(
-    lerp(mapCfg.thinkTimeMs.minEasy, mapCfg.thinkTimeMs.minPro, clamped)
-  );
-  const thinkTimeMaxMs = Math.round(
-    lerp(mapCfg.thinkTimeMs.maxEasy, mapCfg.thinkTimeMs.maxPro, clamped)
-  );
+  // No aiming mistakes; later championships just search more shots
+  const aimErrorRad = 0;
 
   return {
     difficulty: clamped,
-    aimErrorDeg,
-    aimErrorRad: (aimErrorDeg * Math.PI) / 180,
-    powerError,
-    spinUse,
-    safetyPlayChance,
-    breakAndRunChance,
-    thinkTimeMinMs,
-    thinkTimeMaxMs,
+    aimErrorDeg: (aimErrorRad * 180) / Math.PI,
+    aimErrorRad,
+    powerError: 0,
+    spinUse: lerp(0.4, 1, clamped),
+    safetyPlayChance: lerp(0.6, 1, clamped),
+    breakAndRunChance: lerp(0.3, 0.8, clamped),
+    thinkTimeMinMs: Math.round(lerp(think.minEasy, think.minPro, clamped)),
+    thinkTimeMaxMs: Math.round(lerp(think.maxEasy, think.maxPro, clamped)),
     economyTier: MODES_CONFIG.championships.tierForDifficulty(clamped),
   };
 }
@@ -331,6 +312,9 @@ export function computeChampionshipBotShot(params: {
     pushOutAvailable = false,
     rng = Math.random,
   } = params;
+  const d = aiProfile.difficulty;
+  // Bell-curve miss: mostly tiny, occasionally bigger
+  const noise = () => Math.sqrt(-2 * Math.log(1 - rng())) * Math.cos(2 * Math.PI * rng());
 
   const cue = balls.find((b) => b.id === 0);
   if (!cue || cue.pocketed) {
@@ -352,24 +336,20 @@ export function computeChampionshipBotShot(params: {
   if (isBreak) {
     const target = gameType === 'nineBall' ? legalTargets[0] : balls.find((b) => !b.pocketed && b.id !== 0);
     const baseAngle = target ? Math.atan2(target.y - cue.y, target.x - cue.x) : 0;
-    const breakJitter = aiProfile.aimErrorRad * 0.9;
-    const useDraw = rng() < aiProfile.spinUse;
     return {
       shot: {
-        angle: baseAngle + (rng() * 2 - 1) * breakJitter,
-        power: Math.min(0.96, 0.8 + aiProfile.difficulty * 0.16),
+        angle: baseAngle + noise() * aiProfile.aimErrorRad,
+        power: lerp(0.85, 0.97, d),
         spinX: 0,
-        spinY: useDraw ? -0.22 * aiProfile.spinUse : 0,
+        spinY: -0.1 * aiProfile.spinUse,
       },
       calledPocketId: null,
     };
   }
 
-  const highAcc = aiProfile.difficulty >= 0.45;
-  const avoidScratch = aiProfile.difficulty >= 0.25;
   const direct = findDirectPotCandidates(cue, legalTargets, balls, {
-    avoidScratch,
-    highAccuracy: highAcc,
+    avoidScratch: true,
+    highAccuracy: true,
   });
 
   const nineBall =
@@ -377,11 +357,11 @@ export function computeChampionshipBotShot(params: {
       ? balls.find((b) => b.id === 9 && !b.pocketed && !b.sinking)
       : undefined;
   const combos =
-    gameType === 'nineBall' && nineBall && legalTargets[0] && nineBall.id !== legalTargets[0].id
+    nineBall && nineBall.id !== legalTargets[0].id
       ? findComboCandidates(cue, legalTargets, [nineBall], balls)
       : [];
 
-  let candidates = [...direct, ...combos];
+  const candidates = [...direct, ...combos];
   const bestDirectScore = direct[0]?.score ?? -999;
 
   if (
@@ -392,39 +372,25 @@ export function computeChampionshipBotShot(params: {
     rng() < aiProfile.safetyPlayChance
   ) {
     return {
-      shot: {
-        angle: Math.atan2(250 - cue.y, 550 - cue.x),
-        power: 0.42,
-        spinX: 0,
-        spinY: 0,
-      },
+      shot: { angle: Math.atan2(250 - cue.y, 550 - cue.x), power: 0.3, spinX: 0, spinY: 0 },
       calledPocketId: null,
       isPushOut: true,
     };
   }
 
-  if (bestDirectScore < 34 && rng() < aiProfile.safetyPlayChance) {
-    const safety = findSafetyCandidate(
-      cue,
-      legalTargets,
-      balls,
-      aiProfile.difficulty >= 0.65
-    );
-    if (safety && (candidates.length === 0 || bestDirectScore < 20)) {
-      candidates = [safety, ...candidates];
-    }
-  }
+  const safety =
+    bestDirectScore < 34 && rng() < aiProfile.safetyPlayChance
+      ? findSafetyCandidate(cue, legalTargets, balls, d >= 0.5)
+      : null;
 
   if (candidates.length === 0 || bestDirectScore < 22) {
-    const banks = findBankShotCandidates(cue, legalTargets, balls);
-    candidates.push(...banks);
+    candidates.push(...findBankShotCandidates(cue, legalTargets, balls));
   }
 
   if (candidates.length === 0) {
     for (const target of legalTargets) {
       const dx = target.x - cue.x;
       const dy = target.y - cue.y;
-      const dist = Math.hypot(dx, dy);
       const clear = isSegmentClear(
         cue.x,
         cue.y,
@@ -438,10 +404,10 @@ export function computeChampionshipBotShot(params: {
         targetId: target.id,
         pocketId: null,
         angle: Math.atan2(dy, dx),
-        power: 0.54,
+        power: 0.4,
         spinX: 0,
         spinY: 0,
-        score: (clear ? 10 : -50) - dist * 0.02,
+        score: (clear ? 10 : -50) - Math.hypot(dx, dy) * 0.02,
         alignment: 1,
         kind: 'safety',
       });
@@ -450,37 +416,39 @@ export function computeChampionshipBotShot(params: {
 
   candidates.sort((a, b) => b.score - a.score);
 
-  let chosen = candidates[0];
-  // Break-and-run aggressiveness vs occasional imperfect shot choice at low difficulty
-  if (candidates.length > 1 && rng() > aiProfile.breakAndRunChance && aiProfile.difficulty < 0.55) {
-    const maxPool = aiProfile.difficulty < 0.25 ? 3 : 2;
-    const pool = candidates.slice(0, Math.min(maxPool, candidates.length));
-    chosen = pool[Math.floor(rng() * pool.length)];
-  }
+  // Test the best ideas on a copy of the table; later championships test more
+  const shortlist = candidates.slice(0, 3 + Math.round(d * 4));
+  if (safety) shortlist.push(safety);
 
-  // Run-out focus shrinks error slightly when breakAndRunChance triggers on high d
-  const runOutTighten = rng() < aiProfile.breakAndRunChance ? 0.8 : 1.0;
-  const finalAngle = chosen.angle + (rng() * 2 - 1) * aiProfile.aimErrorRad * runOutTighten;
-  const finalPower = Math.max(
-    0.22,
-    Math.min(0.96, chosen.power + (rng() * 2 - 1) * aiProfile.powerError)
-  );
-
-  let spinX = chosen.spinX;
-  let spinY = chosen.spinY;
-  if (chosen.kind !== 'safety' && rng() < aiProfile.spinUse) {
-    spinY = chosen.alignment > 0.85 ? 0.25 * aiProfile.spinUse : -0.22 * aiProfile.spinUse;
-    if (Math.abs(chosen.alignment) < 0.7) {
-      spinX = (rng() < 0.5 ? -1 : 1) * 0.22 * aiProfile.spinUse;
+  let chosen = shortlist[0];
+  let best = -Infinity;
+  for (const c of shortlist) {
+    const spins = d >= 0.3 ? [c.spinY, 0.7, -0.6] : [c.spinY];
+    const powers = d >= 0.65 ? [1, 1.2] : [1];
+    for (const spinY of spins) {
+      for (const boost of powers) {
+        const power = Math.min(0.96, c.power * boost);
+        const shot = { angle: c.angle, power, spinX: 0, spinY };
+        const result =
+          gameType === 'nineBall'
+            ? rateNineBall(balls, shot)
+            : rateEightBall(balls, botGroup, shot);
+        const score = result + c.score * 0.2;
+        if (score > best) {
+          best = score;
+          chosen = { ...c, power, spinY };
+        }
+      }
     }
   }
 
+  const strain = 1 + (1 - chosen.alignment) * 0.5;
   return {
     shot: {
-      angle: finalAngle,
-      power: finalPower,
-      spinX: Math.max(-0.9, Math.min(0.9, spinX)),
-      spinY: Math.max(-0.9, Math.min(0.9, spinY)),
+      angle: chosen.angle + noise() * aiProfile.aimErrorRad * strain,
+      power: Math.max(0.12, Math.min(0.96, chosen.power * (1 + noise() * aiProfile.powerError))),
+      spinX: chosen.spinX,
+      spinY: chosen.spinY,
     },
     calledPocketId: chosen.pocketId ?? 2,
   };

@@ -1605,7 +1605,9 @@ export const GameScreen: React.FC = () => {
           showPocketCallRings:
             needsCallNow &&
             (curTs.turnPhase === 'aiming' || curTs.turnPhase === 'shooting'),
-          calledPocketId: useGameStore.getState().calledPocketId,
+          calledPocketId: manualPocketCallRef.current
+            ? useGameStore.getState().calledPocketId
+            : null,
           firstContactOnly: Boolean(stage?.firstContactGuideOnly),
           showCushionBounce,
           isAiming: curTs.turnPhase === 'aiming',

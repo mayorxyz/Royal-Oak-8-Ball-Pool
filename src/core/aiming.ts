@@ -1,8 +1,13 @@
+import { BALL_FRICTION } from './collisions';
 import {
   BALL_RADIUS,
+  BALL_RESTITUTION,
   CENTER_Y,
   CUSHION_RESTITUTION,
   HEAD_STRING_X,
+  MAX_SHOT_SPEED,
+  MIN_SHOT_SPEED,
+  SLIDING_DECEL,
   TABLE_HEIGHT,
   TABLE_WIDTH,
 } from './constants';
@@ -20,6 +25,47 @@ export interface AimCandidate {
   score: number;
   alignment: number;
   kind: 'direct' | 'bank' | 'combo' | 'safety';
+}
+
+const ROLL_DRAG = 130; // average slowdown of a rolling ball, px/s^2
+const ARRIVAL_SPEED = 250; // object ball speed wanted at the pocket
+
+/** How far (radians) friction drags the object ball off the contact line. */
+function throwAngle(cos: number, sin: number): number {
+  const ratio = Math.abs(sin) / Math.max(0.05, cos);
+  return Math.atan(Math.min(BALL_FRICTION, ratio / (3.5 * (1 + BALL_RESTITUTION))));
+}
+
+function rotate(x: number, y: number, a: number): { x: number; y: number } {
+  const c = Math.cos(a);
+  const s = Math.sin(a);
+  return { x: x * c - y * s, y: x * s + y * c };
+}
+
+/** Ghost ball position that sends the target along (dirX, dirY) after throw. */
+function aimGhost(cue: Ball, target: Ball, dirX: number, dirY: number) {
+  let n = { x: dirX, y: dirY };
+  for (let i = 0; i < 3; i++) {
+    const cx = target.x - n.x * BALL_RADIUS * 2 - cue.x;
+    const cy = target.y - n.y * BALL_RADIUS * 2 - cue.y;
+    const len = Math.hypot(cx, cy) || 1;
+    const cos = (cx * n.x + cy * n.y) / len;
+    const sin = (n.x * cy - n.y * cx) / len;
+    n = rotate(dirX, dirY, -Math.sign(sin) * throwAngle(cos, sin));
+  }
+  return { x: target.x - n.x * BALL_RADIUS * 2, y: target.y - n.y * BALL_RADIUS * 2 };
+}
+
+/** Power needed so the last ball still reaches the pocket. */
+function powerFor(cueDist: number, objectDist: number, alignment: number): number {
+  const objSpeed = 1.4 * Math.sqrt(ARRIVAL_SPEED ** 2 + 2 * ROLL_DRAG * objectDist);
+  const impact = objSpeed / (0.5 * (1 + BALL_RESTITUTION) * Math.max(0.2, alignment));
+  const speed = Math.min(
+    Math.sqrt(impact ** 2 + 2 * SLIDING_DECEL * cueDist),
+    1.4 * Math.sqrt(impact ** 2 + 2 * ROLL_DRAG * cueDist)
+  );
+  const t = (speed - MIN_SHOT_SPEED) / (MAX_SHOT_SPEED - MIN_SHOT_SPEED);
+  return Math.pow(Math.max(0.03, Math.min(0.9, t)), 1 / 1.35);
 }
 
 export function isSegmentClear(
@@ -97,8 +143,7 @@ export function findDirectPotCandidates(
       const dirTPX = tpx / tpDist;
       const dirTPY = tpy / tpDist;
 
-      const ghostX = target.x - dirTPX * (BALL_RADIUS * 2);
-      const ghostY = target.y - dirTPY * (BALL_RADIUS * 2);
+      const { x: ghostX, y: ghostY } = aimGhost(cue, target, dirTPX, dirTPY);
       if (!isInsideTable(ghostX, ghostY)) continue;
 
       const cgx = ghostX - cue.x;
@@ -145,17 +190,13 @@ export function findDirectPotCandidates(
         }
       }
 
-      const rawPower = Math.min(
-        0.88,
-        Math.max(0.32, 0.28 + (cgDist + tpDist) / 1450 + (1 - alignment) * 0.2)
-      );
       const spinY = options.highAccuracy ? (alignment > 0.88 ? 0.15 : -0.1) : 0;
 
       candidates.push({
         targetId: target.id,
         pocketId: pocket.id,
         angle: Math.atan2(dirCGY, dirCGX),
-        power: rawPower,
+        power: powerFor(cgDist, tpDist, alignment),
         spinX: 0,
         spinY,
         score,
@@ -198,8 +239,7 @@ export function findBankShotCandidates(
         const dirTPX = tpx / tpDist;
         const dirTPY = tpy / tpDist;
 
-        const ghostX = target.x - dirTPX * (BALL_RADIUS * 2);
-        const ghostY = target.y - dirTPY * (BALL_RADIUS * 2);
+        const { x: ghostX, y: ghostY } = aimGhost(cue, target, dirTPX, dirTPY);
         if (!isInsideTable(ghostX, ghostY)) continue;
 
         const cgx = ghostX - cue.x;
@@ -245,7 +285,7 @@ export function findBankShotCandidates(
           targetId: target.id,
           pocketId: pocket.id,
           angle: Math.atan2(dirCGY, dirCGX),
-          power: Math.min(0.84, Math.max(0.5, 0.45 + (cgDist + tpDist) / 2200)),
+          power: powerFor(cgDist, tpDist / CUSHION_RESTITUTION ** 2, align),
           spinX: 0,
           spinY: 0,
           score: align * 60 - (cgDist + tpDist) * 0.045,
@@ -280,8 +320,7 @@ export function findComboCandidates(
         const ux2 = sdx / sDist;
         const uy2 = sdy / sDist;
 
-        const ghost2X = second.x - ux2 * (BALL_RADIUS * 2);
-        const ghost2Y = second.y - uy2 * (BALL_RADIUS * 2);
+        const { x: ghost2X, y: ghost2Y } = aimGhost(first, second, ux2, uy2);
         if (!isInsideTable(ghost2X, ghost2Y)) continue;
 
         const fdx = ghost2X - first.x;
@@ -294,8 +333,7 @@ export function findComboCandidates(
         const align2 = ux1 * ux2 + uy1 * uy2;
         if (align2 < 0.48) continue;
 
-        const ghost1X = first.x - ux1 * (BALL_RADIUS * 2);
-        const ghost1Y = first.y - uy1 * (BALL_RADIUS * 2);
+        const { x: ghost1X, y: ghost1Y } = aimGhost(cue, first, ux1, uy1);
         if (!isInsideTable(ghost1X, ghost1Y)) continue;
 
         const cgx = ghost1X - cue.x;
@@ -317,7 +355,7 @@ export function findComboCandidates(
           targetId: first.id,
           pocketId: pocket.id,
           angle: Math.atan2(ucy, ucx),
-          power: Math.min(0.86, 0.46 + (cgDist + fDist + sDist) / 2100),
+          power: powerFor(cgDist, fDist + sDist, align1 * align2),
           spinX: 0,
           spinY: 0,
           score: align1 * align2 * 85 - (cgDist + fDist + sDist) * 0.035,
@@ -375,7 +413,7 @@ export function findSafetyCandidate(
         targetId: target.id,
         pocketId: null,
         angle: baseAngle + off,
-        power: snookerMode ? 0.36 : 0.44,
+        power: snookerMode ? 0.27 : 0.33,
         spinX: 0,
         spinY: 0,
         score,
@@ -481,8 +519,9 @@ export function inferRealisticCalledPocket(
   const nx = hitBall.x - ghostX;
   const ny = hitBall.y - ghostY;
   const nLen = Math.hypot(nx, ny) || 1;
-  const ux = nx / nLen;
-  const uy = ny / nLen;
+  const cos = (nx * dx + ny * dy) / nLen;
+  const sin = (nx * dy - ny * dx) / nLen;
+  const { x: ux, y: uy } = rotate(nx / nLen, ny / nLen, Math.sign(sin) * throwAngle(cos, sin));
 
   const matchingPockets: Array<{ id: number; score: number }> = [];
   for (const p of POCKETS) {
