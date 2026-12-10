@@ -16,9 +16,11 @@ import {
   getCueSkin,
   TABLE_SKINS,
 } from '../data/skins';
+import { getTournamentById } from '../modes/tournaments';
 import { useGameStore } from '../store/useGameStore';
 import { useProgressionStore } from '../store/useProgressionStore';
 import { Button, Chip, NavRail, TopBar } from './components';
+import { TournamentTrophySvg } from './components/TournamentTrophySvg';
 import {
   BallSetPreviewCanvas,
   CueComparisonBars,
@@ -74,7 +76,8 @@ export const InventoryScreen: React.FC = () => {
     prog.inventory.coinBoostPacks +
     prog.inventory.spinTokens +
     prog.inventory.mysteryCrates +
-    prog.inventory.eventTrophies.length;
+    prog.inventory.eventTrophies.length +
+    prog.tournaments.trophies.length;
 
   const flashNotice = (msg: string) => {
     setActionNotice(msg);
@@ -219,11 +222,14 @@ export const InventoryScreen: React.FC = () => {
                       },
                       {
                         kind: 'trophies' as ItemKind,
-                        name: 'Event Trophies',
-                        qty: `${prog.inventory.eventTrophies.length} earned`,
-                        subtitle: 'Medallions & cups won in live pool events',
+                        name: 'Trophies & Cups',
+                        qty: `${
+                          prog.tournaments.trophies.length + prog.inventory.eventTrophies.length
+                        } earned`,
+                        subtitle: 'Championship cups & live event medallions',
                         Icon: Trophy,
-                        highlight: prog.inventory.eventTrophies.length > 0,
+                        highlight:
+                          prog.tournaments.trophies.length + prog.inventory.eventTrophies.length > 0,
                       },
                     ] as const
                   ).map((item) => {
@@ -488,29 +494,55 @@ export const InventoryScreen: React.FC = () => {
                     <>
                       <div>
                         <h2 className="text-[16px] font-semibold text-[#111111]">
-                          Event Trophies
+                          Tournament & Event Trophies
                         </h2>
                         <p className="text-[12px] text-[#8A8A8E] mt-1 leading-snug">
-                          Earned by winning Daily Spotlights, Speed Blitzes, or Weekly Knockout
-                          Cups in Live Events.
+                          Cups won in single-elimination Tournaments and Live Events.
                         </p>
                       </div>
                       <div className="space-y-1.5">
-                        {prog.inventory.eventTrophies.length === 0 ? (
-                          <div className="rounded-[12px] bg-[#F4F4F6] p-2.5 text-[11px] text-[#8A8A8E]">
-                            No event trophies yet. Win an event match to earn your first!
-                          </div>
-                        ) : (
-                          prog.inventory.eventTrophies.map((t) => (
+                        {prog.tournaments.trophies.map((tr) => {
+                          const tourn = getTournamentById(tr.tournamentId);
+                          return (
                             <div
-                              key={t}
-                              className="rounded-[10px] bg-[#FFF1EA] px-2.5 py-1.5 text-[11px] font-semibold text-[#F05A1A] flex items-center gap-1.5"
+                              key={tr.id}
+                              className="rounded-[12px] bg-[#111111] text-white px-2.5 py-2 flex items-center gap-2"
                             >
-                              <Trophy className="w-3.5 h-3.5 shrink-0" strokeWidth={1.75} />
-                              <span className="truncate">{t}</span>
+                              <TournamentTrophySvg
+                                motif={tr.motif}
+                                primary={tourn?.theme.trophyPalette.primary ?? '#F59E0B'}
+                                secondary={tourn?.theme.trophyPalette.secondary ?? '#F05A1A'}
+                                size={32}
+                                className="shrink-0"
+                              />
+                              <div className="min-w-0 flex-1">
+                                <div className="text-[11.5px] font-semibold truncate">
+                                  {tr.trophyName}
+                                </div>
+                                <div className="text-[10px] text-white/70 truncate">
+                                  {tr.tournamentName} · Won ×{tr.winsCount}
+                                </div>
+                              </div>
                             </div>
-                          ))
-                        )}
+                          );
+                        })}
+
+                        {prog.inventory.eventTrophies.map((t) => (
+                          <div
+                            key={t}
+                            className="rounded-[10px] bg-[#FFF1EA] px-2.5 py-1.5 text-[11px] font-semibold text-[#F05A1A] flex items-center gap-1.5"
+                          >
+                            <Trophy className="w-3.5 h-3.5 shrink-0" strokeWidth={1.75} />
+                            <span className="truncate">{t}</span>
+                          </div>
+                        ))}
+
+                        {prog.tournaments.trophies.length === 0 &&
+                          prog.inventory.eventTrophies.length === 0 && (
+                            <div className="rounded-[12px] bg-[#F4F4F6] p-2.5 text-[11px] text-[#8A8A8E]">
+                              No trophies yet. Win a Tournament Cup or Live Event to earn your first!
+                            </div>
+                          )}
                       </div>
                     </>
                   )}
@@ -567,16 +599,28 @@ export const InventoryScreen: React.FC = () => {
                 )}
 
                 {selectedItemKind === 'trophies' && (
-                  <Button
-                    fullWidth
-                    variant="primary"
-                    onClick={() => {
-                      soundEngine.playUiTap();
-                      navigate('events');
-                    }}
-                  >
-                    Play Live Events
-                  </Button>
+                  <div className="grid grid-cols-2 gap-1.5">
+                    <Button
+                      fullWidth
+                      variant="secondary"
+                      onClick={() => {
+                        soundEngine.playUiTap();
+                        navigate('events');
+                      }}
+                    >
+                      Events
+                    </Button>
+                    <Button
+                      fullWidth
+                      variant="primary"
+                      onClick={() => {
+                        soundEngine.playUiTap();
+                        navigate('tournaments');
+                      }}
+                    >
+                      Tournaments
+                    </Button>
+                  </div>
                 )}
               </>
             ) : (

@@ -1,10 +1,12 @@
 import React, { useMemo, useState } from 'react';
 import {
   Backpack,
+  BarChart3,
   Bell,
   Calendar,
   Compass,
   Coins,
+  Crown,
   Disc,
   Gift,
   Lock,
@@ -257,8 +259,8 @@ export const MainMenu: React.FC = () => {
             </Card>
           )}
 
-          {/* Quick-Action Tiles (2x5 compact landscape grid) */}
-          <div className="grid grid-cols-5 gap-1.5 shrink-0">
+          {/* Quick-Action Tiles (2x6 compact landscape grid) */}
+          <div className="grid grid-cols-6 gap-1.5 shrink-0">
             {(
               [
                 {
@@ -270,6 +272,12 @@ export const MainMenu: React.FC = () => {
                   label: 'Tours',
                   icon: Map,
                   onClick: () => openTour('eightBall'),
+                },
+                {
+                  label: 'Tournaments',
+                  icon: Crown,
+                  highlight: prog.tournaments.activeBracket?.status === 'active',
+                  onClick: () => navigate('tournaments'),
                 },
                 {
                   label: 'Champs',
@@ -306,6 +314,11 @@ export const MainMenu: React.FC = () => {
                   label: 'Shop',
                   icon: ShoppingBag,
                   onClick: () => navigate('shop'),
+                },
+                {
+                  label: 'Stats',
+                  icon: BarChart3,
+                  onClick: () => navigate('stats'),
                 },
                 {
                   label: 'Practice',

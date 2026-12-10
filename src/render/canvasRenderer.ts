@@ -30,6 +30,7 @@ export interface RenderTableState {
   calledPocketId?: number | null;
   firstContactOnly?: boolean;
   showCushionBounce?: boolean;
+  hideCueBallPathGuide?: boolean;
   isAiming: boolean;
   showCueAndGuide: boolean;
   aimAngle: number;
@@ -227,6 +228,7 @@ export function renderPoolTable(
           spinY: state.spinY,
           firstContactOnly: Boolean(state.firstContactOnly),
           showCushionBounce: state.showCushionBounce ?? true,
+          hideCueBallPathGuide: Boolean(state.hideCueBallPathGuide),
         }
       );
     }

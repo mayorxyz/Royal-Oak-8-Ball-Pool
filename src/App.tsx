@@ -17,6 +17,8 @@ import { ShopScreen } from './ui/ShopScreen';
 import { SimulatorScreen } from './ui/SimulatorScreen';
 import { SplashScreen } from './ui/SplashScreen';
 import { StatsScreen } from './ui/StatsScreen';
+import { TournamentTrophyScreen } from './ui/TournamentTrophyScreen';
+import { TournamentsScreen } from './ui/TournamentsScreen';
 import { WalletHistoryScreen } from './ui/WalletHistoryScreen';
 import { ExitConfirmModal, RotateOverlay } from './ui/components';
 import {
@@ -106,6 +108,10 @@ export default function App() {
         return <TourMapScreen />;
       case 'championships':
         return <ChampionshipScreen />;
+      case 'tournaments':
+        return <TournamentsScreen />;
+      case 'tournament_trophy':
+        return <TournamentTrophyScreen />;
       case 'challenges':
         return <ChallengesScreen />;
       case 'events':

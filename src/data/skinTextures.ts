@@ -164,6 +164,12 @@ export const TABLE_TEXTURES: Record<string, TableTexture> = {
   nine_world_table_8: table({ nap: 0.35, lightPool: 0.8, lightRadius: 0.84, railGrain: 0.48, railGloss: 0.88, diamond: 'brass', diamondColor: '#facc15', pocketRim: '#5c3c18', shadowStrength: 0.52 }),
   nine_world_table_9: table({ nap: 0.52, lightPool: 0.72, railGrain: 0.66, railGloss: 0.65, diamond: 'brass', diamondColor: '#d9541e', pocketRim: '#1f100a', shadowStrength: 0.55 }),
   nine_world_table_10: table({ nap: 0.28, weaveDensity: 48, lightPool: 0.84, lightRadius: 0.86, railGrain: 0.58, railGloss: 0.94, diamond: 'brass', diamondColor: '#e0b23a', pocketRim: '#4a2a17', shadowStrength: 0.55 }),
+  table_tourn_rio: table({ nap: 0.42, weaveDensity: 42, lightPool: 0.72, railGrain: 0.55, railGloss: 0.68, diamond: 'brass', diamondColor: '#f5b731', pocketRim: '#3a2210', shadowStrength: 0.48 }),
+  table_tourn_amsterdam: table({ nap: 0.34, weaveDensity: 44, lightPool: 0.68, railGrain: 0.48, railGloss: 0.76, diamond: 'brass', diamondColor: '#e2b45a', pocketRim: '#26140a', shadowStrength: 0.5 }),
+  table_tourn_barcelona: table({ nap: 0.36, weaveDensity: 44, lightPool: 0.74, railGrain: 0.5, railGloss: 0.82, diamond: 'brass', diamondColor: '#d9a441', pocketRim: '#2d0f0a', shadowStrength: 0.52 }),
+  table_tourn_tokyo: table({ nap: 0.24, weaveDensity: 48, lightPool: 0.78, lightRadius: 0.84, railGrain: 0.25, railGloss: 0.88, diamond: 'pearl', diamondColor: '#22d3ee', pocketRim: '#0d0d12', shadowStrength: 0.52 }),
+  table_tourn_singapore: table({ nap: 0.3, weaveDensity: 46, lightPool: 0.82, lightRadius: 0.85, railGrain: 0.52, railGloss: 0.9, diamond: 'brass', diamondColor: '#e5b842', pocketRim: '#220a06', shadowStrength: 0.54 }),
+  table_tourn_monaco: table({ nap: 0.26, weaveDensity: 50, lightPool: 0.86, lightRadius: 0.88, railGrain: 0.56, railGloss: 0.95, diamond: 'brass', diamondColor: '#e7bf52', pocketRim: '#29150a', shadowStrength: 0.56 }),
 };
 
 const BALL_BY_FINISH: Record<'gloss' | 'matte' | 'pearl' | 'metallic', BallTexture> = {

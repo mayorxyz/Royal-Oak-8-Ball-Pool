@@ -47,6 +47,7 @@ export const ResultsScreen: React.FC = () => {
 
   const isVsBot = resultSummary.playKind === 'vs_bot';
   const isChampionship = resultSummary.playKind === 'championship';
+  const isTournament = resultSummary.playKind === 'tournament';
   const isChallenge = resultSummary.playKind === 'challenge';
   const isEvent = resultSummary.playKind === 'event';
   const isClub = resultSummary.playKind === 'club';
@@ -59,6 +60,7 @@ export const ResultsScreen: React.FC = () => {
     soundEngine.playUiTap();
     if (resultSummary.isTour) openTour(resultSummary.tourId);
     else if (isChampionship) navigate('championships');
+    else if (isTournament) navigate('tournaments');
     else if (isChallenge) navigate('challenges');
     else if (isEvent) navigate('events');
     else if (isClub) navigate('clubs');
@@ -99,7 +101,11 @@ export const ResultsScreen: React.FC = () => {
             <div className="space-y-2">
               <div className="flex items-center justify-between">
                 <Chip variant={resultSummary.won ? 'accent' : 'neutral'}>
-                  {isChampionship
+                  {isTournament
+                    ? `${resultSummary.tournamentName ?? 'Tournament'} · ${
+                        resultSummary.tournamentRoundLabel ?? 'Bracket'
+                      }`
+                    : isChampionship
                     ? resultSummary.championshipName ?? 'Championship'
                     : isChallenge
                     ? `Challenge Lv.${resultSummary.challengeLevel ?? 1}`
@@ -179,6 +185,25 @@ export const ResultsScreen: React.FC = () => {
                   <span className="font-medium text-[#111111]">Club Chest XP</span>
                   <span className="font-num font-bold text-[#F05A1A]">
                     +{resultSummary.clubXpAdded} XP
+                  </span>
+                </div>
+              )}
+
+              {isTournament && (
+                <div className="rounded-[14px] bg-[#F4F4F6] p-2.5 flex items-center justify-between text-[12px]">
+                  <span className="font-medium text-[#111111]">
+                    {resultSummary.tournamentBracketStatus === 'champion'
+                      ? 'Champion Crowned'
+                      : resultSummary.tournamentBracketStatus === 'active'
+                      ? 'Bracket Status'
+                      : 'Eliminated'}
+                  </span>
+                  <span className="font-semibold text-[#F05A1A]">
+                    {resultSummary.tournamentBracketStatus === 'champion'
+                      ? 'Trophy Earned'
+                      : resultSummary.tournamentBracketStatus === 'active'
+                      ? 'Advanced'
+                      : 'Out of Draw'}
                   </span>
                 </div>
               )}
@@ -306,6 +331,8 @@ export const ResultsScreen: React.FC = () => {
             >
               {resultSummary.isTour
                 ? 'Tours'
+                : isTournament
+                ? 'Bracket'
                 : isChampionship
                 ? 'Championships'
                 : isChallenge
@@ -317,7 +344,25 @@ export const ResultsScreen: React.FC = () => {
                 : 'Home'}
             </Button>
 
-            {isChallenge && resultSummary.won && resultSummary.nextChallengeLevel ? (
+            {isTournament ? (
+              <Button
+                variant="primary"
+                icon={<Trophy className="w-4 h-4" strokeWidth={1.75} />}
+                onClick={() => {
+                  soundEngine.playUiTap();
+                  navigate(
+                    resultSummary.tournamentWonCup ? 'tournament_trophy' : 'tournaments'
+                  );
+                }}
+                className="min-h-[46px] h-compact:min-h-[44px]"
+              >
+                {resultSummary.tournamentWonCup
+                  ? 'View Trophy'
+                  : resultSummary.tournamentBracketStatus === 'active'
+                  ? 'View Bracket'
+                  : 'Tournaments'}
+              </Button>
+            ) : isChallenge && resultSummary.won && resultSummary.nextChallengeLevel ? (
               <Button
                 variant="primary"
                 icon={<ArrowRight className="w-4 h-4" strokeWidth={1.75} />}

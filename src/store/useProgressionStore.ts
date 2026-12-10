@@ -45,6 +45,16 @@ import {
   getLiveEventById,
 } from '../modes/events';
 import { normalizeEightBallStageId } from '../modes/eightBall/stages';
+import {
+  TOURNAMENTS,
+  type TournamentBracketState,
+  type TournamentId,
+  type TournamentTrophyRecord,
+  type TournamentsProgressData,
+  advanceBracketAfterUserMatch,
+  createTournamentBracket,
+  getTournamentById,
+} from '../modes/tournaments';
 import { PoolVariant, StageProgressRecord, TourId } from '../modes/types';
 
 const STORAGE_KEY = 'royal_oak_pool_save_v1';
@@ -103,6 +113,7 @@ interface DevUnlockBackup {
   tours: ToursProgressMap;
   championships: Record<string, ChampionshipProgressRecord>;
   challengeProgress: ChallengeProgressState;
+  tournaments: TournamentsProgressData;
   unlockedAchievements: string[];
 }
 
@@ -129,6 +140,7 @@ interface NonWalletPersistedData {
   tours: ToursProgressMap;
   championships: Record<string, ChampionshipProgressRecord>;
   challengeProgress: ChallengeProgressState;
+  tournaments: TournamentsProgressData;
   inventory: PlayerInventoryState;
   eventsProgress: EventsProgressState;
   clubsProgress: ClubProgressState;
@@ -174,6 +186,82 @@ function getDefaultInventory(): PlayerInventoryState {
   };
 }
 
+function getDefaultTournamentsProgress(): TournamentsProgressData {
+  return {
+    unlockedIds: [TOURNAMENTS[0].id],
+    completedIds: [],
+    winsByTournamentId: {},
+    trophies: [],
+    activeBracket: null,
+  };
+}
+
+function normalizeTournamentsProgress(
+  raw: Partial<TournamentsProgressData> | undefined | null
+): TournamentsProgressData {
+  const validIds = new Set<TournamentId>(TOURNAMENTS.map((t) => t.id));
+  const defaults = getDefaultTournamentsProgress();
+  if (!raw || typeof raw !== 'object') return defaults;
+
+  const unlockedSet = new Set<TournamentId>([TOURNAMENTS[0].id]);
+  if (Array.isArray(raw.unlockedIds)) {
+    for (const id of raw.unlockedIds) {
+      if (validIds.has(id)) unlockedSet.add(id);
+    }
+  }
+
+  const completedSet = new Set<TournamentId>();
+  if (Array.isArray(raw.completedIds)) {
+    for (const id of raw.completedIds) {
+      if (validIds.has(id)) completedSet.add(id);
+    }
+  }
+
+  // Ensure sequential unlocks remain consistent with completedIds
+  for (let i = 0; i < TOURNAMENTS.length - 1; i++) {
+    if (completedSet.has(TOURNAMENTS[i].id)) {
+      unlockedSet.add(TOURNAMENTS[i + 1].id);
+    }
+  }
+
+  const winsByTournamentId: Record<string, number> = {};
+  if (raw.winsByTournamentId && typeof raw.winsByTournamentId === 'object') {
+    for (const [k, v] of Object.entries(raw.winsByTournamentId)) {
+      if (validIds.has(k as TournamentId) && typeof v === 'number' && Number.isFinite(v) && v > 0) {
+        winsByTournamentId[k] = Math.floor(v);
+      }
+    }
+  }
+
+  const trophies: TournamentTrophyRecord[] = Array.isArray(raw.trophies)
+    ? raw.trophies.filter(
+        (tr): tr is TournamentTrophyRecord =>
+          Boolean(tr) && typeof tr.tournamentId === 'string' && validIds.has(tr.tournamentId)
+      )
+    : [];
+
+  let activeBracket: TournamentBracketState | null = null;
+  if (
+    raw.activeBracket &&
+    typeof raw.activeBracket === 'object' &&
+    validIds.has(raw.activeBracket.tournamentId) &&
+    Array.isArray(raw.activeBracket.rounds)
+  ) {
+    activeBracket = {
+      ...raw.activeBracket,
+      inMatch: false,
+    };
+  }
+
+  return {
+    unlockedIds: Array.from(unlockedSet),
+    completedIds: Array.from(completedSet),
+    winsByTournamentId,
+    trophies,
+    activeBracket,
+  };
+}
+
 function getDefaultNonWalletData(): NonWalletPersistedData {
   return {
     ownedCueIds: ['cue_maple_classic'],
@@ -192,6 +280,7 @@ function getDefaultNonWalletData(): NonWalletPersistedData {
       completedCount: 0,
       bestLevel: 1,
     },
+    tournaments: getDefaultTournamentsProgress(),
     inventory: getDefaultInventory(),
     eventsProgress: {
       cycleKey: getEventCycleKey(),
@@ -284,6 +373,7 @@ function normalizeDevUnlockBackup(
       completedCount: Math.max(0, Math.floor(Number(raw.challengeProgress?.completedCount) || 0)),
       bestLevel: Math.max(1, Math.floor(Number(raw.challengeProgress?.bestLevel) || 1)),
     },
+    tournaments: normalizeTournamentsProgress(raw.tournaments),
     unlockedAchievements: Array.isArray(raw.unlockedAchievements)
       ? raw.unlockedAchievements.filter((id) => typeof id === 'string')
       : [],
@@ -443,6 +533,7 @@ function loadFromStorage(): NonWalletPersistedData {
           Math.floor(Number(parsed.challengeProgress?.bestLevel) || 1)
         ),
       },
+      tournaments: normalizeTournamentsProgress(parsed.tournaments),
       inventory,
       eventsProgress,
       clubsProgress,
@@ -619,6 +710,33 @@ export interface ProgressionStore extends NonWalletPersistedData, WalletMirrorSt
   }) => OutcomeBreakdown & {
     nextLevel: number;
   };
+  isTournamentUnlocked: (tournamentId: TournamentId) => boolean;
+  enterTournament: (tournamentId: TournamentId) => {
+    ok: boolean;
+    reason?: string;
+    bracket?: TournamentBracketState;
+  };
+  markTournamentMatchStarted: () => void;
+  recordTournamentMatchOutcome: (params: {
+    won: boolean;
+    userScoreLabel?: string;
+    ballsPocketedByUser: number;
+    maxStreakInMatch: number;
+    cleanClearance: boolean;
+    breakAndRun: boolean;
+  }) => OutcomeBreakdown & {
+    tournamentId: TournamentId | null;
+    tournamentName: string;
+    isFinal: boolean;
+    wonCupNow: boolean;
+    newlyUnlockedTournamentName: string | null;
+    newlyEarnedTrophy: TournamentTrophyRecord | null;
+    roundIndexAfter: number;
+    bracketStatus: TournamentBracketState['status'] | null;
+  };
+  forfeitActiveTournamentMatch: () => boolean;
+  abandonActiveTournamentBracket: () => void;
+  dismissFinishedTournamentBracket: () => void;
   canClaimFreeSpin: () => boolean;
   canSpinWheel: () => boolean;
   performLuckySpin: (slice: SpinSlice) => {
@@ -741,6 +859,7 @@ function extractNonWallet(s: NonWalletPersistedData): NonWalletPersistedData {
     tours: s.tours,
     championships: s.championships,
     challengeProgress: s.challengeProgress,
+    tournaments: s.tournaments,
     inventory: s.inventory,
     eventsProgress: s.eventsProgress,
     clubsProgress: s.clubsProgress,
@@ -1406,6 +1525,254 @@ export const useProgressionStore = create<ProgressionStore>((set, get) => ({
     };
   },
 
+  isTournamentUnlocked: (tournamentId: TournamentId) =>
+    get().tournaments.unlockedIds.includes(tournamentId),
+
+  enterTournament: (tournamentId: TournamentId) => {
+    const state = get();
+    const tourn = getTournamentById(tournamentId);
+    if (!tourn) {
+      return { ok: false, reason: 'Tournament not found' };
+    }
+    if (!state.tournaments.unlockedIds.includes(tournamentId)) {
+      return { ok: false, reason: 'Win the previous tournament to unlock' };
+    }
+    if (state.tournaments.activeBracket && state.tournaments.activeBracket.status === 'active') {
+      return { ok: false, reason: 'Finish or abandon your active bracket first' };
+    }
+    const balance = wallet.getBalance();
+    if (balance < tourn.entryFee) {
+      return { ok: false, reason: `Need ${tourn.entryFee} coins to enter` };
+    }
+    const debited = wallet.debit(tourn.entryFee, `Tournament Entry · ${tourn.name}`, 'fee');
+    if (!debited) {
+      return { ok: false, reason: `Need ${tourn.entryFee} coins to enter` };
+    }
+
+    const bracket = createTournamentBracket(tourn);
+    const draft: NonWalletPersistedData = {
+      ...extractNonWallet(state),
+      tournaments: {
+        ...state.tournaments,
+        activeBracket: bracket,
+      },
+    };
+    saveToStorage(draft);
+    set({ ...draft, ...readWalletMirror() });
+    return { ok: true, bracket };
+  },
+
+  markTournamentMatchStarted: () => {
+    const state = get();
+    const cur = state.tournaments.activeBracket;
+    if (!cur || cur.status !== 'active' || cur.inMatch) return;
+    const draft: NonWalletPersistedData = {
+      ...extractNonWallet(state),
+      tournaments: {
+        ...state.tournaments,
+        activeBracket: {
+          ...cur,
+          inMatch: true,
+        },
+      },
+    };
+    saveToStorage(draft);
+    set(draft);
+  },
+
+  recordTournamentMatchOutcome: ({
+    won,
+    userScoreLabel,
+    ballsPocketedByUser,
+    maxStreakInMatch,
+    cleanClearance,
+    breakAndRun,
+  }) => {
+    const state = get();
+    const active = state.tournaments.activeBracket;
+    const tourn = active ? getTournamentById(active.tournamentId) : undefined;
+
+    if (!active || !tourn || active.status !== 'active') {
+      return {
+        base: 0,
+        bonuses: 0,
+        prize: 0,
+        fee: 0,
+        floorTopUp: 0,
+        achievementCoins: 0,
+        coinsAwarded: 0,
+        newlyUnlocked: [],
+        tournamentId: active?.tournamentId ?? null,
+        tournamentName: tourn?.name ?? 'Tournament',
+        isFinal: false,
+        wonCupNow: false,
+        newlyUnlockedTournamentName: null,
+        newlyEarnedTrophy: null,
+        roundIndexAfter: active?.currentRoundIndex ?? 0,
+        bracketStatus: active?.status ?? null,
+      };
+    }
+
+    const wasFinal = active.currentRoundIndex >= active.totalRounds - 1;
+    let nextBracket = advanceBracketAfterUserMatch(active, tourn, won, userScoreLabel);
+
+    let prize = 0;
+    let newlyUnlockedTournamentName: string | null = null;
+    let newlyEarnedTrophy: TournamentTrophyRecord | null = null;
+
+    const nextUnlocked = new Set<TournamentId>(state.tournaments.unlockedIds);
+    const nextCompleted = new Set<TournamentId>(state.tournaments.completedIds);
+    const nextWinsMap = { ...state.tournaments.winsByTournamentId };
+    let nextTrophies = [...state.tournaments.trophies];
+
+    if (nextBracket.status === 'champion' && !active.prizePaid) {
+      prize = wallet.credit(
+        tourn.winnerPrize,
+        `Tournament Champion · ${tourn.name}`,
+        'prize'
+      );
+      nextBracket = {
+        ...nextBracket,
+        prizePaid: true,
+      };
+      nextCompleted.add(tourn.id);
+      nextWinsMap[tourn.id] = (nextWinsMap[tourn.id] ?? 0) + 1;
+
+      const nextTourn = TOURNAMENTS[tourn.index]; // 1-based index points to next entry
+      if (nextTourn && !nextUnlocked.has(nextTourn.id)) {
+        nextUnlocked.add(nextTourn.id);
+        newlyUnlockedTournamentName = nextTourn.name;
+      }
+
+      const existingIdx = nextTrophies.findIndex((tr) => tr.tournamentId === tourn.id);
+      const trophyEntry: TournamentTrophyRecord = {
+        id: `trophy_${tourn.id}`,
+        tournamentId: tourn.id,
+        tournamentName: tourn.name,
+        city: tourn.theme.city,
+        trophyName: tourn.theme.trophyName,
+        motif: tourn.theme.trophyPalette.motif,
+        earnedAt: Date.now(),
+        winsCount: nextWinsMap[tourn.id],
+        prizeWon: tourn.winnerPrize,
+      };
+      if (existingIdx >= 0) {
+        nextTrophies[existingIdx] = trophyEntry;
+      } else {
+        nextTrophies.push(trophyEntry);
+      }
+      newlyEarnedTrophy = trophyEntry;
+    }
+
+    const matchSideCoins = won
+      ? 25 + ballsPocketedByUser * 3 + (cleanClearance ? 15 : 0) + (breakAndRun ? 15 : 0)
+      : 0;
+    if (matchSideCoins > 0) {
+      wallet.credit(
+        matchSideCoins,
+        `${tourn.name} · Round ${active.currentRoundIndex + 1} win`,
+        'earn'
+      );
+    }
+
+    const draft: NonWalletPersistedData = {
+      ...extractNonWallet(state),
+      tournaments: {
+        unlockedIds: Array.from(nextUnlocked),
+        completedIds: Array.from(nextCompleted),
+        winsByTournamentId: nextWinsMap,
+        trophies: nextTrophies,
+        activeBracket: nextBracket,
+      },
+      stats: {
+        wins: state.stats.wins + (won ? 1 : 0),
+        gamesPlayed: state.stats.gamesPlayed + 1,
+        ballsPocketed: state.stats.ballsPocketed + ballsPocketedByUser,
+        bestStreak: Math.max(state.stats.bestStreak, maxStreakInMatch),
+      },
+    };
+
+    const { boostBonusCoins } = applyMatchClubAndBoost(draft, {
+      won,
+      ballsPocketedByUser,
+      maxStreakInMatch,
+      rawEarnCoins: matchSideCoins,
+      boostLabel: tourn.name,
+    });
+
+    const ach = evaluateAndClaimAchievements(draft);
+    draft.unlockedAchievements = ach.unlocked;
+
+    saveToStorage(draft);
+    set({ ...draft, ...readWalletMirror() });
+
+    return {
+      base: matchSideCoins,
+      bonuses: boostBonusCoins,
+      prize,
+      fee: 0,
+      floorTopUp: 0,
+      achievementCoins: ach.achievementCoins,
+      coinsAwarded: matchSideCoins + prize + boostBonusCoins + ach.achievementCoins,
+      newlyUnlocked: ach.newlyUnlocked,
+      tournamentId: tourn.id,
+      tournamentName: tourn.name,
+      isFinal: wasFinal,
+      wonCupNow: nextBracket.status === 'champion',
+      newlyUnlockedTournamentName,
+      newlyEarnedTrophy,
+      roundIndexAfter: nextBracket.currentRoundIndex,
+      bracketStatus: nextBracket.status,
+    };
+  },
+
+  forfeitActiveTournamentMatch: () => {
+    const state = get();
+    const active = state.tournaments.activeBracket;
+    if (!active || active.status !== 'active') return false;
+    get().recordTournamentMatchOutcome({
+      won: false,
+      userScoreLabel: 'Forfeit',
+      ballsPocketedByUser: 0,
+      maxStreakInMatch: 0,
+      cleanClearance: false,
+      breakAndRun: false,
+    });
+    return true;
+  },
+
+  abandonActiveTournamentBracket: () => {
+    const state = get();
+    const active = state.tournaments.activeBracket;
+    if (!active) return;
+    if (active.status === 'active') {
+      get().recordTournamentMatchOutcome({
+        won: false,
+        userScoreLabel: 'Withdrew',
+        ballsPocketedByUser: 0,
+        maxStreakInMatch: 0,
+        cleanClearance: false,
+        breakAndRun: false,
+      });
+    } else {
+      get().dismissFinishedTournamentBracket();
+    }
+  },
+
+  dismissFinishedTournamentBracket: () => {
+    const state = get();
+    if (!state.tournaments.activeBracket) return;
+    const draft: NonWalletPersistedData = {
+      ...extractNonWallet(state),
+      tournaments: {
+        ...state.tournaments,
+        activeBracket: null,
+      },
+    };
+    saveToStorage(draft);
+    set(draft);
+  },
+
   canClaimFreeSpin: () => wallet.canClaimFreeSpin(),
 
   canSpinWheel: () => wallet.canClaimFreeSpin() || get().inventory.spinTokens > 0,
@@ -2037,6 +2404,7 @@ export const useProgressionStore = create<ProgressionStore>((set, get) => ({
       tours: state.tours,
       championships: state.championships,
       challengeProgress: state.challengeProgress,
+      tournaments: state.tournaments,
       unlockedAchievements: state.unlockedAchievements,
     };
 
@@ -2068,6 +2436,10 @@ export const useProgressionStore = create<ProgressionStore>((set, get) => ({
       ownedBallSetIds: BALL_SET_SKINS.map((b) => b.id),
       tours: fullTours,
       championships: fullChamps,
+      tournaments: {
+        ...state.tournaments,
+        unlockedIds: TOURNAMENTS.map((t) => t.id),
+      },
       devUnlockBackup: state.devUnlockBackup ?? backup,
     };
     saveToStorage(next);
@@ -2093,6 +2465,7 @@ export const useProgressionStore = create<ProgressionStore>((set, get) => ({
       tours: b.tours,
       championships: normalizeChampionshipProgress(b.championships),
       challengeProgress: b.challengeProgress,
+      tournaments: b.tournaments ?? getDefaultTournamentsProgress(),
       unlockedAchievements: b.unlockedAchievements,
       devUnlockBackup: null,
     };

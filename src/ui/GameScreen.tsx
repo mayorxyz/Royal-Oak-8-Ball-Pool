@@ -53,6 +53,13 @@ import {
 } from '../modes/championships';
 import { getLiveEventById } from '../modes/events';
 import {
+  computeTournamentBotShotAsync,
+  getRoundLabel,
+  getTournamentById,
+  tournamentBotDecidePushOutAccept,
+  tournamentBotPlaceCueBall,
+} from '../modes/tournaments';
+import {
   type RulesEngineAdapter,
   createRulesEngineAdapter,
 } from '../modes/rulesEngineAdapter';
@@ -183,12 +190,22 @@ export const GameScreen: React.FC = () => {
     [game.playKind, prog]
   );
 
+  const tournament = useMemo(
+    () =>
+      game.playKind === 'tournament' && game.activeTournamentId
+        ? getTournamentById(game.activeTournamentId)
+        : undefined,
+    [game.playKind, game.activeTournamentId]
+  );
+
   const ruleSet = useMemo(
     () => (stage ? stage.ruleSet : mode.getQuickPlayRuleSet()),
     [stage, mode]
   );
 
-  const tableSkin = championship
+  const tableSkin = tournament
+    ? tournament.theme.tableSkin
+    : championship
     ? championship.tableSkin
     : liveEvent
     ? getTableSkin(liveEvent.tableSkinId)
@@ -375,7 +392,8 @@ export const GameScreen: React.FC = () => {
         game.playKind === 'vs_bot' ||
         game.playKind === 'championship' ||
         game.playKind === 'event' ||
-        game.playKind === 'club'
+        game.playKind === 'club' ||
+        game.playKind === 'tournament'
       ) {
         return true;
       }
@@ -403,8 +421,11 @@ export const GameScreen: React.FC = () => {
 
   const computeNextBreaker = useCallback(
     (nextRackScore: [number, number]): 0 | 1 => {
-      if (!stage) return 0;
       const totalPlayed = nextRackScore[0] + nextRackScore[1];
+      if (tournament) {
+        return (totalPlayed % 2) as 0 | 1;
+      }
+      if (!stage) return 0;
       if (stage.breakOwner === 'alternate') {
         return (totalPlayed % 2) as 0 | 1;
       }
@@ -416,7 +437,7 @@ export const GameScreen: React.FC = () => {
       }
       return 0;
     },
-    [stage, ruleSet.alternatingBreak]
+    [stage, tournament, ruleSet.alternatingBreak]
   );
 
   const completeMatchWithResult = useCallback(
@@ -496,9 +517,47 @@ export const GameScreen: React.FC = () => {
         wonCupNow: boolean;
       } | null = null;
       let clubMeta: { clubName: string; clubXpAdded: number } | null = null;
+      let tournamentMeta: {
+        tournamentId: typeof tournament extends undefined ? never : NonNullable<typeof tournament>['id'];
+        tournamentName: string;
+        tournamentRoundLabel: string;
+        tournamentBracketStatus: 'active' | 'eliminated' | 'champion' | null;
+        tournamentWonCup: boolean;
+        tournamentTrophy: ReturnType<typeof progStore.recordTournamentMatchOutcome>['newlyEarnedTrophy'];
+        unlockedNextTournamentName: string | null;
+      } | null = null;
 
       const outcome =
-        store.playKind === 'championship' && championship
+        store.playKind === 'tournament' && tournament
+          ? (() => {
+              const finalScore: [number, number] = [
+                store.rackScore[0] + (userWon ? 1 : 0),
+                store.rackScore[1] + (userWon ? 0 : 1),
+              ];
+              const scoreLabel = `${finalScore[0]}–${finalScore[1]}`;
+              const res = progStore.recordTournamentMatchOutcome({
+                won: userWon,
+                userScoreLabel: scoreLabel,
+                ballsPocketedByUser: params.userPocketedCount,
+                maxStreakInMatch: params.maxStreak,
+                cleanClearance,
+                breakAndRun,
+              });
+              tournamentMeta = {
+                tournamentId: tournament.id,
+                tournamentName: tournament.name,
+                tournamentRoundLabel: getRoundLabel(
+                  store.activeTournamentTotalRounds,
+                  store.activeTournamentRoundIndex
+                ),
+                tournamentBracketStatus: res.bracketStatus,
+                tournamentWonCup: res.wonCupNow,
+                tournamentTrophy: res.newlyEarnedTrophy,
+                unlockedNextTournamentName: res.newlyUnlockedTournamentName,
+              };
+              return res;
+            })()
+          : store.playKind === 'championship' && championship
           ? (() => {
               const res = progStore.recordChampionshipOutcome({
                 championshipId: championship.id,
@@ -598,6 +657,12 @@ export const GameScreen: React.FC = () => {
       const title =
         store.playKind === 'local_2p'
           ? `${store.playerNames[params.winner]} wins`
+          : store.playKind === 'tournament' && tournament
+          ? userWon
+            ? tournamentMeta?.tournamentWonCup
+              ? `${tournament.name} Champion`
+              : `${tournamentMeta?.tournamentRoundLabel ?? 'Round'} won`
+            : 'Eliminated'
           : store.playKind === 'challenge'
           ? userWon
             ? `Level ${challenge?.level ?? 1} cleared`
@@ -662,10 +727,17 @@ export const GameScreen: React.FC = () => {
           eventWonCup: eventMeta?.wonCupNow,
           clubName: clubMeta?.clubName,
           clubXpAdded: clubMeta?.clubXpAdded,
+          tournamentId: tournamentMeta?.tournamentId,
+          tournamentName: tournamentMeta?.tournamentName,
+          tournamentRoundLabel: tournamentMeta?.tournamentRoundLabel,
+          tournamentBracketStatus: tournamentMeta?.tournamentBracketStatus,
+          tournamentWonCup: tournamentMeta?.tournamentWonCup,
+          tournamentTrophy: tournamentMeta?.tournamentTrophy,
+          unlockedNextTournamentName: tournamentMeta?.unlockedNextTournamentName,
         });
       }, 650);
     },
-    [mode, stage, championship, challenge, liveEvent, activeClub]
+    [mode, stage, championship, challenge, liveEvent, activeClub, tournament]
   );
 
   const fireShot = useCallback(
@@ -740,7 +812,7 @@ export const GameScreen: React.FC = () => {
     [cueSkin.power, cueSkin.spin, isBotTurn, mode, ruleSet, stage, championship]
   );
 
-  // Bot turn orchestration (think delay calibrated to mode; bot never times out)
+  // Bot turn orchestration (think delay calibrated to mode; Tournament AI runs non-blocking async)
   useEffect(() => {
     if (paused) return;
     if (game.turnPhase !== 'bot_thinking') return;
@@ -750,7 +822,14 @@ export const GameScreen: React.FC = () => {
 
     const cue = currentBalls.find((b) => b.id === 0);
     if (cue && (cue.pocketed || game.foulMessage)) {
-      const pos = championship
+      const pos = tournament
+        ? tournamentBotPlaceCueBall(
+            currentBalls,
+            game.poolVariant,
+            botGroup,
+            game.kitchenOnly
+          )
+        : championship
         ? championshipBotPlaceCueBall(
             currentBalls,
             championship.gameType,
@@ -766,6 +845,55 @@ export const GameScreen: React.FC = () => {
       cue.y = pos.y;
       cue.vx = 0;
       cue.vy = 0;
+    }
+
+    if (tournament) {
+      const abortCtrl = new AbortController();
+      const startedAt = Date.now();
+      let cancelled = false;
+
+      void computeTournamentBotShotAsync({
+        balls: currentBalls,
+        gameType: game.poolVariant,
+        botGroup,
+        tournamentIndex: tournament.index,
+        roundIndex: game.activeTournamentRoundIndex,
+        totalRounds: game.activeTournamentTotalRounds,
+        botStyle: game.activeTournamentBotStyle,
+        botRating: game.activeTournamentBotRating,
+        isBreak: game.isBreak,
+        pushOutAvailable: game.pushOutAvailable,
+        signal: abortCtrl.signal,
+      }).then((botShotResult) => {
+        if (cancelled || abortCtrl.signal.aborted) return;
+        const store = useGameStore.getState();
+        if (botShotResult.calledPocketId !== null) {
+          store.setCalledPocketId(botShotResult.calledPocketId);
+        }
+        if (botShotResult.isPushOut && game.pushOutAvailable && !store.isPushOutShot) {
+          store.togglePushOutShot();
+        }
+        aimAngleRef.current = botShotResult.shot.angle;
+        pullBackRef.current = botShotResult.shot.power * 0.65;
+
+        const elapsed = Date.now() - startedAt;
+        const waitMs = Math.max(120, botShotResult.thinkDelayMs - elapsed);
+        botTimerRef.current = window.setTimeout(() => {
+          if (cancelled || abortCtrl.signal.aborted) return;
+          fireShot(
+            botShotResult.shot.power,
+            botShotResult.shot.angle,
+            botShotResult.shot.spinX,
+            botShotResult.shot.spinY
+          );
+        }, waitMs);
+      });
+
+      return () => {
+        cancelled = true;
+        abortCtrl.abort();
+        if (botTimerRef.current) window.clearTimeout(botTimerRef.current);
+      };
     }
 
     let botShotResult: { shot: { angle: number; power: number; spinX: number; spinY: number }; calledPocketId: number | null; isPushOut?: boolean };
@@ -831,8 +959,14 @@ export const GameScreen: React.FC = () => {
     game.foulMessage,
     game.kitchenOnly,
     game.pushOutAvailable,
+    game.poolVariant,
+    game.activeTournamentRoundIndex,
+    game.activeTournamentTotalRounds,
+    game.activeTournamentBotStyle,
+    game.activeTournamentBotRating,
     stage,
     championship,
+    tournament,
     mode,
     ruleSet,
     paused,
@@ -846,15 +980,25 @@ export const GameScreen: React.FC = () => {
     if (!isBotTurn(game.currentPlayer)) return;
 
     pushOutTimerRef.current = window.setTimeout(() => {
-      const accept =
-        mode.botDecidePushOutAccept?.(ballsRef.current, game.botDifficulty) ?? true;
+      const accept = tournament
+        ? tournamentBotDecidePushOutAccept(ballsRef.current, game.activeTournamentBotStyle)
+        : mode.botDecidePushOutAccept?.(ballsRef.current, game.botDifficulty) ?? true;
       useGameStore.getState().resolvePushOutDecision(accept);
     }, 950);
 
     return () => {
       if (pushOutTimerRef.current) window.clearTimeout(pushOutTimerRef.current);
     };
-  }, [paused, game.turnPhase, game.currentPlayer, game.botDifficulty, isBotTurn, mode]);
+  }, [
+    paused,
+    game.turnPhase,
+    game.currentPlayer,
+    game.botDifficulty,
+    game.activeTournamentBotStyle,
+    tournament,
+    isBotTurn,
+    mode,
+  ]);
 
   const triggerShotTimeout = useCallback(() => {
     if (timeoutLockRef.current) return;
@@ -969,13 +1113,16 @@ export const GameScreen: React.FC = () => {
     nextConsec[activePlayer] += 1;
 
     if (ruleSet.threeFoulsLoss && nextConsec[activePlayer] >= 3) {
-      if (stage && stage.winCondition.type === 'match' && store.raceTo > 1) {
+      if (
+        ((stage && stage.winCondition.type === 'match') || store.playKind === 'tournament') &&
+        store.raceTo > 1
+      ) {
         const nextScore: [number, number] = [
           store.rackScore[0] + (opponent === 0 ? 1 : 0),
           store.rackScore[1] + (opponent === 1 ? 1 : 0),
         ];
         if (nextScore[0] < store.raceTo && nextScore[1] < store.raceTo) {
-          const freshBalls = mode.createStageRack(stage);
+          const freshBalls = stage ? mode.createStageRack(stage) : mode.createQuickPlayRack();
           ballsRef.current = freshBalls;
           telemetryRef.current = createEmptyTelemetry();
           pointCueTowardRack(freshBalls);
@@ -1268,12 +1415,11 @@ export const GameScreen: React.FC = () => {
     lastTickedSecRef.current = null;
     timeoutLockRef.current = false;
 
-    // Multi-rack match handling (e.g. Boss raceTo 3 / 5 / 7)
+    // Multi-rack match handling (Boss stages + Monte Carlo Royale Best-of-3 Final)
     if (
       evalRes.rackOver &&
-      store.playKind === 'tour' &&
-      stage &&
-      stage.winCondition.type === 'match' &&
+      ((store.playKind === 'tour' && stage && stage.winCondition.type === 'match') ||
+        store.playKind === 'tournament') &&
       store.raceTo > 1
     ) {
       const rackWinner: 0 | 1 = evalRes.rackWinner === 0 ? 0 : 1;
@@ -1282,7 +1428,7 @@ export const GameScreen: React.FC = () => {
         store.rackScore[1] + (rackWinner === 1 ? 1 : 0),
       ];
       if (nextScore[0] < store.raceTo && nextScore[1] < store.raceTo) {
-        const freshBalls = mode.createStageRack(stage);
+        const freshBalls = stage ? mode.createStageRack(stage) : mode.createQuickPlayRack();
         ballsRef.current = freshBalls;
         telemetryRef.current = createEmptyTelemetry();
         pullBackRef.current = 0;
@@ -1296,13 +1442,12 @@ export const GameScreen: React.FC = () => {
           soundEngine.playWin();
         }
         const nextBreaker = computeNextBreaker(nextScore);
+        const oppLabel = stage && stage.winCondition.type === 'match' ? stage.winCondition.botName : store.botName;
         store.advanceBossRack(
           rackWinner,
           nextBreaker,
           `Score ${nextScore[0]}–${nextScore[1]} · ${
-            rackWinner === 0
-              ? 'You won rack'
-              : `${stage.winCondition.botName} won rack`
+            rackWinner === 0 ? 'You won rack' : `${oppLabel} won rack`
           }`
         );
         return;
@@ -1501,13 +1646,27 @@ export const GameScreen: React.FC = () => {
         const UNCAPPED_GUIDE_REACH = 2600;
         let maxGuideDistance = 0;
         let deflectionLength = 0;
-        let showCushionBounce = !isProSetting && !stage?.firstContactGuideOnly;
+        let showCushionBounce =
+          !isProSetting &&
+          !stage?.firstContactGuideOnly &&
+          !tournament?.twist.hideCueBallPathGuide;
 
-        if (!stage?.guideDisabled) {
+        if (!stage?.guideDisabled && !tournament?.twist.guideDisabled) {
           let baseGuide = UNCAPPED_GUIDE_REACH;
           let baseDeflect = 115;
 
-          if (curTs.playKind === 'tour' && stage) {
+          if (curTs.playKind === 'tournament' && tournament) {
+            const gm = tournament.twist.guideMultiplier;
+            if (isProSetting || gm < 0.999) {
+              const userProCap = isProSetting ? 0.42 : 1;
+              baseGuide = 880 * gm * userProCap;
+              baseDeflect = 115 * gm * userProCap;
+              showCushionBounce = showCushionBounce && gm >= 0.85;
+            } else {
+              baseGuide = UNCAPPED_GUIDE_REACH;
+              baseDeflect = 115;
+            }
+          } else if (curTs.playKind === 'tour' && stage) {
             const gm = stage.guideMultiplier;
             if (isProSetting || gm < 0.999) {
               const userProCap = isProSetting ? 0.42 : 1;
@@ -1610,6 +1769,7 @@ export const GameScreen: React.FC = () => {
             : null,
           firstContactOnly: Boolean(stage?.firstContactGuideOnly),
           showCushionBounce,
+          hideCueBallPathGuide: Boolean(tournament?.twist.hideCueBallPathGuide),
           isAiming: curTs.turnPhase === 'aiming',
           showCueAndGuide,
           aimAngle: aimAngleRef.current,
@@ -1653,6 +1813,7 @@ export const GameScreen: React.FC = () => {
     game.botDifficulty,
     stage,
     championship,
+    tournament,
     challenge,
     mode,
     ruleSet,
@@ -1827,7 +1988,10 @@ export const GameScreen: React.FC = () => {
   );
 
   return (
-    <div className="h-dvh w-screen bg-[#F2F2F4] flex items-stretch gap-1.5 sm:gap-2.5 safe-area-landscape overflow-hidden select-none relative">
+    <div
+      style={tournament ? { background: tournament.theme.arenaBackground } : undefined}
+      className="h-dvh w-screen bg-[#F2F2F4] flex items-stretch gap-1.5 sm:gap-2.5 safe-area-landscape overflow-hidden select-none relative"
+    >
       {leftHanded ? precisionColumn(true) : powerColumn}
 
       <div ref={containerRef} className="relative flex-1 h-full min-w-0">
@@ -1998,6 +2162,14 @@ export const GameScreen: React.FC = () => {
               </div>
             )}
 
+            {tournament && (
+              <div className="px-2.5 py-1 rounded-full bg-[#111111]/90 text-white text-[10px] font-semibold shadow-soft whitespace-nowrap shrink-0">
+                {tournament.name} ·{' '}
+                {getRoundLabel(game.activeTournamentTotalRounds, game.activeTournamentRoundIndex)} ·{' '}
+                {tournament.twist.summaryLabel}
+              </div>
+            )}
+
             {challenge && (
               <div className="px-2.5 py-1 rounded-full bg-white/95 border border-[#ECECEE] text-[10px] font-semibold text-[#111111] shadow-soft whitespace-nowrap shrink-0">
                 Lv.{challenge.level} · {challenge.goalText}
@@ -2010,7 +2182,7 @@ export const GameScreen: React.FC = () => {
               </div>
             )}
 
-            {stage && game.raceTo > 1 && (
+            {(stage || tournament) && game.raceTo > 1 && (
               <div className="px-2.5 py-1 rounded-full bg-[#111111] text-white text-[10px] font-semibold font-num shadow-soft whitespace-nowrap shrink-0">
                 Race to {game.raceTo} · {game.rackScore[0]}–{game.rackScore[1]}
               </div>
@@ -2105,7 +2277,7 @@ export const GameScreen: React.FC = () => {
                 {game.foulMessage}
               </div>
             ) : (
-              (stage || challenge || championship || liveEvent || activeClub) && (
+              (stage || challenge || championship || tournament || liveEvent || activeClub) && (
                 <div className="px-3 py-1 rounded-full bg-white/95 border border-[#ECECEE] text-[11px] font-medium text-[#111111] shadow-soft truncate">
                   {game.statusMessage}
                 </div>
@@ -2155,6 +2327,11 @@ export const GameScreen: React.FC = () => {
                 <p className="text-[13px] text-[#8A8A8E] mt-0.5 truncate">
                   {stage
                     ? `${mode.shortLabel} · ${stage.title} · ${stage.subtitle}`
+                    : tournament
+                    ? `${tournament.name} · ${getRoundLabel(
+                        game.activeTournamentTotalRounds,
+                        game.activeTournamentRoundIndex
+                      )} vs ${game.playerNames[1]}`
                     : championship
                     ? `${championship.name} · ${championship.tableSkin.name}`
                     : liveEvent
@@ -2180,23 +2357,25 @@ export const GameScreen: React.FC = () => {
               >
                 Resume match
               </Button>
-              <Button
-                variant="secondary"
-                fullWidth
-                disabled={
-                  game.playKind === 'vs_bot' &&
-                  (!isTierUnlocked(prog.coins, game.botDifficulty) ||
-                    prog.coins < entryFee(game.botDifficulty))
-                }
-                onClick={() => {
-                  soundEngine.playUiTap();
-                  game.restartCurrentMatch();
-                }}
-              >
-                {game.playKind === 'vs_bot'
-                  ? `New match · ${entryFee(game.botDifficulty)} coins`
-                  : 'Restart rack'}
-              </Button>
+              {game.playKind !== 'tournament' && (
+                <Button
+                  variant="secondary"
+                  fullWidth
+                  disabled={
+                    game.playKind === 'vs_bot' &&
+                    (!isTierUnlocked(prog.coins, game.botDifficulty) ||
+                      prog.coins < entryFee(game.botDifficulty))
+                  }
+                  onClick={() => {
+                    soundEngine.playUiTap();
+                    game.restartCurrentMatch();
+                  }}
+                >
+                  {game.playKind === 'vs_bot'
+                    ? `New match · ${entryFee(game.botDifficulty)} coins`
+                    : 'Restart rack'}
+                </Button>
+              )}
               <Button
                 variant="secondary"
                 fullWidth
@@ -2214,7 +2393,10 @@ export const GameScreen: React.FC = () => {
                 fullWidth
                 onClick={() => {
                   soundEngine.playUiTap();
-                  if (game.playKind === 'tour') {
+                  if (game.playKind === 'tournament') {
+                    prog.forfeitActiveTournamentMatch();
+                    game.navigate('tournaments');
+                  } else if (game.playKind === 'tour') {
                     game.openTour(game.tourId);
                   } else if (game.playKind === 'championship') {
                     game.navigate('championships');
@@ -2229,18 +2411,21 @@ export const GameScreen: React.FC = () => {
                   }
                 }}
               >
-                Quit to{' '}
-                {game.playKind === 'tour'
-                  ? 'tours'
-                  : game.playKind === 'championship'
-                  ? 'championships'
-                  : game.playKind === 'challenge'
-                  ? 'challenges'
-                  : game.playKind === 'event'
-                  ? 'events'
-                  : game.playKind === 'club'
-                  ? 'clubs'
-                  : 'home'}
+                {game.playKind === 'tournament'
+                  ? 'Forfeit match & quit (counts as loss)'
+                  : `Quit to ${
+                      game.playKind === 'tour'
+                        ? 'tours'
+                        : game.playKind === 'championship'
+                        ? 'championships'
+                        : game.playKind === 'challenge'
+                        ? 'challenges'
+                        : game.playKind === 'event'
+                        ? 'events'
+                        : game.playKind === 'club'
+                        ? 'clubs'
+                        : 'home'
+                    }`}
               </Button>
             </div>
           </div>

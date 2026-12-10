@@ -18,6 +18,7 @@ export interface AimGuideOptions {
   spinY?: number;
   firstContactOnly?: boolean;
   showCushionBounce?: boolean;
+  hideCueBallPathGuide?: boolean;
   bounceLength?: number;
 }
 
@@ -217,7 +218,8 @@ export function drawAimGuidelines(
   if (cueBall.pocketed || cueBall.sinking || maxGuideDistance <= 0) return;
 
   const spinX = options.spinX ?? 0;
-  const showCushionBounce = options.showCushionBounce ?? true;
+  const hideCueBallPathGuide = options.hideCueBallPathGuide ?? false;
+  const showCushionBounce = !hideCueBallPathGuide && (options.showCushionBounce ?? true);
   const bounceMaxLen = options.bounceLength ?? Math.max(110, Math.min(220, deflectionLength * 1.55));
 
   const hit = traceAimRay(cueBall, angle, balls, maxGuideDistance);
@@ -283,40 +285,42 @@ export function drawAimGuidelines(
         1.9
       );
 
-      // Cue ball deflection tangent respecting follow/draw (spinY) and sidespin squirt (spinX)
-      const tx = -uy;
-      const ty = ux;
-      const sign = dx * tx + dy * ty >= 0 ? 1 : -1;
-      const tangentX = tx * sign;
-      const tangentY = ty * sign;
+      if (!hideCueBallPathGuide) {
+        // Cue ball deflection tangent respecting follow/draw (spinY) and sidespin squirt (spinX)
+        const tx = -uy;
+        const ty = ux;
+        const sign = dx * tx + dy * ty >= 0 ? 1 : -1;
+        const tangentX = tx * sign;
+        const tangentY = ty * sign;
 
-      const cutFactor = Math.sqrt(Math.max(0, 1 - alignment * alignment));
-      const baseDefLen = deflectionLength * 0.68 * (0.28 + 0.72 * cutFactor);
+        const cutFactor = Math.sqrt(Math.max(0, 1 - alignment * alignment));
+        const baseDefLen = deflectionLength * 0.68 * (0.28 + 0.72 * cutFactor);
 
-      const perpX = -dy;
-      const perpY = dx;
-      const cueDefX =
-        tangentX * (1 - Math.abs(spinY) * 0.35) +
-        dx * (spinY * 0.58) +
-        perpX * (spinX * 0.14);
-      const cueDefY =
-        tangentY * (1 - Math.abs(spinY) * 0.35) +
-        dy * (spinY * 0.58) +
-        perpY * (spinX * 0.14);
-      const cueDefNorm = Math.hypot(cueDefX, cueDefNormOrOne(cueDefY)) || 1;
+        const perpX = -dy;
+        const perpY = dx;
+        const cueDefX =
+          tangentX * (1 - Math.abs(spinY) * 0.35) +
+          dx * (spinY * 0.58) +
+          perpX * (spinX * 0.14);
+        const cueDefY =
+          tangentY * (1 - Math.abs(spinY) * 0.35) +
+          dy * (spinY * 0.58) +
+          perpY * (spinX * 0.14);
+        const cueDefNorm = Math.hypot(cueDefX, cueDefNormOrOne(cueDefY)) || 1;
 
-      strokeFadingLine(
-        ctx,
-        hit.ghostX,
-        hit.ghostY,
-        hit.ghostX + (cueDefX / cueDefNorm) * baseDefLen,
-        hit.ghostY + (cueDefY / cueDefNorm) * baseDefLen,
-        '255, 255, 255',
-        0.52,
-        0.6,
-        1.45,
-        [4, 4]
-      );
+        strokeFadingLine(
+          ctx,
+          hit.ghostX,
+          hit.ghostY,
+          hit.ghostX + (cueDefX / cueDefNorm) * baseDefLen,
+          hit.ghostY + (cueDefY / cueDefNorm) * baseDefLen,
+          '255, 255, 255',
+          0.52,
+          0.6,
+          1.45,
+          [4, 4]
+        );
+      }
     } else if (!isLegalTarget) {
       const cr = 5;
       ctx.beginPath();

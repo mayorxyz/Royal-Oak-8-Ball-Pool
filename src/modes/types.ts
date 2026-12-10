@@ -12,7 +12,8 @@ export type PlayKind =
   | 'championship'
   | 'challenge'
   | 'event'
-  | 'club';
+  | 'club'
+  | 'tournament';
 
 export type PlayerGroup = 'solid' | 'stripe' | null;
 
