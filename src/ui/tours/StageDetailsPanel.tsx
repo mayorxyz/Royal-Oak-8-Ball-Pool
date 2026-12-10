@@ -1,10 +1,10 @@
-import React from 'react';
-import { Clock, Lock, Play, ShieldAlert, Star } from 'lucide-react';
+import React, { useState } from 'react';
+import { Clock, Coins, Lock, Play, ShieldAlert, Sparkles, Star } from 'lucide-react';
 import { getWorldTableSkin } from '../../data/worldTables';
 import { stageReward } from '../../economy/formulas';
 import { StageDef } from '../../modes/types';
 import { StageRecord, WorldUnlockStatus } from '../../store/useProgressionStore';
-import { Button, Chip } from '../components';
+import { Chip } from '../components';
 import { TablePreviewCanvas } from '../shop/ShopPreviewCanvas';
 
 interface StageDetailsPanelProps {
@@ -64,6 +64,8 @@ export const StageDetailsPanel: React.FC<StageDetailsPanelProps> = ({
   firstClearClaimed,
   onPlay,
 }) => {
+  const [tableTilt, setTableTilt] = useState({ rx: 0, ry: 0, active: false });
+
   const worldTable = getWorldTableSkin(stage.tableSkinId);
   const objectiveText = formatObjectiveLabel(stage);
   const detailMeta = formatDetailMeta(stage);
@@ -75,80 +77,134 @@ export const StageDetailsPanel: React.FC<StageDetailsPanelProps> = ({
     ? worldUnlockStatus.reason ?? 'Locked'
     : 'Clear previous stage';
 
+  const handleTablePointerMove = (e: React.PointerEvent<HTMLDivElement>) => {
+    const rect = e.currentTarget.getBoundingClientRect();
+    const nx = (e.clientX - rect.left) / rect.width - 0.5; // -0.5 to 0.5
+    const ny = (e.clientY - rect.top) / rect.height - 0.5;
+    setTableTilt({
+      rx: -ny * 14,
+      ry: nx * 16,
+      active: true,
+    });
+  };
+
+  const resetTableTilt = () => setTableTilt({ rx: 0, ry: 0, active: false });
+
   return (
-    <aside className="w-[clamp(215px,35dvw,310px)] shrink-0 h-full bg-white border border-[#ECECEE] rounded-[20px] p-3 h-compact:p-2.5 shadow-soft flex flex-col justify-between gap-2 animate-panel-right overflow-hidden">
-      <div className="flex-1 min-h-0 overflow-y-auto custom-scroll space-y-2 h-compact:space-y-1.5 pr-0.5">
+    <aside
+      key={stage.id}
+      className="w-[clamp(215px,35dvw,310px)] shrink-0 h-full rounded-[22px] p-3 h-compact:p-2.5 flex flex-col justify-between gap-2 animate-panel-right overflow-hidden bg-gradient-to-b from-white via-[#FAFAFC] to-[#F1F2F6] border border-white/90 shadow-[0_18px_36px_-12px_rgba(17,17,17,0.16),0_4px_12px_-2px_rgba(17,17,17,0.06),inset_0_1px_1px_#ffffff]"
+    >
+      <div className="flex-1 min-h-0 overflow-y-auto custom-scroll space-y-2.5 h-compact:space-y-1.5 pr-0.5">
+        {/* Top Stage Badge & 3D Popping Stars */}
         <div className="flex items-center justify-between gap-2">
-          <Chip variant={unlocked ? 'accent' : 'neutral'}>
+          <Chip
+            variant={unlocked ? 'accent' : 'neutral'}
+            className={
+              unlocked
+                ? 'shadow-[0_3px_8px_rgba(240,90,26,0.25),inset_0_1px_0_rgba(255,255,255,0.4)]'
+                : 'shadow-[inset_0_1px_2px_rgba(0,0,0,0.06)]'
+            }
+          >
             W{stage.world} · Stage {stage.stageNumber}
           </Chip>
-          <div className="flex items-center gap-0.5">
-            {[1, 2, 3].map((n) => (
-              <Star
-                key={n}
-                className={`w-3.5 h-3.5 ${
-                  n <= (record?.stars ?? 0)
-                    ? 'text-[#F05A1A] fill-[#F05A1A]'
-                    : 'text-[#D9D9DD]'
-                }`}
-                strokeWidth={1.75}
-              />
-            ))}
+
+          <div className="flex items-center gap-1 px-2 py-1 rounded-full bg-[#F4F4F7] border border-[#E6E6EB] shadow-[inset_0_1px_2px_rgba(0,0,0,0.05)]">
+            {[1, 2, 3].map((n) => {
+              const earned = n <= (record?.stars ?? 0);
+              return (
+                <Star
+                  key={n}
+                  style={{ transitionDelay: `${n * 45}ms` }}
+                  className={`w-3.5 h-3.5 transition-all duration-300 ${
+                    earned
+                      ? 'text-[#F05A1A] fill-[#F05A1A] scale-110 drop-shadow-[0_2px_4px_rgba(240,90,26,0.45)]'
+                      : 'text-[#D2D2D8] scale-95'
+                  }`}
+                  strokeWidth={1.85}
+                />
+              );
+            })}
           </div>
         </div>
 
-        <div>
-          <h3 className="text-[clamp(14px,2dvw,17px)] font-semibold text-[#111111] leading-snug">
+        {/* Title & Subtitle */}
+        <div className="px-0.5">
+          <h3 className="text-[clamp(14px,2dvw,17px)] font-bold text-[#111111] leading-snug tracking-[-0.01em]">
             {stage.title}
           </h3>
-          <p className="text-[12px] text-[#8A8A8E] mt-0.5 leading-snug">{stage.subtitle}</p>
+          <p className="text-[12px] text-[#7A7A80] mt-0.5 leading-snug">{stage.subtitle}</p>
         </div>
 
-        <div className="rounded-[14px] bg-[#F4F4F6] p-2.5 h-compact:p-2 flex items-center gap-2.5">
-          <div className="w-[clamp(64px,10dvw,82px)] shrink-0 rounded-[10px] overflow-hidden">
+        {/* Interactive 3D Tilt Table Showcase Card */}
+        <div
+          onPointerMove={handleTablePointerMove}
+          onPointerLeave={resetTableTilt}
+          style={{
+            transform: `perspective(700px) rotateX(${tableTilt.rx}deg) rotateY(${tableTilt.ry}deg) translateZ(0)`,
+          }}
+          className="group relative rounded-[16px] bg-gradient-to-br from-[#23252C] via-[#17181D] to-[#0E0F12] p-2.5 h-compact:p-2 flex items-center gap-2.5 border border-white/15 shadow-[0_10px_22px_-8px_rgba(17,17,17,0.45),inset_0_1px_1px_rgba(255,255,255,0.2)] transition-transform duration-200 ease-out will-change-transform cursor-default"
+        >
+          {/* Ambient felt glow behind table preview */}
+          <div
+            className="absolute -left-2 top-1/2 -translate-y-1/2 w-24 h-24 rounded-full bg-[#F05A1A]/20 blur-xl pointer-events-none group-hover:bg-[#F05A1A]/30 transition-colors"
+            aria-hidden="true"
+          />
+
+          <div
+            style={{
+              transform: tableTilt.active ? 'translateZ(14px) scale(1.04)' : 'translateZ(0)',
+            }}
+            className="relative z-10 w-[clamp(64px,10dvw,82px)] shrink-0 rounded-[11px] overflow-hidden ring-1 ring-white/20 shadow-[0_6px_14px_rgba(0,0,0,0.55)] transition-transform duration-200"
+          >
             <TablePreviewCanvas table={worldTable} compact />
           </div>
-          <div className="min-w-0 flex-1 space-y-1">
-            <span className="inline-block px-2 py-0.5 rounded-[6px] bg-white text-[12px] font-semibold text-[#111111] border border-[#ECECEE]">
+
+          <div className="relative z-10 min-w-0 flex-1 space-y-1">
+            <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-[6px] bg-white/12 text-[11px] font-semibold text-white/90 border border-white/15 backdrop-blur-xs">
+              <Sparkles className="w-2.5 h-2.5 text-[#F05A1A]" />
               World table
             </span>
-            <div className="text-[12px] font-semibold text-[#111111] truncate">
+            <div className="text-[12px] font-bold text-white truncate drop-shadow-xs">
               {worldTable.name}
             </div>
-            <div className="text-[12px] text-[#8A8A8E] truncate">
+            <div className="text-[11px] text-white/65 truncate">
               {worldTable.feltStyle} felt · {worldTable.pocketType}
             </div>
           </div>
         </div>
 
-        <div className="rounded-[14px] bg-[#F4F4F6] p-2.5 h-compact:p-2 space-y-1.5 text-[12px]">
+        {/* Recessed Spec Sheet Container */}
+        <div className="rounded-[16px] bg-[#F2F3F7] p-2.5 h-compact:p-2 space-y-1.5 text-[12px] border border-[#E4E5EC] shadow-[inset_0_2px_5px_rgba(17,17,17,0.05),0_1px_0_#ffffff]">
           <div className="flex items-center justify-between gap-2">
-            <span className="text-[#8A8A8E]">Objective</span>
-            <span className="font-medium text-[#111111] truncate">{objectiveText}</span>
+            <span className="text-[#7E7E85]">Objective</span>
+            <span className="font-semibold text-[#111111] truncate">{objectiveText}</span>
           </div>
           <div className="flex items-center justify-between gap-2">
-            <span className="text-[#8A8A8E] inline-flex items-center gap-1">
-              <ShieldAlert className="w-3.5 h-3.5" strokeWidth={1.75} />
+            <span className="text-[#7E7E85] inline-flex items-center gap-1">
+              <ShieldAlert className="w-3.5 h-3.5 text-[#55555C]" strokeWidth={1.75} />
               Rules
             </span>
-            <span className="font-medium text-[#111111] truncate">{stage.ruleSet.levelName}</span>
+            <span className="font-semibold text-[#111111] truncate">{stage.ruleSet.levelName}</span>
           </div>
           <div className="flex items-center justify-between gap-2">
-            <span className="text-[#8A8A8E] inline-flex items-center gap-1">
-              <Clock className="w-3.5 h-3.5" strokeWidth={1.75} />
+            <span className="text-[#7E7E85] inline-flex items-center gap-1">
+              <Clock className="w-3.5 h-3.5 text-[#55555C]" strokeWidth={1.75} />
               Shot clock
             </span>
-            <span className="font-semibold font-num text-[#111111]">{stage.shotTimeSec}s</span>
+            <span className="font-bold font-num text-[#111111]">{stage.shotTimeSec}s</span>
           </div>
           <div className="flex items-center justify-between gap-2">
-            <span className="text-[#8A8A8E]">{detailMeta.label}</span>
-            <span className="font-semibold font-num text-[#111111]">{detailMeta.value}</span>
+            <span className="text-[#7E7E85]">{detailMeta.label}</span>
+            <span className="font-bold font-num text-[#111111]">{detailMeta.value}</span>
           </div>
-          <div className="flex items-center justify-between gap-2">
-            <span className="text-[#8A8A8E]">
+
+          <div className="pt-1 mt-1 border-t border-[#E2E3EA] flex items-center justify-between gap-2">
+            <span className="text-[#7E7E85] inline-flex items-center gap-1">
+              <Coins className="w-3.5 h-3.5 text-[#F05A1A]" strokeWidth={1.85} />
               {firstClearClaimed ? 'Replay (3★)' : 'First-clear'}
             </span>
-            <span className="font-semibold font-num text-[#F05A1A]">
+            <span className="px-2 py-0.5 rounded-full bg-[#FFF1EA] border border-[#F05A1A]/25 font-bold font-num text-[#F05A1A] shadow-[0_1px_2px_rgba(240,90,26,0.12)]">
               {firstClearClaimed
                 ? `+${replayReward} coins`
                 : `+${firstReward}–${threeStarReward} coins`}
@@ -157,22 +213,26 @@ export const StageDetailsPanel: React.FC<StageDetailsPanelProps> = ({
         </div>
       </div>
 
-      <Button
-        variant="primary"
-        fullWidth
+      {/* Tactile 3D Extruded Play CTA */}
+      <button
+        type="button"
         disabled={!unlocked}
-        icon={
-          unlocked ? (
-            <Play className="w-4 h-4" strokeWidth={1.75} />
-          ) : (
-            <Lock className="w-4 h-4" strokeWidth={1.75} />
-          )
-        }
         onClick={onPlay}
-        className="min-h-[44px] shrink-0"
+        className={`relative w-full min-h-[46px] shrink-0 rounded-[14px] px-4 font-bold text-[14px] flex items-center justify-center gap-2 transition-all duration-150 select-none ${
+          unlocked
+            ? 'cursor-pointer text-white bg-gradient-to-b from-[#FF6E2E] to-[#E64D0E] border border-[#FF854D]/60 shadow-[0_5px_0_#A83304,0_10px_20px_-4px_rgba(240,90,26,0.48),inset_0_1px_1px_rgba(255,255,255,0.45)] hover:brightness-105 active:translate-y-[3px] active:shadow-[0_2px_0_#A83304,0_4px_10px_-2px_rgba(240,90,26,0.4)]'
+            : 'cursor-not-allowed text-[#8A8A8E] bg-[#E8E8EC] border border-[#DCDCE2] shadow-[0_3px_0_#CFCFD6,inset_0_1px_0_rgba(255,255,255,0.7)]'
+        }`}
       >
-        {unlocked ? (record?.completed ? 'Replay stage' : 'Play stage') : lockCta}
-      </Button>
+        {unlocked ? (
+          <Play className="w-4 h-4 fill-white" strokeWidth={2} />
+        ) : (
+          <Lock className="w-4 h-4" strokeWidth={2} />
+        )}
+        <span className="truncate">
+          {unlocked ? (record?.completed ? 'Replay stage' : 'Play stage') : lockCta}
+        </span>
+      </button>
     </aside>
   );
 };

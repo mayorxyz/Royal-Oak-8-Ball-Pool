@@ -27,7 +27,7 @@ export const WorldCard: React.FC<WorldCardProps> = ({
   const lockText =
     unlockStatus.reason ??
     (unlockStatus.starsNeeded > 0
-      ? `Need ${unlockStatus.starsNeeded} stars`
+      ? `Need ${unlockStatus.starsNeeded} ★`
       : `Clear W${Math.max(1, world.world - 1)} boss`);
 
   return (
@@ -35,72 +35,81 @@ export const WorldCard: React.FC<WorldCardProps> = ({
       ref={cardRef}
       type="button"
       onClick={onSelect}
-      className={`press-feedback relative w-[clamp(182px,29dvw,224px)] shrink-0 rounded-[20px] overflow-hidden border text-left transition-all cursor-pointer flex flex-col justify-between ${
+      className={`press-feedback relative w-[clamp(188px,28dvw,230px)] h-[96px] h-compact:h-[82px] shrink-0 rounded-[18px] overflow-hidden border text-left transition-all duration-200 cursor-pointer flex flex-col justify-between p-2.5 h-compact:p-2 will-change-transform ${
         selected
-          ? 'bg-[#111111] text-white border-[#111111] ring-2 ring-[#F05A1A]'
+          ? 'border-[#F05A1A] ring-2 ring-[#F05A1A]/35 scale-100 opacity-100 shadow-md z-10'
           : unlocked
-          ? 'bg-white text-[#111111] border-[#ECECEE] hover:border-[#111111]/40 shadow-soft'
-          : 'bg-white/80 text-[#8A8A8E] border-[#ECECEE]'
+          ? 'border-black/15 scale-[0.94] opacity-85 hover:opacity-100 hover:scale-[0.97]'
+          : 'border-black/10 scale-[0.92] opacity-70'
       }`}
     >
-      <div className="h-[3px] w-full shrink-0" style={{ backgroundColor: world.accentColor }} />
+      {/* Full-Card Table Backdrop */}
+      <div
+        className={`absolute inset-0 pointer-events-none select-none transition-transform duration-300 ${
+          selected ? 'scale-110' : 'scale-100'
+        } ${!unlocked ? 'grayscale opacity-50' : ''}`}
+        aria-hidden="true"
+      >
+        <TablePreviewCanvas table={world.worldTable} />
+      </div>
 
-      <div className="p-2.5 h-compact:p-2 flex items-center gap-2.5">
-        <div className="w-[clamp(50px,8dvw,64px)] shrink-0 relative rounded-[10px] overflow-hidden">
-          <TablePreviewCanvas table={world.worldTable} compact />
-          {!unlocked && (
-            <div className="absolute inset-0 bg-black/45 flex items-center justify-center">
-              <Lock className="w-3.5 h-3.5 text-white" strokeWidth={2} />
-            </div>
-          )}
-        </div>
+      {/* Contrast Scrim */}
+      <div
+        className={`absolute inset-0 pointer-events-none transition-opacity ${
+          selected
+            ? 'bg-gradient-to-t from-black/95 via-black/60 to-black/55'
+            : 'bg-gradient-to-t from-black/90 via-black/70 to-black/65'
+        }`}
+        aria-hidden="true"
+      />
 
-        <div className="min-w-0 flex-1 space-y-1">
-          <div className="flex items-center justify-between gap-1">
-            <span
-              className={`text-[12px] font-medium leading-none ${
-                selected ? 'text-[#9A9A9A]' : 'text-[#8A8A8E]'
-              }`}
-            >
-              World {world.world}
-            </span>
-            <span
-              className={`text-[12px] font-semibold font-num leading-none ${
-                clearedCount === 10
-                  ? 'text-[#F05A1A]'
-                  : selected
-                  ? 'text-white/80'
-                  : 'text-[#8A8A8E]'
-              }`}
-            >
-              {clearedCount}/10
-            </span>
-          </div>
+      {/* Top Row: World Pill & Stage Count */}
+      <div className="relative z-10 flex items-center justify-between gap-1.5 w-full">
+        <span
+          className="px-2 py-0.5 rounded-full text-[11px] font-bold tracking-wide text-white inline-flex items-center gap-1"
+          style={{
+            backgroundColor: unlocked ? world.accentColor : 'rgba(255,255,255,0.16)',
+          }}
+        >
+          {!unlocked && <Lock className="w-2.5 h-2.5" strokeWidth={2.2} />}
+          <span>WORLD {world.world}</span>
+        </span>
 
-          <div
-            className={`text-[13px] font-semibold truncate leading-tight ${
-              selected ? 'text-white' : unlocked ? 'text-[#111111]' : 'text-[#8A8A8E]'
-            }`}
-          >
+        <span
+          className={`px-1.5 py-0.5 rounded-[6px] text-[11px] font-bold font-num bg-black/55 border border-white/10 ${
+            clearedCount === 10 ? 'text-[#F05A1A]' : 'text-white/90'
+          }`}
+        >
+          {clearedCount}/10
+        </span>
+      </div>
+
+      {/* Bottom Row: World Name + Stars / Lock Reason */}
+      <div className="relative z-10 flex items-end justify-between gap-2 w-full">
+        <div className="min-w-0">
+          <div className="text-[13px] font-bold text-white truncate leading-tight">
             {world.name}
           </div>
-
-          {unlocked ? (
-            <div className="flex items-center gap-1 text-[12px] font-num">
-              <Star
-                className="w-3.5 h-3.5 text-[#F05A1A] fill-[#F05A1A] shrink-0"
-                strokeWidth={1.75}
-              />
-              <span className={selected ? 'text-white font-semibold' : 'text-[#111111] font-semibold'}>
-                {stars}/30
-              </span>
+          {!unlocked ? (
+            <div className="text-[11px] font-semibold text-[#FDBA74] truncate leading-tight mt-0.5">
+              {lockText}
             </div>
           ) : (
-            <div className="text-[12px] font-medium text-[#F05A1A] truncate leading-tight">
-              {lockText}
+            <div className="text-[11px] text-white/65 truncate leading-tight mt-0.5">
+              {world.worldTable.feltStyle} felt
             </div>
           )}
         </div>
+
+        {unlocked && (
+          <span className="shrink-0 inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-black/60 border border-white/15 text-[11px] font-bold font-num text-white">
+            <Star
+              className="w-3 h-3 text-[#F05A1A] fill-[#F05A1A] shrink-0"
+              strokeWidth={1.75}
+            />
+            {stars}/30
+          </span>
+        )}
       </div>
     </button>
   );

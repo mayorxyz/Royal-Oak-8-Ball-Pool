@@ -1,8 +1,7 @@
 import React, { useEffect, useRef } from 'react';
-import { Check, Crown, Lock, Star } from 'lucide-react';
+import { Check, ChevronLeft, ChevronRight, Crown, Lock, Star } from 'lucide-react';
 import { StageDef, StageObjectiveType, WorldDef } from '../../modes/types';
 import { StageRecord, WorldUnlockStatus } from '../../store/useProgressionStore';
-import { useSwipeGuard } from '../components';
 
 interface WorldStagePathProps {
   world: WorldDef;
@@ -36,8 +35,7 @@ export const WorldStagePath: React.FC<WorldStagePathProps> = ({
   currentStageId,
   onSelectStage,
 }) => {
-  const nodeRefs = useRef<Record<string, HTMLButtonElement | null>>({});
-  const swipeGuard = useSwipeGuard();
+  const cardRefs = useRef<Record<string, HTMLButtonElement | null>>({});
 
   useEffect(() => {
     const targetId =
@@ -45,58 +43,80 @@ export const WorldStagePath: React.FC<WorldStagePathProps> = ({
       stages.find((s) => s.id === currentStageId)?.id ??
       stages[0]?.id;
     if (!targetId) return;
-    const el = nodeRefs.current[targetId];
-    if (el) {
-      el.scrollIntoView({ behavior: 'smooth', inline: 'center', block: 'nearest' });
-    }
+    cardRefs.current[targetId]?.scrollIntoView({
+      behavior: 'smooth',
+      block: 'nearest',
+      inline: 'nearest',
+    });
   }, [world.tourId, world.world, selectedStageId, currentStageId, stages]);
 
   const clearedCount = stages.filter((s) => tourProgress[s.id]?.completed).length;
   const worldStars = stages.reduce((acc, s) => acc + (tourProgress[s.id]?.stars ?? 0), 0);
+  const selectedIndex = Math.max(
+    0,
+    stages.findIndex((s) => s.id === selectedStageId)
+  );
+
+  const stepStage = (dir: -1 | 1) => {
+    const next = stages[selectedIndex + dir];
+    if (next) onSelectStage(next.id);
+  };
 
   return (
-    <section className="flex-1 min-w-0 h-full bg-white border border-[#ECECEE] rounded-[20px] p-3.5 h-compact:p-2.5 shadow-soft flex flex-col justify-between overflow-hidden">
-      <div className="flex items-start justify-between gap-2 shrink-0">
-        <div className="min-w-0">
-          <div className="flex items-center gap-2">
-            <span
-              className="w-2.5 h-2.5 rounded-full shrink-0"
-              style={{ backgroundColor: world.accentColor }}
-            />
-            <h2 className="text-[15px] h-compact:text-[14px] font-semibold text-[#111111] truncate">
-              World {world.world} · {world.name}
-            </h2>
+    <section className="flex-1 min-w-0 h-full bg-white border border-[#ECECEE] rounded-[20px] p-3.5 h-compact:p-2.5 shadow-soft flex flex-col justify-between gap-2.5 overflow-hidden">
+      {/* Header + World Progress */}
+      <div className="shrink-0 space-y-2">
+        <div className="flex items-start justify-between gap-2">
+          <div className="min-w-0">
+            <div className="flex items-center gap-2">
+              <span
+                className="w-2.5 h-2.5 rounded-full shrink-0"
+                style={{ backgroundColor: world.accentColor }}
+              />
+              <h2 className="text-[15px] h-compact:text-[14px] font-semibold text-[#111111] truncate">
+                World {world.world} · {world.name}
+              </h2>
+            </div>
+            <p className="text-[12px] text-[#8A8A8E] truncate mt-0.5">
+              {worldUnlockStatus.unlocked
+                ? world.subtitle
+                : worldUnlockStatus.reason ?? `Defeat World ${world.world - 1} boss to unlock`}
+            </p>
           </div>
-          <p className="text-[12px] text-[#8A8A8E] truncate mt-0.5">
-            {worldUnlockStatus.unlocked
-              ? world.subtitle
-              : worldUnlockStatus.reason ?? `Defeat World ${world.world - 1} boss to unlock`}
-          </p>
+
+          <div className="flex items-center gap-1.5 shrink-0">
+            <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-[8px] bg-[#F4F4F6] text-[12px] font-semibold font-num text-[#111111]">
+              <Star className="w-3.5 h-3.5 text-[#F05A1A] fill-[#F05A1A]" strokeWidth={1.75} />
+              {worldStars}/30
+            </span>
+            <span
+              className={`px-2.5 py-1 rounded-[8px] text-[12px] font-semibold font-num ${
+                clearedCount === 10
+                  ? 'bg-[#FFF1EA] text-[#F05A1A]'
+                  : 'bg-[#F4F4F6] text-[#111111]'
+              }`}
+            >
+              {clearedCount}/10
+            </span>
+          </div>
         </div>
 
-        <div className="flex items-center gap-2 shrink-0">
-          <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-[8px] bg-[#F4F4F6] text-[12px] font-semibold font-num text-[#111111]">
-            <Star className="w-3.5 h-3.5 text-[#F05A1A] fill-[#F05A1A]" strokeWidth={1.75} />
-            {worldStars}/30
-          </span>
-          <span
-            className={`px-2.5 py-1 rounded-[8px] text-[12px] font-semibold font-num ${
-              clearedCount === 10
-                ? 'bg-[#FFF1EA] text-[#F05A1A]'
-                : 'bg-[#F4F4F6] text-[#111111]'
-            }`}
-          >
-            {clearedCount}/10
-          </span>
+        {/* Continuous World Completion Bar */}
+        <div className="h-1.5 w-full rounded-full bg-[#F2F2F5] overflow-hidden">
+          <div
+            className="h-full rounded-full transition-all duration-300"
+            style={{
+              width: `${(clearedCount / Math.max(1, stages.length)) * 100}%`,
+              backgroundColor: clearedCount === 10 ? '#F05A1A' : world.accentColor,
+            }}
+          />
         </div>
       </div>
 
-      <div
-        {...swipeGuard}
-        className="flex-1 min-h-0 flex items-center overflow-x-auto custom-scroll px-1 py-2"
-      >
-        <div className="flex items-center min-w-max mx-auto gap-2">
-          {stages.map((stage, idx) => {
+      {/* 5x2 Stage Matrix (All 10 stages visible & depth-scaled on selection) */}
+      <div className="flex-1 min-h-0 overflow-y-auto custom-scroll py-0.5">
+        <div className="h-full min-h-[176px] grid grid-cols-5 grid-rows-2 gap-2">
+          {stages.map((stage) => {
             const unlocked = isStageUnlocked(stage.id);
             const rec = tourProgress[stage.id];
             const completed = Boolean(rec?.completed);
@@ -108,115 +128,128 @@ export const WorldStagePath: React.FC<WorldStagePathProps> = ({
             const nodeStars = rec?.stars ?? 0;
 
             return (
-              <React.Fragment key={stage.id}>
-                <div className="flex flex-col items-center gap-1 shrink-0">
-                  <button
-                    ref={(el) => {
-                      nodeRefs.current[stage.id] = el;
-                    }}
-                    type="button"
-                    onClick={() => onSelectStage(stage.id)}
-                    className={`press-feedback relative flex flex-col items-center justify-center transition-all cursor-pointer border ${
-                      isBoss
-                        ? 'w-[64px] h-[64px] h-compact:w-[54px] h-compact:h-[54px] rounded-[18px]'
-                        : 'w-[52px] h-[52px] h-compact:w-[44px] h-compact:h-[44px] rounded-[16px]'
-                    } ${
-                      completed
-                        ? 'bg-[#111111] text-white border-[#111111]'
-                        : unlocked
-                        ? isCurrent
-                          ? 'bg-white text-[#111111] border-[#F05A1A] ring-2 ring-[#F05A1A]/35'
-                          : 'bg-white text-[#111111] border-[#ECECEE] hover:border-[#111111]/40'
-                        : 'bg-[#F4F4F6] text-[#8A8A8E] border-[#ECECEE]'
-                    } ${isSelected ? 'ring-2 ring-offset-2 ring-[#F05A1A]' : ''}`}
-                  >
-                    {isBoss && (
-                      <span
-                        className={`absolute -top-2 px-1.5 py-0.5 rounded-[6px] text-[9px] font-semibold leading-none inline-flex items-center gap-0.5 ${
-                          completed
-                            ? 'bg-[#F05A1A] text-white'
-                            : unlocked
-                            ? 'bg-[#111111] text-white'
-                            : 'bg-[#E4E4E8] text-[#8A8A8E]'
-                        }`}
-                      >
-                        <Crown className="w-2.5 h-2.5" strokeWidth={2} />
-                        {raceCount > 1 ? `Race ${raceCount}` : 'Boss'}
-                      </span>
-                    )}
-
-                    <div className="flex items-center gap-0.5 text-[13px] h-compact:text-[12px] font-bold font-num leading-none">
-                      {!unlocked ? (
-                        <Lock className="w-3.5 h-3.5" strokeWidth={2} />
-                      ) : completed ? (
-                        <>
-                          <Check className="w-3 h-3 text-[#F05A1A]" strokeWidth={2.5} />
-                          <span>{stage.stageNumber}</span>
-                        </>
-                      ) : (
-                        <span>{stage.stageNumber}</span>
-                      )}
-                    </div>
-
-                    <div className="flex items-center gap-0.5 mt-1">
-                      {[1, 2, 3].map((n) => (
-                        <Star
-                          key={n}
-                          className={`w-2.5 h-2.5 ${
-                            n <= nodeStars
-                              ? 'text-[#F05A1A] fill-[#F05A1A]'
-                              : completed
-                              ? 'text-white/25'
-                              : 'text-[#D9D9DD]'
-                          }`}
-                          strokeWidth={1.75}
-                        />
-                      ))}
-                    </div>
-                  </button>
-
+              <button
+                key={stage.id}
+                ref={(el) => {
+                  cardRefs.current[stage.id] = el;
+                }}
+                type="button"
+                onClick={() => onSelectStage(stage.id)}
+                className={`press-feedback relative rounded-[16px] p-2 text-left flex flex-col justify-between border cursor-pointer transition-all duration-200 will-change-transform overflow-hidden ${
+                  isSelected
+                    ? 'scale-100 z-10 shadow-md ring-2 ring-[#F05A1A]'
+                    : 'scale-[0.96] opacity-90 hover:opacity-100 hover:scale-[0.98]'
+                } ${
+                  completed
+                    ? 'bg-[#111111] text-white border-[#111111]'
+                    : unlocked
+                    ? isCurrent
+                      ? 'bg-white text-[#111111] border-[#F05A1A]'
+                      : 'bg-[#F8F8FA] text-[#111111] border-[#ECECEE] hover:bg-white'
+                    : 'bg-[#F4F4F6]/80 text-[#8A8A8E] border-[#ECECEE]'
+                }`}
+              >
+                {/* Top Row: Stage Number / Lock + Boss Tag */}
+                <div className="flex items-center justify-between gap-1 w-full">
                   <span
-                    className={`text-[12px] font-medium leading-none whitespace-nowrap ${
-                      isSelected
-                        ? 'text-[#F05A1A] font-semibold'
+                    className={`inline-flex items-center gap-1 text-[13px] font-bold font-num leading-none ${
+                      completed
+                        ? 'text-white'
+                        : unlocked
+                        ? 'text-[#111111]'
+                        : 'text-[#8A8A8E]'
+                    }`}
+                  >
+                    {!unlocked ? (
+                      <Lock className="w-3 h-3" strokeWidth={2} />
+                    ) : completed ? (
+                      <Check className="w-3 h-3 text-[#F05A1A]" strokeWidth={2.5} />
+                    ) : null}
+                    <span>{String(stage.stageNumber).padStart(2, '0')}</span>
+                  </span>
+
+                  {isBoss ? (
+                    <span
+                      className={`px-1.5 py-0.5 rounded-[6px] text-[9px] font-semibold leading-none inline-flex items-center gap-0.5 ${
+                        completed || unlocked
+                          ? 'bg-[#F05A1A] text-white'
+                          : 'bg-[#E4E4E8] text-[#8A8A8E]'
+                      }`}
+                    >
+                      <Crown className="w-2.5 h-2.5" strokeWidth={2} />
+                      {raceCount > 1 ? `R${raceCount}` : 'Boss'}
+                    </span>
+                  ) : isCurrent ? (
+                    <span className="w-2 h-2 rounded-full bg-[#F05A1A]" title="Current stage" />
+                  ) : null}
+                </div>
+
+                {/* Middle: Objective Label */}
+                <div className="min-w-0 my-0.5">
+                  <div
+                    className={`text-[11px] font-semibold truncate leading-tight ${
+                      isSelected && !completed
+                        ? 'text-[#F05A1A]'
                         : completed
+                        ? 'text-white/90'
+                        : unlocked
                         ? 'text-[#111111]'
                         : 'text-[#8A8A8E]'
                     }`}
                   >
                     {OBJECTIVE_SHORT[stage.winCondition.type]}
-                  </span>
+                  </div>
                 </div>
 
-                {idx < stages.length - 1 && (
-                  <div
-                    className={`w-3 sm:w-4 h-[2px] rounded-full shrink-0 -mt-3.5 ${
-                      completed ? 'bg-[#F05A1A]' : 'bg-[#ECECEE]'
-                    }`}
-                  />
-                )}
-              </React.Fragment>
+                {/* Bottom: 3-Star Rating */}
+                <div className="flex items-center gap-0.5">
+                  {[1, 2, 3].map((n) => (
+                    <Star
+                      key={n}
+                      className={`w-2.5 h-2.5 ${
+                        n <= nodeStars
+                          ? 'text-[#F05A1A] fill-[#F05A1A]'
+                          : completed
+                          ? 'text-white/25'
+                          : 'text-[#D6D6DC]'
+                      }`}
+                      strokeWidth={1.75}
+                    />
+                  ))}
+                </div>
+              </button>
             );
           })}
         </div>
       </div>
 
-      <div className="flex items-center justify-between gap-2 text-[12px] text-[#8A8A8E] shrink-0 pt-1 border-t border-[#F4F4F6]">
-        <div className="flex items-center gap-3">
-          <span className="inline-flex items-center gap-1.5">
-            <span className="w-2.5 h-2.5 rounded-full bg-[#111111]" />
-            Cleared
+      {/* Footer Strip: Quick Stage Stepper + Range */}
+      <div className="flex items-center justify-between gap-2 text-[12px] text-[#8A8A8E] shrink-0 pt-1.5 border-t border-[#F4F4F6]">
+        <div className="flex items-center gap-1.5">
+          <button
+            type="button"
+            aria-label="Previous stage"
+            disabled={selectedIndex <= 0}
+            onClick={() => stepStage(-1)}
+            className="w-6 h-6 rounded-full bg-[#F4F4F6] text-[#111111] flex items-center justify-center cursor-pointer disabled:opacity-35"
+          >
+            <ChevronLeft className="w-3.5 h-3.5" strokeWidth={2} />
+          </button>
+          <span className="font-num font-medium text-[#111111]">
+            Stage {selectedIndex + 1} of {stages.length}
           </span>
-          <span className="inline-flex items-center gap-1.5">
-            <span className="w-2.5 h-2.5 rounded-full border-2 border-[#F05A1A] bg-white" />
-            Current
-          </span>
-          <span className="inline-flex items-center gap-1.5">
-            <span className="w-2.5 h-2.5 rounded-full bg-[#E4E4E8]" />
-            Locked
-          </span>
+          <button
+            type="button"
+            aria-label="Next stage"
+            disabled={selectedIndex >= stages.length - 1}
+            onClick={() => stepStage(1)}
+            className="w-6 h-6 rounded-full bg-[#F4F4F6] text-[#111111] flex items-center justify-center cursor-pointer disabled:opacity-35"
+          >
+            <ChevronRight className="w-3.5 h-3.5" strokeWidth={2} />
+          </button>
         </div>
-        <span className="font-num hidden sm:inline">
+
+        <span className="font-num">
           Stages {(world.world - 1) * 10 + 1}–{world.world * 10}
         </span>
       </div>

@@ -1,7 +1,9 @@
-import React, { useMemo, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   Award,
   Check,
+  ChevronLeft,
+  ChevronRight,
   Clock,
   Coins,
   Disc,
@@ -21,7 +23,7 @@ import {
 } from '../modes/events';
 import { useGameStore } from '../store/useGameStore';
 import { useProgressionStore } from '../store/useProgressionStore';
-import { Button, Card, Chip, NavRail, Stepper, TopBar } from './components';
+import { Chip, NavRail, Stepper, useSwipeGuard } from './components';
 
 function milestoneIcon(type: EventMilestone['rewardType']) {
   if (type === 'coins') return Coins;
@@ -33,16 +35,18 @@ function milestoneIcon(type: EventMilestone['rewardType']) {
 export const EventsScreen: React.FC = () => {
   const { navigate, startEventMatch } = useGameStore();
   const prog = useProgressionStore();
+  const swipeGuard = useSwipeGuard();
 
   const events = useMemo(() => getLiveEvents(), []);
-  const [selectedId, setSelectedId] = useState<string>(events[0]?.id ?? '');
+  const scrollerRef = useRef<HTMLDivElement>(null);
+  const cardRefs = useRef<Array<HTMLDivElement | null>>([]);
+
+  const [selectedIdx, setSelectedIdx] = useState<number>(0);
+  const [cardOffsets, setCardOffsets] = useState<number[]>([]);
   const [claimNotice, setClaimNotice] = useState<string | null>(null);
 
-  const selectedEvent = events.find((e) => e.id === selectedId) ?? events[0];
+  const selectedEvent = events[selectedIdx] ?? events[0];
   const evProg = prog.getEventProgress(selectedEvent.id);
-  const effectiveTier = getEffectiveEventTier(selectedEvent, evProg.bracketRound);
-  const opponentName = getEffectiveEventBotName(selectedEvent, evProg.bracketRound);
-  const tableSkin = getTableSkin(selectedEvent.tableSkinId);
 
   const maxTargetPts =
     selectedEvent.milestones[selectedEvent.milestones.length - 1]?.pointsRequired ?? 400;
@@ -50,6 +54,59 @@ export const EventsScreen: React.FC = () => {
     0,
     Math.min(100, Math.round((evProg.points / maxTargetPts) * 100))
   );
+
+  const update3DTransforms = useCallback(() => {
+    const scroller = scrollerRef.current;
+    if (!scroller) return;
+
+    const scrollerRect = scroller.getBoundingClientRect();
+    const scrollerCenter = scrollerRect.left + scrollerRect.width / 2;
+
+    let closestIdx = 0;
+    let minAbsDist = Infinity;
+
+    const offsets = cardRefs.current.map((cardEl, idx) => {
+      if (!cardEl) return 0;
+      const rect = cardEl.getBoundingClientRect();
+      const cardCenter = rect.left + rect.width / 2;
+      const step = Math.max(rect.width + 16, 1);
+      const normalized = (cardCenter - scrollerCenter) / step;
+
+      const absDist = Math.abs(normalized);
+      if (absDist < minAbsDist) {
+        minAbsDist = absDist;
+        closestIdx = idx;
+      }
+      return normalized;
+    });
+
+    setCardOffsets(offsets);
+    setSelectedIdx(closestIdx);
+  }, []);
+
+  useEffect(() => {
+    update3DTransforms();
+    window.addEventListener('resize', update3DTransforms);
+    return () => window.removeEventListener('resize', update3DTransforms);
+  }, [update3DTransforms]);
+
+  const scrollToIndex = (index: number) => {
+    const clamped = Math.max(0, Math.min(events.length - 1, index));
+    const cardEl = cardRefs.current[clamped];
+    if (cardEl) {
+      cardEl.scrollIntoView({
+        behavior: 'smooth',
+        inline: 'center',
+        block: 'nearest',
+      });
+    }
+    setSelectedIdx(clamped);
+  };
+
+  const stepEvent = (dir: -1 | 1) => {
+    soundEngine.playUiTap();
+    scrollToIndex(selectedIdx + dir);
+  };
 
   const handleClaimMilestone = (milestone: EventMilestone) => {
     soundEngine.playUiTap();
@@ -62,340 +119,345 @@ export const EventsScreen: React.FC = () => {
   };
 
   return (
-    <div className="h-dvh w-screen bg-[#F2F2F4] flex safe-area-landscape gap-2 overflow-hidden">
+    <div className="h-dvh w-screen bg-[#ECECEF] flex safe-area-landscape gap-2.5 overflow-hidden p-2">
       <NavRail activeTab="home" />
 
       <div className="flex-1 min-w-0 h-full flex flex-col gap-2 overflow-hidden">
-        <TopBar
-          title="Live events"
-          leftMode="back"
-          onLeftClick={() => {
-            soundEngine.playUiTap();
-            navigate('menu');
-          }}
-          rightContent={
-            <div className="flex items-center gap-2">
-              <Chip variant="neutral" className="py-1.5 px-2.5 rounded-full bg-white border border-[#ECECEE]">
-                <Trophy className="w-3.5 h-3.5 text-[#F05A1A]" strokeWidth={1.75} />
-                <span className="font-num font-semibold text-[12px]">
-                  {prog.inventory.eventTrophies.length} trophies
-                </span>
-              </Chip>
-              <Chip variant="neutral" className="py-1.5 px-2.5 rounded-full bg-white border border-[#ECECEE]">
-                <Coins className="w-3.5 h-3.5 text-[#F05A1A]" strokeWidth={1.75} />
-                <span className="font-num font-semibold text-[12px]">{prog.coins}</span>
-              </Chip>
+        {/* Top Bar */}
+        <header className="flex items-center justify-between gap-2 px-1 shrink-0">
+          <div className="flex items-center gap-2.5 min-w-0">
+            <button
+              type="button"
+              aria-label="Back to menu"
+              onClick={() => {
+                soundEngine.playUiTap();
+                navigate('menu');
+              }}
+              className="press-feedback w-10 h-10 rounded-full bg-white border border-[#E2E2E7] text-[#111111] flex items-center justify-center cursor-pointer shrink-0"
+            >
+              <ChevronLeft className="w-4 h-4" strokeWidth={2.2} />
+            </button>
+            <div className="min-w-0">
+              <h1 className="text-[clamp(16px,2.2dvw,20px)] font-bold text-[#111111] tracking-tight leading-none">
+                Live Events
+              </h1>
+              <p className="text-[12px] text-[#7A7A82] mt-1 leading-none truncate">
+                Scroll left &amp; right to browse active cups
+              </p>
             </div>
-          }
-        />
+          </div>
 
-        <div className="flex-1 min-h-0 grid grid-cols-12 gap-2.5 overflow-hidden">
-          {/* Left Column: Rotating Event List */}
-          <div className="col-span-5 h-full min-h-0 flex flex-col gap-2 overflow-y-auto custom-scroll pr-0.5">
-            {events.map((ev) => {
+          <div className="flex items-center gap-1.5 shrink-0">
+            <Chip
+              variant="neutral"
+              className="py-1.5 px-2.5 rounded-full bg-white border border-[#E2E2E7]"
+            >
+              <Trophy className="w-3.5 h-3.5 text-[#F05A1A]" strokeWidth={1.85} />
+              <span className="font-num font-semibold text-[12px]">
+                {prog.inventory.eventTrophies.length} trophies
+              </span>
+            </Chip>
+            <Chip
+              variant="neutral"
+              className="py-1.5 px-2.5 rounded-full bg-white border border-[#E2E2E7]"
+            >
+              <Coins className="w-3.5 h-3.5 text-[#F05A1A]" strokeWidth={1.85} />
+              <span className="font-num font-semibold text-[12px]">{prog.coins}</span>
+            </Chip>
+            <button
+              type="button"
+              aria-label="Previous event"
+              disabled={selectedIdx === 0}
+              onClick={() => stepEvent(-1)}
+              className="press-feedback w-9 h-9 rounded-full bg-white border border-[#E2E2E7] text-[#111111] flex items-center justify-center cursor-pointer disabled:opacity-35"
+            >
+              <ChevronLeft className="w-4 h-4" strokeWidth={2.2} />
+            </button>
+            <button
+              type="button"
+              aria-label="Next event"
+              disabled={selectedIdx === events.length - 1}
+              onClick={() => stepEvent(1)}
+              className="press-feedback w-9 h-9 rounded-full bg-white border border-[#E2E2E7] text-[#111111] flex items-center justify-center cursor-pointer disabled:opacity-35"
+            >
+              <ChevronRight className="w-4 h-4" strokeWidth={2.2} />
+            </button>
+          </div>
+        </header>
+
+        {/* Center 3D Horizontal Event Stage */}
+        <div
+          className="relative flex-1 min-h-0 w-full flex items-center overflow-hidden"
+          style={{ perspective: '1100px' }}
+        >
+          <div
+            ref={scrollerRef}
+            onScroll={update3DTransforms}
+            {...swipeGuard}
+            style={{
+              transformStyle: 'preserve-3d',
+              paddingInline: 'calc(50% - 210px)',
+            }}
+            className="w-full h-full flex items-center gap-4 overflow-x-auto snap-x snap-mandatory custom-scroll py-1"
+          >
+            {events.map((ev, idx) => {
               const rec = prog.getEventProgress(ev.id);
-              const active = ev.id === selectedEvent.id;
-              const claimableCount = ev.milestones.filter(
+              const tier = getEffectiveEventTier(ev, rec.bracketRound);
+              const opp = getEffectiveEventBotName(ev, rec.bracketRound);
+              const table = getTableSkin(ev.tableSkinId);
+              const claimable = ev.milestones.filter(
                 (m) => rec.points >= m.pointsRequired && !rec.claimedMilestoneIds.includes(m.id)
               ).length;
-              const evTopPts = ev.milestones[ev.milestones.length - 1]?.pointsRequired ?? 400;
-              const evPct = Math.min(100, Math.round((rec.points / evTopPts) * 100));
-              const evTable = getTableSkin(ev.tableSkinId);
+
+              const offset = cardOffsets[idx] ?? idx;
+              const absOffset = Math.min(Math.abs(offset), 2.5);
+              const isSelected = idx === selectedIdx && absOffset < 0.45;
+
+              const scale = Math.max(0.8, 1 - absOffset * 0.13);
+              const rotateY = Math.max(-20, Math.min(20, -offset * 12));
+              const translateZ = -absOffset * 40;
+              const opacity = Math.max(0.65, 1 - absOffset * 0.22);
 
               return (
-                <button
+                <div
                   key={ev.id}
-                  type="button"
+                  ref={(el) => {
+                    cardRefs.current[idx] = el;
+                  }}
                   onClick={() => {
                     soundEngine.playUiTap();
-                    setSelectedId(ev.id);
+                    if (!isSelected) scrollToIndex(idx);
                   }}
-                  className={`press-feedback w-full text-left rounded-[18px] p-3 h-compact:p-2.5 border transition-colors cursor-pointer space-y-2 shrink-0 ${
-                    active
-                      ? 'bg-[#111111] text-white border-[#111111]'
-                      : 'bg-white text-[#111111] border-[#ECECEE] shadow-soft'
+                  style={{
+                    transform: `perspective(1100px) translate3d(0, 0, ${translateZ}px) rotateY(${rotateY}deg) scale(${scale})`,
+                    opacity,
+                    zIndex: Math.round(20 - absOffset * 5),
+                  }}
+                  className={`w-[clamp(330px,48dvw,440px)] h-full shrink-0 snap-center rounded-[22px] p-4 h-compact:p-3 flex flex-col justify-between gap-2 transition-[box-shadow,border-color] duration-200 will-change-transform cursor-pointer border relative overflow-hidden ${
+                    isSelected
+                      ? 'bg-[#121318] text-white border-[#F05A1A] ring-2 ring-[#F05A1A]/35 shadow-lg'
+                      : 'bg-[#1A1C23] text-white border-white/10 shadow-sm'
                   }`}
                 >
-                  <div className="flex items-center justify-between gap-2">
-                    <span
-                      className={`px-2.5 py-0.5 rounded-full text-[12px] font-semibold ${
-                        active
-                          ? 'bg-[#F05A1A] text-white'
-                          : 'bg-[#F4F4F6] text-[#111111]'
-                      }`}
-                    >
-                      {ev.cadenceLabel}
-                    </span>
+                  {/* Subtle Felt Color Accent Bar */}
+                  <div
+                    className="absolute top-0 inset-x-0 h-1"
+                    style={{ backgroundColor: table.feltPrimary }}
+                    aria-hidden="true"
+                  />
 
-                    <div className="flex items-center gap-1.5">
-                      {claimableCount > 0 && (
-                        <span className="px-2 py-0.5 rounded-full bg-[#FFF1EA] text-[#F05A1A] text-[12px] font-semibold">
-                          {claimableCount} ready
+                  {/* Top Badges */}
+                  <div className="flex items-center justify-between gap-2 shrink-0">
+                    <div className="flex items-center gap-1.5 min-w-0">
+                      <span className="px-2.5 py-0.5 rounded-full bg-[#F05A1A] text-white text-[11px] font-bold shrink-0">
+                        {ev.cadenceLabel}
+                      </span>
+                      <span className="text-[11px] text-white/70 font-num truncate">
+                        {ev.poolVariant === 'nineBall' ? '9-Ball' : '8-Ball'} · {ev.shotTimeSec}s ·{' '}
+                        {ev.winCoinMultiplier}x coins
+                      </span>
+                    </div>
+
+                    <div className="flex items-center gap-1.5 shrink-0">
+                      {claimable > 0 && (
+                        <span className="px-2 py-0.5 rounded-full bg-[#FFF1EA] text-[#F05A1A] text-[11px] font-bold">
+                          {claimable} reward{claimable > 1 ? 's' : ''}
                         </span>
                       )}
-                      <span
-                        className={`text-[12px] font-num inline-flex items-center gap-1 ${
-                          active ? 'text-white/75' : 'text-[#8A8A8E]'
-                        }`}
-                      >
-                        <Clock className="w-3.5 h-3.5" strokeWidth={1.75} />
+                      <span className="text-[11px] font-num text-white/75 inline-flex items-center gap-1">
+                        <Clock className="w-3 h-3 text-[#F05A1A]" strokeWidth={2} />
                         {ev.endsInLabel}
                       </span>
                     </div>
                   </div>
 
-                  <div>
-                    <div className="text-[14px] font-semibold leading-snug truncate">
-                      {ev.title}
+                  {/* Title & Subtitle */}
+                  <div className="min-w-0">
+                    <div className="flex items-center justify-between gap-2">
+                      <h2 className="text-[clamp(16px,2.3dvw,20px)] font-bold tracking-tight truncate">
+                        {ev.title}
+                      </h2>
+                      <div
+                        className="px-2 py-1 rounded-[10px] bg-white/8 border border-white/10 flex items-center gap-1.5 shrink-0"
+                        title={table.name}
+                      >
+                        <span
+                          className="w-3 h-3 rounded-full border border-white/30 shrink-0"
+                          style={{ backgroundColor: table.feltPrimary }}
+                        />
+                        <span className="text-[11px] font-medium text-white/85 max-w-[92px] truncate">
+                          {table.name}
+                        </span>
+                      </div>
                     </div>
-                    <div
-                      className={`text-[12px] truncate mt-0.5 ${
-                        active ? 'text-white/75' : 'text-[#8A8A8E]'
-                      }`}
-                    >
-                      {ev.poolVariant === 'nineBall' ? '9-Ball' : '8-Ball'} · {evTable.name} ·{' '}
-                      {ev.winCoinMultiplier}x coins
-                    </div>
+                    <p className="text-[12px] text-white/65 truncate mt-0.5">{ev.subtitle}</p>
                   </div>
 
-                  <div className="space-y-1">
-                    <div className="flex items-center justify-between text-[12px] font-num">
-                      <span className={active ? 'text-white/75' : 'text-[#8A8A8E]'}>
-                        {rec.wins} wins · {ev.bracketRounds > 1 ? `Round ${rec.bracketRound}/${ev.bracketRounds}` : `${rec.matchesPlayed} played`}
-                      </span>
-                      <span className="font-semibold">
-                        {rec.points}/{evTopPts} pts
-                      </span>
-                    </div>
-                    <div
-                      className={`h-1.5 w-full rounded-full overflow-hidden ${
-                        active ? 'bg-white/15' : 'bg-[#F2F2F4]'
-                      }`}
-                    >
-                      <div
-                        className="h-full rounded-full bg-[#F05A1A] transition-all"
-                        style={{ width: `${evPct}%` }}
+                  {/* Bracket Stepper (if bracket event) or Rules Note */}
+                  {ev.bracketRounds > 1 ? (
+                    <div className="rounded-[12px] bg-white/6 px-2.5 py-1.5 shrink-0">
+                      <Stepper
+                        steps={[
+                          {
+                            label: 'Quarterfinal',
+                            status:
+                              rec.bracketRound > 1
+                                ? 'done'
+                                : rec.bracketRound === 1
+                                ? 'active'
+                                : 'pending',
+                          },
+                          {
+                            label: 'Semifinal',
+                            status:
+                              rec.bracketRound > 2
+                                ? 'done'
+                                : rec.bracketRound === 2
+                                ? 'active'
+                                : 'pending',
+                          },
+                          {
+                            label: 'Final',
+                            status: rec.bracketRound === 3 ? 'active' : 'pending',
+                          },
+                        ]}
                       />
                     </div>
+                  ) : (
+                    <div className="rounded-[12px] bg-white/6 px-3 py-1.5 text-[11px] text-white/75 truncate shrink-0">
+                      {ev.rulesNote}
+                    </div>
+                  )}
+
+                  {/* Matchup Info + Play Trigger */}
+                  <div className="flex items-center justify-between gap-3 pt-1.5 border-t border-white/10 shrink-0">
+                    <div className="min-w-0 space-y-0.5 text-[11px]">
+                      <div className="text-white/85 truncate">
+                        vs <strong className="text-white">{opp}</strong> ({tier})
+                      </div>
+                      <div className="text-white/65 inline-flex items-center gap-1 truncate">
+                        <Award
+                          className={`w-3 h-3 shrink-0 ${
+                            rec.trophyEarned ? 'text-[#F05A1A]' : 'text-white/45'
+                          }`}
+                          strokeWidth={2}
+                        />
+                        <span className="truncate">
+                          {rec.trophyEarned ? `Won: ${ev.trophyName}` : ev.trophyName}
+                        </span>
+                      </div>
+                    </div>
+
+                    <button
+                      type="button"
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        soundEngine.playUiTap();
+                        if (!isSelected) {
+                          scrollToIndex(idx);
+                        } else {
+                          startEventMatch(ev.id);
+                        }
+                      }}
+                      className="press-feedback shrink-0 min-h-[40px] px-4 rounded-[12px] bg-[#F05A1A] hover:bg-[#E14F12] text-white font-bold text-[12px] inline-flex items-center gap-1.5 cursor-pointer transition-colors"
+                    >
+                      <Play className="w-3.5 h-3.5 fill-white" strokeWidth={2} />
+                      <span>Play match</span>
+                    </button>
                   </div>
-                </button>
+                </div>
               );
             })}
           </div>
+        </div>
 
-          {/* Right Column: Scrollable Hero + Milestones above Pinned Play CTA */}
-          <div className="col-span-7 h-full min-h-0 flex flex-col gap-2 overflow-hidden">
-            <div className="flex-1 min-h-0 overflow-y-auto custom-scroll space-y-2 pr-0.5">
-              {/* Event Hero Card */}
-              <div className="rounded-[20px] bg-[#111111] text-white p-3.5 h-compact:p-3 space-y-2 shrink-0">
-                <div className="flex items-start justify-between gap-3">
-                  <div className="min-w-0">
-                    <div className="flex items-center gap-2 flex-wrap">
-                      <span className="px-2.5 py-0.5 rounded-full bg-[#F05A1A] text-white text-[12px] font-semibold">
-                        {selectedEvent.cadenceLabel}
-                      </span>
-                      <span className="text-[12px] text-white/75 font-num">
-                        {selectedEvent.poolVariant === 'nineBall' ? '9-Ball' : '8-Ball'} ·{' '}
-                        {selectedEvent.shotTimeSec}s clock · {selectedEvent.endsInLabel}
-                      </span>
-                    </div>
-                    <h2 className="text-[clamp(15px,2.2dvw,18px)] font-bold tracking-tight mt-1 truncate">
-                      {selectedEvent.title}
-                    </h2>
-                    <p className="text-[12px] text-white/75 truncate mt-0.5">
-                      {selectedEvent.subtitle}
-                    </p>
-                  </div>
-
-                  <div
-                    className="px-2.5 py-1.5 rounded-[14px] bg-white/10 border border-white/10 flex items-center gap-2 shrink-0"
-                    title={tableSkin.name}
-                  >
-                    <span
-                      className="w-4 h-4 rounded-full border border-white/30 shrink-0"
-                      style={{ backgroundColor: tableSkin.feltPrimary }}
-                    />
-                    <div className="text-left">
-                      <div className="text-[12px] font-semibold text-white leading-tight max-w-[110px] truncate">
-                        {tableSkin.name}
-                      </div>
-                    </div>
-                  </div>
-                </div>
-
-                <div className="flex items-center justify-between gap-3 pt-1.5 border-t border-white/10 text-[12px]">
-                  <span className="text-white/80 truncate">
-                    Next opponent: <strong className="text-white">{opponentName}</strong> ({effectiveTier})
-                  </span>
-                  <span className="inline-flex items-center gap-1 text-white/85 shrink-0">
-                    <Award
-                      className={`w-3.5 h-3.5 ${
-                        evProg.trophyEarned ? 'text-[#F05A1A]' : 'text-white/50'
-                      }`}
-                      strokeWidth={1.75}
-                    />
-                    {evProg.trophyEarned ? `Won: ${selectedEvent.trophyName}` : selectedEvent.trophyName}
-                  </span>
-                </div>
-
-                {selectedEvent.bracketRounds > 1 && (
-                  <div className="bg-white/6 rounded-[14px] px-3 py-2">
-                    <Stepper
-                      steps={[
-                        {
-                          label: 'Quarterfinal',
-                          status:
-                            evProg.bracketRound > 1
-                              ? 'done'
-                              : evProg.bracketRound === 1
-                              ? 'active'
-                              : 'pending',
-                        },
-                        {
-                          label: 'Semifinal',
-                          status:
-                            evProg.bracketRound > 2
-                              ? 'done'
-                              : evProg.bracketRound === 2
-                              ? 'active'
-                              : 'pending',
-                        },
-                        {
-                          label: 'Final',
-                          status: evProg.bracketRound === 3 ? 'active' : 'pending',
-                        },
-                      ]}
-                    />
-                  </div>
-                )}
-              </div>
-
-              {/* Milestones Card */}
-              <Card padding="sm" className="flex flex-col gap-2">
-                <div className="flex items-center justify-between gap-2 shrink-0">
-                  <div className="min-w-0">
-                    <h3 className="text-[14px] font-semibold text-[#111111] leading-none">
-                      Milestone rewards
-                    </h3>
-                    <p className="text-[12px] text-[#8A8A8E] mt-1 leading-snug truncate">
-                      {selectedEvent.rulesNote}
-                    </p>
-                  </div>
-                  <div className="flex items-center gap-2 shrink-0">
-                    {claimNotice && (
-                      <span className="px-2.5 py-1 rounded-full bg-[#FFF1EA] text-[#F05A1A] text-[12px] font-semibold">
-                        {claimNotice}
-                      </span>
-                    )}
-                    <Chip variant="accent" className="font-num">
-                      {evProg.points}/{maxTargetPts} pts
-                    </Chip>
-                  </div>
-                </div>
-
-                <div className="h-1.5 w-full rounded-full bg-[#F2F2F4] overflow-hidden shrink-0">
-                  <div
-                    className="h-full rounded-full bg-[#F05A1A] transition-all"
-                    style={{ width: `${overallPct}%` }}
-                  />
-                </div>
-
-                <div className="grid grid-cols-3 gap-2">
-                  {selectedEvent.milestones.map((ms) => {
-                    const Icon = milestoneIcon(ms.rewardType);
-                    const reached = evProg.points >= ms.pointsRequired;
-                    const claimed = evProg.claimedMilestoneIds.includes(ms.id);
-
-                    return (
-                      <div
-                        key={ms.id}
-                        className={`rounded-[16px] p-2.5 border flex flex-col justify-between gap-2 ${
-                          claimed
-                            ? 'bg-[#F9F9FB] border-[#ECECEE]'
-                            : reached
-                            ? 'bg-[#FFF1EA]/65 border-[#F05A1A]/35'
-                            : 'bg-white border-[#ECECEE]'
-                        }`}
-                      >
-                        <div className="flex items-center justify-between gap-1">
-                          <div
-                            className={`w-7 h-7 rounded-full flex items-center justify-center shrink-0 ${
-                              claimed
-                                ? 'bg-[#ECECEE] text-[#8A8A8E]'
-                                : reached
-                                ? 'bg-[#F05A1A] text-white'
-                                : 'bg-[#F4F4F6] text-[#111111]'
-                            }`}
-                          >
-                            <Icon className="w-3.5 h-3.5" strokeWidth={1.75} />
-                          </div>
-                          <span className="text-[12px] font-num font-semibold text-[#8A8A8E]">
-                            {ms.pointsRequired} pts
-                          </span>
-                        </div>
-
-                        <div>
-                          <div className="text-[12px] font-semibold text-[#111111] truncate">
-                            {ms.label}
-                          </div>
-                          <div className="text-[12px] text-[#8A8A8E]">
-                            {claimed
-                              ? 'Collected'
-                              : reached
-                              ? 'Ready to claim'
-                              : `${Math.max(0, ms.pointsRequired - evProg.points)} pts left`}
-                          </div>
-                        </div>
-
-                        {claimed ? (
-                          <div className="min-h-[38px] px-2.5 rounded-full bg-[#ECECEE] text-[#8A8A8E] text-[12px] font-semibold inline-flex items-center justify-center gap-1">
-                            <Check className="w-3.5 h-3.5" strokeWidth={2} />
-                            Claimed
-                          </div>
-                        ) : reached ? (
-                          <button
-                            type="button"
-                            onClick={() => handleClaimMilestone(ms)}
-                            className="press-feedback hit-expand min-h-[38px] px-2.5 rounded-full bg-[#F05A1A] text-white text-[12px] font-semibold cursor-pointer"
-                          >
-                            Claim
-                          </button>
-                        ) : (
-                          <div className="min-h-[38px] px-2.5 rounded-full bg-[#F4F4F6] text-[#8A8A8E] text-[12px] font-medium inline-flex items-center justify-center">
-                            Locked
-                          </div>
-                        )}
-                      </div>
-                    );
-                  })}
-                </div>
-              </Card>
+        {/* Bottom Milestone Bar for Active Event */}
+        <footer className="rounded-[18px] bg-white border border-[#E2E2E7] px-3.5 py-2.5 flex items-center justify-between gap-3 shrink-0">
+          <div className="min-w-0 w-[clamp(145px,22dvw,220px)] shrink-0 space-y-1">
+            <div className="flex items-center justify-between gap-1 text-[11px]">
+              <span className="font-bold text-[#111111] truncate">
+                {claimNotice ?? 'Milestones'}
+              </span>
+              <span className="font-num font-bold text-[#F05A1A] shrink-0">
+                {evProg.points}/{maxTargetPts} pts
+              </span>
             </div>
-
-            {/* Bottom-right Play CTA */}
-            <div className="shrink-0 flex items-center justify-between gap-2.5 pt-0.5">
-              <div className="text-[12px] text-[#8A8A8E] flex items-center gap-1.5 truncate">
-                <Sparkles className="w-3.5 h-3.5 text-[#F05A1A] shrink-0" strokeWidth={1.75} />
-                <span className="truncate">
-                  Win earns +{selectedEvent.winPoints} pts (+{selectedEvent.cleanBonusPoints} clean) &{' '}
-                  {selectedEvent.winCoinMultiplier}x coins
-                </span>
-              </div>
-
-              <Button
-                variant="primary"
-                icon={<Play className="w-4 h-4 fill-white" strokeWidth={1.75} />}
-                onClick={() => {
-                  soundEngine.playUiTap();
-                  startEventMatch(selectedEvent.id);
-                }}
-                className="min-h-[44px] shrink-0"
-              >
-                Play event match
-              </Button>
+            <div className="h-1.5 w-full rounded-full bg-[#EFEFF3] overflow-hidden">
+              <div
+                className="h-full rounded-full bg-[#F05A1A] transition-all duration-300"
+                style={{ width: `${overallPct}%` }}
+              />
+            </div>
+            <div className="text-[10px] text-[#8A8A8E] flex items-center gap-1 truncate">
+              <Sparkles className="w-3 h-3 text-[#F05A1A] shrink-0" />
+              <span className="truncate">
+                +{selectedEvent.winPoints} pts (+{selectedEvent.cleanBonusPoints} clean) / win
+              </span>
             </div>
           </div>
-        </div>
+
+          <div className="flex-1 min-w-0 grid grid-cols-3 gap-2">
+            {selectedEvent.milestones.map((ms) => {
+              const Icon = milestoneIcon(ms.rewardType);
+              const reached = evProg.points >= ms.pointsRequired;
+              const claimed = evProg.claimedMilestoneIds.includes(ms.id);
+
+              return (
+                <div
+                  key={ms.id}
+                  className={`rounded-[12px] px-2.5 py-1.5 border flex items-center justify-between gap-2 min-w-0 ${
+                    claimed
+                      ? 'bg-[#F8F8FA] border-[#ECECEE]'
+                      : reached
+                      ? 'bg-[#FFF1EA] border-[#F05A1A]/40'
+                      : 'bg-[#FAFAFC] border-[#ECECEE]'
+                  }`}
+                >
+                  <div className="flex items-center gap-2 min-w-0">
+                    <div
+                      className={`w-7 h-7 rounded-full flex items-center justify-center shrink-0 ${
+                        claimed
+                          ? 'bg-[#E6E6EB] text-[#8A8A8E]'
+                          : reached
+                          ? 'bg-[#F05A1A] text-white'
+                          : 'bg-white border border-[#E6E6EB] text-[#111111]'
+                      }`}
+                    >
+                      <Icon className="w-3.5 h-3.5" strokeWidth={1.85} />
+                    </div>
+                    <div className="min-w-0">
+                      <div className="text-[11px] font-bold text-[#111111] truncate">
+                        {ms.label}
+                      </div>
+                      <div className="text-[10px] font-num text-[#8A8A8E] truncate">
+                        {ms.pointsRequired} pts
+                      </div>
+                    </div>
+                  </div>
+
+                  {claimed ? (
+                    <span className="shrink-0 px-2 py-1 rounded-full bg-[#E6E6EB] text-[#8A8A8E] text-[10px] font-bold inline-flex items-center gap-0.5">
+                      <Check className="w-3 h-3" strokeWidth={2.2} />
+                      Done
+                    </span>
+                  ) : reached ? (
+                    <button
+                      type="button"
+                      onClick={() => handleClaimMilestone(ms)}
+                      className="press-feedback shrink-0 px-2.5 py-1 rounded-full bg-[#F05A1A] text-white text-[11px] font-bold cursor-pointer"
+                    >
+                      Claim
+                    </button>
+                  ) : (
+                    <span className="shrink-0 text-[10px] font-num font-semibold text-[#8A8A8E]">
+                      -{Math.max(0, ms.pointsRequired - evProg.points)}
+                    </span>
+                  )}
+                </div>
+              );
+            })}
+          </div>
+        </footer>
       </div>
     </div>
   );
