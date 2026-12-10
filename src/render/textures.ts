@@ -22,7 +22,13 @@ import {
 import type { WorldTableSkin } from '../data/worldTables';
 import { getBallTexture, getCueTexture, getTableTexture } from '../data/skinTextures';
 import { renderCarvingCanvas, renderPatternCanvas } from '../data/designPatterns';
-import { getBallFillTexture, type DesignedBallSet } from '../data/ballDesigns';
+import {
+  getBallFillTexture,
+  getFullBallLatLonTexture,
+  type DesignedBallSet,
+} from '../data/ballDesigns';
+
+export type RenderQuality = 'low' | 'medium' | 'high';
 
 export function createSeededRng(seed: number): () => number {
   let s = Math.abs(Math.floor(seed)) % 233280;
@@ -70,6 +76,13 @@ export const CUE_SPRITE_WIDTH = 360;
 export const CUE_SPRITE_HEIGHT = 34;
 export const CUE_SPRITE_BUTT_X = 4;
 export const CUE_SPRITE_TIP_X = 352;
+
+export const CUE_SEGMENT_BOUNDS: ReadonlyArray<readonly [number, number, number, number]> = [
+  [8, 110, 7.0, 6.5],
+  [110, 170, 6.5, 6.0],
+  [170, 200, 6.0, 5.4],
+  [200, 345, 5.4, 3.1],
+];
 
 const cueSpriteCache = new Map<string, HTMLCanvasElement>();
 
@@ -285,24 +298,149 @@ function drawCueCylinderShade(
   }
 }
 
-export function getCueSprite(rawSkin: CueSkin, dpr?: number): HTMLCanvasElement {
+function drawCueSegmentInlays(
+  ctx: CanvasRenderingContext2D,
+  skin: Required<CueSkin>,
+  y: number,
+  detailed: boolean
+): void {
+  const inlayColor = skin.inlayColor || skin.ringColor;
+  ctx.fillStyle = inlayColor;
+  const strokeBevel = detailed ? 'rgba(0, 0, 0, 0.36)' : '';
+
+  if (skin.inlay === 'point') {
+    for (const side of [0, 1]) {
+      ctx.beginPath();
+      ctx.moveTo(70, y - 6.6 + side * 13.2);
+      ctx.lineTo(110, y - 6.5 + side * 13);
+      ctx.lineTo(110, y - (side ? -1 : 1) * 1.5);
+      ctx.closePath();
+      ctx.fill();
+      if (detailed) {
+        ctx.strokeStyle = strokeBevel;
+        ctx.lineWidth = 0.55;
+        ctx.stroke();
+      }
+    }
+  } else if (skin.inlay === 'spear') {
+    for (let k = 0; k < 3; k++) {
+      const cx = 40 + k * 24;
+      ctx.beginPath();
+      ctx.moveTo(cx, y);
+      ctx.lineTo(cx + 8, y - 3);
+      ctx.lineTo(cx + 16, y);
+      ctx.lineTo(cx + 8, y + 3);
+      ctx.closePath();
+      ctx.fill();
+      if (detailed) {
+        ctx.strokeStyle = strokeBevel;
+        ctx.lineWidth = 0.5;
+        ctx.stroke();
+      }
+    }
+  } else if (skin.inlay === 'diamond') {
+    for (let k = 0; k < 4; k++) {
+      const cx = 30 + k * 20;
+      ctx.beginPath();
+      ctx.moveTo(cx, y - 3.5);
+      ctx.lineTo(cx + 3.5, y);
+      ctx.lineTo(cx, y + 3.5);
+      ctx.lineTo(cx - 3.5, y);
+      ctx.closePath();
+      ctx.fill();
+      if (detailed) {
+        ctx.strokeStyle = strokeBevel;
+        ctx.lineWidth = 0.45;
+        ctx.stroke();
+      }
+    }
+  } else if (skin.inlay === 'dot') {
+    for (let k = 0; k < 5; k++) {
+      ctx.beginPath();
+      ctx.arc(28 + k * 17, y, 2, 0, Math.PI * 2);
+      ctx.fill();
+      if (detailed) {
+        ctx.strokeStyle = strokeBevel;
+        ctx.lineWidth = 0.45;
+        ctx.stroke();
+      }
+    }
+  } else {
+    // ring
+    for (const rx of [40, 75]) {
+      ctx.fillRect(rx, y - 6.7, 2.2, 13.4);
+      if (detailed) {
+        ctx.fillStyle = strokeBevel;
+        ctx.fillRect(rx - 0.35, y - 6.7, 0.35, 13.4);
+        ctx.fillRect(rx + 2.2, y - 6.7, 0.35, 13.4);
+        ctx.fillStyle = inlayColor;
+      }
+    }
+  }
+}
+
+export function getCueSprite(
+  rawSkin: CueSkin,
+  dpr?: number,
+  quality: RenderQuality = 'high',
+  bakedLighting = quality !== 'high'
+): HTMLCanvasElement {
   const d = getSafeDpr(dpr);
   const skin = migrateCueSkin(rawSkin);
-  const key = `${skin.id}@${d}`;
+  const includeLit = quality === 'low' ? false : bakedLighting;
+  const key =
+    quality === 'low'
+      ? `${skin.id}@${d}:low`
+      : `${skin.id}@${d}:${quality}:${includeLit ? 'lit' : 'base'}`;
   const cached = cueSpriteCache.get(key);
   if (cached) return cached;
 
-  const { canvas, ctx } = createCanvas(CUE_SPRITE_WIDTH, CUE_SPRITE_HEIGHT, d);
+  const supersample = quality === 'low' ? 1 : quality === 'medium' ? 1.5 : 2;
+  const { canvas, ctx } = createCanvas(CUE_SPRITE_WIDTH, CUE_SPRITE_HEIGHT, d, supersample);
   const y = CUE_SPRITE_HEIGHT / 2;
   const tex = getCueTexture(skin.id);
+  const bounds = CUE_SEGMENT_BOUNDS;
 
-  // Segment taper bands: butt 14px -> tip 6px (half-widths 7 -> 3)
-  const bounds: Array<[number, number, number, number]> = [
-    [8, 110, 7.0, 6.5],
-    [110, 170, 6.5, 6.0],
-    [170, 200, 6.0, 5.4],
-    [200, 345, 5.4, 3.1],
-  ];
+  if (quality === 'low') {
+    skin.segments.forEach((seg, idx) => {
+      const [x0, x1, h0, h1] = bounds[idx];
+      ctx.beginPath();
+      ctx.moveTo(x0, y - h0);
+      ctx.lineTo(x1, y - h1);
+      ctx.lineTo(x1, y + h1);
+      ctx.lineTo(x0, y + h0);
+      ctx.closePath();
+      ctx.fillStyle = seg.color;
+      ctx.fill();
+    });
+
+    drawCueSegmentInlays(ctx, skin, y, false);
+
+    ctx.fillStyle = skin.ringColor;
+    ctx.fillRect(167, y - 6.0, 2.5, 12);
+
+    if (tex.jointRing !== 'none') {
+      ctx.fillStyle = tex.jointRing === 'brass' ? '#c9a227' : '#cbd5e1';
+      ctx.fillRect(109, y - 6.5, 2.6, 13);
+      ctx.fillRect(198.6, y - 5.4, 2.6, 10.8);
+    }
+
+    ctx.fillStyle = '#222222';
+    ctx.beginPath();
+    ctx.roundRect(4, y - 7, 4, 14, [2, 0, 0, 2]);
+    ctx.fill();
+
+    ctx.fillStyle = tex.ferruleTint;
+    ctx.fillRect(345, y - 3.1, 3.2, 6.2);
+
+    ctx.fillStyle = skin.tipColor || '#3b6ea5';
+    ctx.beginPath();
+    ctx.roundRect(348, y - 3, 4, 6, [0, 2, 2, 0]);
+    ctx.fill();
+
+    cueSpriteCache.set(key, canvas);
+    return canvas;
+  }
 
   skin.segments.forEach((seg, idx) => {
     const [x0, x1, h0, h1] = bounds[idx];
@@ -355,7 +493,17 @@ export function getCueSprite(rawSkin: CueSkin, dpr?: number): HTMLCanvasElement 
             ctx.lineTo(k + 4, y + 8);
             ctx.stroke();
           }
-          if (skin.wrapStyle === 'linen' && weave > 0.35) {
+          if (skin.wrapStyle === 'rubber') {
+            // Subtle tactile grip grooves across rubber wrap
+            ctx.strokeStyle = 'rgba(0, 0, 0, 0.28)';
+            ctx.lineWidth = 0.6;
+            for (let gx = x0 + 6; gx < x1 - 4; gx += 6) {
+              ctx.beginPath();
+              ctx.moveTo(gx, y - hMax);
+              ctx.lineTo(gx, y + hMax);
+              ctx.stroke();
+            }
+          } else if (skin.wrapStyle === 'linen' && weave > 0.35) {
             ctx.strokeStyle = `rgba(0, 0, 0, ${0.06 + weave * 0.1})`;
             for (let k = x0 - 4; k < x1; k += step * 2) {
               ctx.beginPath();
@@ -390,6 +538,13 @@ export function getCueSprite(rawSkin: CueSkin, dpr?: number): HTMLCanvasElement 
       }
     }
 
+    // Rotation-invariant subtle wood-to-wrap recessed seam shadows
+    if (idx === 1) {
+      ctx.fillStyle = 'rgba(0, 0, 0, 0.26)';
+      ctx.fillRect(x0, y - hMax, 0.9, hMax * 2);
+      ctx.fillRect(x1 - 0.9, y - hMax, 0.9, hMax * 2);
+    }
+
     // Pearl iridescence hue shift across the segment
     if (tex.iridescence && (seg.pattern === 'pearl' || seg.pattern === 'gloss')) {
       const irid = ctx.createLinearGradient(x0, y - hMax, x1, y + hMax);
@@ -400,61 +555,22 @@ export function getCueSprite(rawSkin: CueSkin, dpr?: number): HTMLCanvasElement 
       ctx.fillRect(x0, y - hMax, x1 - x0, hMax * 2);
     }
 
-    // Cylinder edge shading, gloss highlight band and clearcoat
-    drawCueCylinderShade(ctx, x0, x1, h0, h1, y, tex, seg.specular ?? 0.5);
+    if (includeLit) {
+      // Cylinder edge shading, gloss highlight band and clearcoat (fixed studio top-lit view)
+      drawCueCylinderShade(ctx, x0, x1, h0, h1, y, tex, seg.specular ?? 0.5);
+    }
     ctx.restore();
   });
 
   // Forearm / butt inlays (over x = 8..110)
-  const inlayColor = skin.inlayColor || skin.ringColor;
-  ctx.fillStyle = inlayColor;
-  if (skin.inlay === 'point') {
-    for (const side of [0, 1]) {
-      ctx.beginPath();
-      ctx.moveTo(70, y - 6.6 + side * 13.2);
-      ctx.lineTo(110, y - 6.5 + side * 13);
-      ctx.lineTo(110, y - (side ? -1 : 1) * 1.5);
-      ctx.closePath();
-      ctx.fill();
-    }
-  } else if (skin.inlay === 'spear') {
-    for (let k = 0; k < 3; k++) {
-      const cx = 40 + k * 24;
-      ctx.beginPath();
-      ctx.moveTo(cx, y);
-      ctx.lineTo(cx + 8, y - 3);
-      ctx.lineTo(cx + 16, y);
-      ctx.lineTo(cx + 8, y + 3);
-      ctx.closePath();
-      ctx.fill();
-    }
-  } else if (skin.inlay === 'diamond') {
-    for (let k = 0; k < 4; k++) {
-      const cx = 30 + k * 20;
-      ctx.beginPath();
-      ctx.moveTo(cx, y - 3.5);
-      ctx.lineTo(cx + 3.5, y);
-      ctx.lineTo(cx, y + 3.5);
-      ctx.lineTo(cx - 3.5, y);
-      ctx.closePath();
-      ctx.fill();
-    }
-  } else if (skin.inlay === 'dot') {
-    for (let k = 0; k < 5; k++) {
-      ctx.beginPath();
-      ctx.arc(28 + k * 17, y, 2, 0, Math.PI * 2);
-      ctx.fill();
-    }
-  } else {
-    // ring
-    for (const rx of [40, 75]) {
-      ctx.fillRect(rx, y - 6.7, 2.2, 13.4);
-    }
-  }
+  drawCueSegmentInlays(ctx, skin, y, true);
 
-  // Accent ring at wrap & forearm joint
+  // Accent ring at wrap & forearm joint with crisp recessed edges
   ctx.fillStyle = skin.ringColor;
   ctx.fillRect(167, y - 6.0, 2.5, 12);
+  ctx.fillStyle = 'rgba(0, 0, 0, 0.32)';
+  ctx.fillRect(166.6, y - 6.0, 0.45, 12);
+  ctx.fillRect(169.5, y - 6.0, 0.45, 12);
 
   // Metallic joint rings (steel / brass) at the primary joints
   if (tex.jointRing !== 'none') {
@@ -468,31 +584,64 @@ export function getCueSprite(rawSkin: CueSkin, dpr?: number): HTMLCanvasElement 
     ];
     ctx.save();
     for (const [rx, hh, wh] of joints) {
-      const g = ctx.createLinearGradient(0, y - hh, 0, y + hh);
-      g.addColorStop(0, ringColors[0]);
-      g.addColorStop(0.45, ringColors[1]);
-      g.addColorStop(1, ringColors[2]);
-      ctx.fillStyle = g;
+      if (includeLit) {
+        const g = ctx.createLinearGradient(0, y - hh, 0, y + hh);
+        g.addColorStop(0, ringColors[0]);
+        g.addColorStop(0.45, ringColors[1]);
+        g.addColorStop(1, ringColors[2]);
+        ctx.fillStyle = g;
+      } else {
+        // Base neutral metallic silver/brass tone; dynamic specular glint overlaid in drawCueStick
+        ctx.fillStyle = tex.jointRing === 'brass' ? '#c8a03c' : '#9aa5b4';
+      }
       ctx.fillRect(rx, y - hh, 2.8, wh);
+      // Recessed bevel hairline seams on either side of the collar
+      ctx.fillStyle = 'rgba(0, 0, 0, 0.36)';
+      ctx.fillRect(rx - 0.4, y - hh, 0.4, wh);
+      ctx.fillRect(rx + 2.8, y - hh, 0.4, wh);
     }
     ctx.restore();
   }
 
-  // Black butt cap (x = 4..8, height 14px)
-  ctx.fillStyle = '#222222';
+  // Rubber butt bumper cap (x = 4..8, height 14px) with trim collar at x = 8
+  ctx.fillStyle = '#202226';
   ctx.beginPath();
-  ctx.roundRect(4, y - 7, 4, 14, [2, 0, 0, 2]);
+  ctx.roundRect(4, y - 7, 4, 14, [2.2, 0, 0, 2.2]);
   ctx.fill();
+  ctx.fillStyle = 'rgba(255, 255, 255, 0.08)';
+  ctx.fillRect(5.2, y - 6.6, 1.1, 13.2);
+  ctx.fillStyle = skin.ringColor;
+  ctx.fillRect(7.4, y - 7, 0.9, 14);
 
-  // Warm ivory ferrule tint (x = 345..348)
+  // Warm ivory ferrule (x = 345..348.2) with crisp seam grooves
   ctx.fillStyle = tex.ferruleTint;
   ctx.fillRect(345, y - 3.1, 3.2, 6.2);
+  ctx.fillStyle = 'rgba(0, 0, 0, 0.34)';
+  ctx.fillRect(344.7, y - 3.1, 0.35, 6.2);
 
-  // Blue chalked tip (x = 348..352)
+  // Layered leather backing (x = 348.2..349.1) + domed chalked tip (x = 349.1..352)
+  ctx.fillStyle = '#3c2516';
+  ctx.fillRect(348.2, y - 3.05, 0.95, 6.1);
+
   ctx.fillStyle = skin.tipColor || '#3b6ea5';
   ctx.beginPath();
-  ctx.roundRect(348, y - 3, 4, 6, [0, 2, 2, 0]);
+  ctx.moveTo(349.1, y - 3.0);
+  ctx.lineTo(350.6, y - 2.95);
+  ctx.quadraticCurveTo(352.3, y - 2.7, 352.2, y);
+  ctx.quadraticCurveTo(352.3, y + 2.7, 350.6, y + 2.95);
+  ctx.lineTo(349.1, y + 3.0);
+  ctx.closePath();
   ctx.fill();
+
+  if (includeLit) {
+    // Baked highlight/shade for ferrule & tip in static studio previews
+    const tipLit = ctx.createLinearGradient(0, y - 3.1, 0, y + 3.1);
+    tipLit.addColorStop(0, 'rgba(255, 255, 255, 0.22)');
+    tipLit.addColorStop(0.42, 'rgba(255, 255, 255, 0.04)');
+    tipLit.addColorStop(1, 'rgba(0, 0, 0, 0.34)');
+    ctx.fillStyle = tipLit;
+    ctx.fillRect(345, y - 3.1, 7.3, 6.2);
+  }
 
   cueSpriteCache.set(key, canvas);
   return canvas;
@@ -507,7 +656,8 @@ const miniTableSpriteCache = new Map<string, HTMLCanvasElement>();
 
 export function getFullTableSprite(
   rawSkin: TableClothSkin | WorldTableSkin,
-  dpr?: number
+  dpr?: number,
+  quality: RenderQuality = 'high'
 ): HTMLCanvasElement {
   const d = getSafeDpr(dpr);
   const isWorld = 'isWorldExclusive' in rawSkin && rawSkin.isWorldExclusive;
@@ -519,18 +669,164 @@ export function getFullTableSprite(
   const diamondColor = sightColor ?? skin.railTrim;
   const feltPattern = worldSkin?.feltStyle ?? 'plain';
   const railGrain = worldSkin?.railGrain ?? 'walnut';
+  const qBucket = quality === 'low' ? 'low' : 'full';
 
-  const key = `${skin.id}@${d}`;
+  const key = `${skin.id}@${d}:${qBucket}`;
   const cached = tableSpriteCache.get(key);
   if (cached) return cached;
 
-  const { canvas, ctx } = createCanvas(OUTER_WIDTH, OUTER_HEIGHT, d);
+  const { canvas, ctx } = createCanvas(OUTER_WIDTH, OUTER_HEIGHT, d, quality === 'low' ? 1 : 2);
   const rng = createSeededRng(hashString(skin.id) + (skin.price || skin.tierRank * 7) * 13 + 7);
+  const midX = TABLE_WIDTH / 2;
+  const cushDepth = 15;
+
+  const cushionPolys: Array<{ pts: [number, number][]; side: 'top' | 'bottom' | 'left' | 'right' }> = [
+    {
+      side: 'top',
+      pts: [
+        [CORNER_CUT - 12, -cushDepth],
+        [midX - SIDE_CUT + 5, -cushDepth],
+        [midX - SIDE_CUT, 0],
+        [CORNER_CUT, 0],
+      ],
+    },
+    {
+      side: 'top',
+      pts: [
+        [midX + SIDE_CUT - 5, -cushDepth],
+        [TABLE_WIDTH - CORNER_CUT + 12, -cushDepth],
+        [TABLE_WIDTH - CORNER_CUT, 0],
+        [midX + SIDE_CUT, 0],
+      ],
+    },
+    {
+      side: 'bottom',
+      pts: [
+        [CORNER_CUT, TABLE_HEIGHT],
+        [midX - SIDE_CUT, TABLE_HEIGHT],
+        [midX - SIDE_CUT + 5, TABLE_HEIGHT + cushDepth],
+        [CORNER_CUT - 12, TABLE_HEIGHT + cushDepth],
+      ],
+    },
+    {
+      side: 'bottom',
+      pts: [
+        [midX + SIDE_CUT, TABLE_HEIGHT],
+        [TABLE_WIDTH - CORNER_CUT, TABLE_HEIGHT],
+        [TABLE_WIDTH - CORNER_CUT + 12, TABLE_HEIGHT + cushDepth],
+        [midX + SIDE_CUT - 5, TABLE_HEIGHT + cushDepth],
+      ],
+    },
+    {
+      side: 'left',
+      pts: [
+        [-cushDepth, CORNER_CUT - 12],
+        [0, CORNER_CUT],
+        [0, TABLE_HEIGHT - CORNER_CUT],
+        [-cushDepth, TABLE_HEIGHT - CORNER_CUT + 12],
+      ],
+    },
+    {
+      side: 'right',
+      pts: [
+        [TABLE_WIDTH, CORNER_CUT],
+        [TABLE_WIDTH + cushDepth, CORNER_CUT - 12],
+        [TABLE_WIDTH + cushDepth, TABLE_HEIGHT - CORNER_CUT + 12],
+        [TABLE_WIDTH, TABLE_HEIGHT - CORNER_CUT],
+      ],
+    },
+  ];
 
   ctx.save();
   ctx.translate(RAIL_THICKNESS, RAIL_THICKNESS);
 
-  // 1. Wood rail cabinet frame with railGrain variation & top sheen
+  if (quality === 'low') {
+    // Fast flat 2D table path
+    ctx.fillStyle = skin.railWoodDark;
+    ctx.beginPath();
+    ctx.roundRect(-RAIL_THICKNESS, -RAIL_THICKNESS, OUTER_WIDTH, OUTER_HEIGHT, 24);
+    ctx.fill();
+
+    ctx.strokeStyle = 'rgba(255, 255, 255, 0.08)';
+    ctx.lineWidth = 2;
+    ctx.stroke();
+
+    ctx.fillStyle = skin.feltPrimary;
+    ctx.fillRect(0, 0, TABLE_WIDTH, TABLE_HEIGHT);
+
+    // Head string + spots
+    ctx.strokeStyle = 'rgba(255, 255, 255, 0.18)';
+    ctx.lineWidth = 1.5;
+    ctx.beginPath();
+    ctx.moveTo(HEAD_STRING_X, 0);
+    ctx.lineTo(HEAD_STRING_X, TABLE_HEIGHT);
+    ctx.stroke();
+
+    ctx.fillStyle = 'rgba(255, 255, 255, 0.22)';
+    ctx.beginPath();
+    ctx.arc(HEAD_STRING_X, TABLE_HEIGHT * 0.5, 3, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.beginPath();
+    ctx.arc(TABLE_WIDTH * 0.75, TABLE_HEIGHT * 0.5, 3.5, 0, Math.PI * 2);
+    ctx.fill();
+
+    if (skin.centerLogo) {
+      ctx.save();
+      ctx.fillStyle = 'rgba(255, 255, 255, 0.14)';
+      ctx.font = '600 44px Inter, system-ui, sans-serif';
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      ctx.fillText(skin.centerLogo, TABLE_WIDTH * 0.5, TABLE_HEIGHT * 0.5, TABLE_WIDTH * 0.44);
+      ctx.restore();
+    }
+
+    ctx.fillStyle = skin.feltSecondary;
+    for (const c of cushionPolys) {
+      ctx.beginPath();
+      ctx.moveTo(c.pts[0][0], c.pts[0][1]);
+      for (let i = 1; i < c.pts.length; i++) ctx.lineTo(c.pts[i][0], c.pts[i][1]);
+      ctx.closePath();
+      ctx.fill();
+    }
+
+    if (tex.diamond !== 'none') {
+      ctx.fillStyle = diamondColor;
+      const drawFlatDia = (cx: number, cy: number, s: number) => {
+        ctx.beginPath();
+        ctx.moveTo(cx, cy - s);
+        ctx.lineTo(cx + s * 0.72, cy);
+        ctx.lineTo(cx, cy + s);
+        ctx.lineTo(cx - s * 0.72, cy);
+        ctx.closePath();
+        ctx.fill();
+      };
+      const topY = -RAIL_THICKNESS * 0.56;
+      const botY = TABLE_HEIGHT + RAIL_THICKNESS * 0.56;
+      for (const f of [1 / 8, 2 / 8, 3 / 8, 5 / 8, 6 / 8, 7 / 8]) {
+        drawFlatDia(TABLE_WIDTH * f, topY, 3.6);
+        drawFlatDia(TABLE_WIDTH * f, botY, 3.6);
+      }
+      const leftX = -RAIL_THICKNESS * 0.56;
+      const rightX = TABLE_WIDTH + RAIL_THICKNESS * 0.56;
+      for (const f of [0.33, 0.67]) {
+        drawFlatDia(leftX, TABLE_HEIGHT * f, 3.6);
+        drawFlatDia(rightX, TABLE_HEIGHT * f, 3.6);
+      }
+    }
+
+    for (const p of POCKETS) {
+      ctx.beginPath();
+      ctx.arc(p.x, p.y, p.visualRadius, 0, Math.PI * 2);
+      ctx.fillStyle = '#0b0b0b';
+      ctx.fill();
+    }
+
+    ctx.restore();
+    tableSpriteCache.set(key, canvas);
+    return canvas;
+  }
+
+  // 1. Beveled Wood Rail Cabinet Frame (Top-Left Light Source)
   ctx.save();
   const woodGrad = ctx.createLinearGradient(
     -RAIL_THICKNESS,
@@ -539,8 +835,8 @@ export function getFullTableSprite(
     TABLE_HEIGHT + RAIL_THICKNESS
   );
   woodGrad.addColorStop(0, skin.railWoodLight);
-  woodGrad.addColorStop(0.5, skin.railWoodDark);
-  woodGrad.addColorStop(1, skin.railWoodLight);
+  woodGrad.addColorStop(0.45, skin.railWoodDark);
+  woodGrad.addColorStop(1, skin.railWoodDark);
   ctx.fillStyle = woodGrad;
   ctx.beginPath();
   ctx.roundRect(-RAIL_THICKNESS, -RAIL_THICKNESS, OUTER_WIDTH, OUTER_HEIGHT, 24);
@@ -588,7 +884,7 @@ export function getFullTableSprite(
     }
   }
 
-  // Carved relief strip (1600x64) tiled along all four rails
+  // Carved relief strip (1600x64) tiled along all four rails + directional relief tint
   if (skin.railCarving) {
     const strip = renderCarvingCanvas(skin.railCarving, 1600, 64);
     const src = strip as CanvasImageSource;
@@ -606,31 +902,68 @@ export function getFullTableSprite(
     drawRail(TABLE_WIDTH, TABLE_HEIGHT, TABLE_HEIGHT, -Math.PI / 2);
   }
 
-  // Top rail sheen scaled by railGloss
-  ctx.fillStyle = `rgba(255, 255, 255, ${0.08 + tex.railGloss * 0.16})`;
-  ctx.fillRect(-RAIL_THICKNESS, -RAIL_THICKNESS, OUTER_WIDTH, 6);
-  ctx.restore();
+  // Top-left bevel highlight & bottom-right bevel shadow on outer cabinet
+  const railBevelGrad = ctx.createLinearGradient(
+    -RAIL_THICKNESS,
+    -RAIL_THICKNESS,
+    TABLE_WIDTH + RAIL_THICKNESS,
+    TABLE_HEIGHT + RAIL_THICKNESS
+  );
+  railBevelGrad.addColorStop(0, `rgba(255, 255, 255, ${(0.1 + tex.railGloss * 0.12).toFixed(3)})`);
+  railBevelGrad.addColorStop(0.35, 'rgba(255, 255, 255, 0)');
+  railBevelGrad.addColorStop(0.7, 'rgba(0, 0, 0, 0)');
+  railBevelGrad.addColorStop(1, 'rgba(0, 0, 0, 0.24)');
+  ctx.fillStyle = railBevelGrad;
+  ctx.fillRect(-RAIL_THICKNESS, -RAIL_THICKNESS, OUTER_WIDTH, OUTER_HEIGHT);
 
-  // Subtle wood bevel trim
-  ctx.save();
-  ctx.strokeStyle = 'rgba(255, 255, 255, 0.08)';
-  ctx.lineWidth = 2;
+  // Outer chamfer highlight (top & left) and shadow (bottom & right)
+  ctx.lineWidth = 3;
+  ctx.strokeStyle = `rgba(255, 255, 255, ${(0.14 + tex.railGloss * 0.14).toFixed(3)})`;
   ctx.beginPath();
-  ctx.roundRect(-RAIL_THICKNESS + 3, -RAIL_THICKNESS + 3, OUTER_WIDTH - 6, OUTER_HEIGHT - 6, 21);
+  ctx.moveTo(-RAIL_THICKNESS + 2, TABLE_HEIGHT + RAIL_THICKNESS - 18);
+  ctx.lineTo(-RAIL_THICKNESS + 2, -RAIL_THICKNESS + 18);
+  ctx.quadraticCurveTo(-RAIL_THICKNESS + 2, -RAIL_THICKNESS + 2, -RAIL_THICKNESS + 18, -RAIL_THICKNESS + 2);
+  ctx.lineTo(TABLE_WIDTH + RAIL_THICKNESS - 18, -RAIL_THICKNESS + 2);
+  ctx.stroke();
+
+  ctx.strokeStyle = 'rgba(0, 0, 0, 0.42)';
+  ctx.beginPath();
+  ctx.moveTo(TABLE_WIDTH + RAIL_THICKNESS - 2, -RAIL_THICKNESS + 18);
+  ctx.lineTo(TABLE_WIDTH + RAIL_THICKNESS - 2, TABLE_HEIGHT + RAIL_THICKNESS - 18);
+  ctx.quadraticCurveTo(TABLE_WIDTH + RAIL_THICKNESS - 2, TABLE_HEIGHT + RAIL_THICKNESS - 2, TABLE_WIDTH + RAIL_THICKNESS - 18, TABLE_HEIGHT + RAIL_THICKNESS - 2);
+  ctx.lineTo(-RAIL_THICKNESS + 18, TABLE_HEIGHT + RAIL_THICKNESS - 2);
+  ctx.stroke();
+
+  // Subtle brass/trim hairline inlay along rail frame if desired
+  ctx.strokeStyle = hexToRgba(skin.railTrim, 0.22);
+  ctx.lineWidth = 1.2;
+  ctx.beginPath();
+  ctx.roundRect(-RAIL_THICKNESS + 7, -RAIL_THICKNESS + 7, OUTER_WIDTH - 14, OUTER_HEIGHT - 14, 19);
+  ctx.stroke();
+
+  // Inner cabinet lip recess around cushion backing (-15px inset)
+  ctx.strokeStyle = 'rgba(0, 0, 0, 0.45)';
+  ctx.lineWidth = 2.5;
+  ctx.strokeRect(-cushDepth - 1, -cushDepth - 1, TABLE_WIDTH + cushDepth * 2 + 2, TABLE_HEIGHT + cushDepth * 2 + 2);
+  ctx.strokeStyle = `rgba(255, 255, 255, ${(0.08 + tex.railGloss * 0.08).toFixed(3)})`;
+  ctx.lineWidth = 1;
+  ctx.beginPath();
+  ctx.moveTo(-cushDepth - 2, TABLE_HEIGHT + cushDepth + 2);
+  ctx.lineTo(TABLE_WIDTH + cushDepth + 2, TABLE_HEIGHT + cushDepth + 2);
+  ctx.lineTo(TABLE_WIDTH + cushDepth + 2, -cushDepth - 2);
   ctx.stroke();
   ctx.restore();
 
-  // 2. Felt playfield base + edge vignette + fine felt noise grain
+  // 2. Felt playfield base + pattern + directional parlor light + AO
   ctx.save();
   ctx.beginPath();
-  ctx.rect(0, 0, TABLE_WIDTH, TABLE_HEIGHT);
+  ctx.rect(-cushDepth, -cushDepth, TABLE_WIDTH + cushDepth * 2, TABLE_HEIGHT + cushDepth * 2);
   ctx.clip();
 
   ctx.fillStyle = skin.feltPrimary;
-  ctx.fillRect(0, 0, TABLE_WIDTH, TABLE_HEIGHT);
+  ctx.fillRect(-cushDepth, -cushDepth, TABLE_WIDTH + cushDepth * 2, TABLE_HEIGHT + cushDepth * 2);
 
-  // Procedural cloth pattern over feltPrimary. Opacity is lowered 40% across the
-  // playing field so the balls stay readable against busy patterns.
+  // Procedural cloth pattern over feltPrimary
   if (skin.feltPattern) {
     const cloth = renderPatternCanvas(skin.feltPattern, TABLE_WIDTH, TABLE_HEIGHT);
     const baseOpacity = skin.feltPattern.opacity ?? 0.5;
@@ -650,18 +983,18 @@ export function getFullTableSprite(
     ctx.restore();
   }
 
-  // Overhead light pool (radial falloff under the parlor lights)
+  // Overhead light pool (slightly biased top-left to unify with directional lighting)
   if (tex.lightPool > 0.01) {
     const pool = ctx.createRadialGradient(
-      TABLE_WIDTH * 0.5,
-      TABLE_HEIGHT * 0.5,
+      TABLE_WIDTH * 0.46,
+      TABLE_HEIGHT * 0.44,
       0,
       TABLE_WIDTH * 0.5,
       TABLE_HEIGHT * 0.5,
-      TABLE_WIDTH * tex.lightRadius * 0.62
+      TABLE_WIDTH * tex.lightRadius * 0.64
     );
-    pool.addColorStop(0, `rgba(255, 255, 255, ${tex.lightPool * 0.1})`);
-    pool.addColorStop(0.55, `rgba(255, 255, 255, ${tex.lightPool * 0.035})`);
+    pool.addColorStop(0, `rgba(255, 255, 255, ${tex.lightPool * 0.11})`);
+    pool.addColorStop(0.55, `rgba(255, 255, 255, ${tex.lightPool * 0.04})`);
     pool.addColorStop(1, 'rgba(255, 255, 255, 0)');
     ctx.fillStyle = pool;
     ctx.fillRect(0, 0, TABLE_WIDTH, TABLE_HEIGHT);
@@ -764,79 +1097,90 @@ export function getFullTableSprite(
     ctx.fillText(skin.centerLogo, TABLE_WIDTH * 0.5, TABLE_HEIGHT * 0.5, TABLE_WIDTH * 0.44);
     ctx.restore();
   }
+
+  // Soft Felt Ambient Occlusion (AO) band along the 4 cushions (stronger top & left under top-left light)
+  const aoTop = 0.22 + tex.cushionShade * 0.24;
+  const aoBot = 0.12 + tex.cushionShade * 0.14;
+  const topAO = ctx.createLinearGradient(0, 0, 0, 18);
+  topAO.addColorStop(0, `rgba(0, 0, 0, ${aoTop.toFixed(3)})`);
+  topAO.addColorStop(1, 'rgba(0, 0, 0, 0)');
+  ctx.fillStyle = topAO;
+  ctx.fillRect(0, 0, TABLE_WIDTH, 18);
+
+  const leftAO = ctx.createLinearGradient(0, 0, 18, 0);
+  leftAO.addColorStop(0, `rgba(0, 0, 0, ${aoTop.toFixed(3)})`);
+  leftAO.addColorStop(1, 'rgba(0, 0, 0, 0)');
+  ctx.fillStyle = leftAO;
+  ctx.fillRect(0, 0, 18, TABLE_HEIGHT);
+
+  const botAO = ctx.createLinearGradient(0, TABLE_HEIGHT, 0, TABLE_HEIGHT - 12);
+  botAO.addColorStop(0, `rgba(0, 0, 0, ${aoBot.toFixed(3)})`);
+  botAO.addColorStop(1, 'rgba(0, 0, 0, 0)');
+  ctx.fillStyle = botAO;
+  ctx.fillRect(0, TABLE_HEIGHT - 12, TABLE_WIDTH, 12);
+
+  const rightAO = ctx.createLinearGradient(TABLE_WIDTH, 0, TABLE_WIDTH - 12, 0);
+  rightAO.addColorStop(0, `rgba(0, 0, 0, ${aoBot.toFixed(3)})`);
+  rightAO.addColorStop(1, 'rgba(0, 0, 0, 0)');
+  ctx.fillStyle = rightAO;
+  ctx.fillRect(TABLE_WIDTH - 12, 0, 12, TABLE_HEIGHT);
   ctx.restore();
 
-  // 4. Cushion walls & 3px-style inner cushion shadow strips
-  const midX = TABLE_WIDTH / 2;
-  const cushDepth = 15;
+  // 3. Cushion walls with directional nose gradient + darker felt contact line
   ctx.save();
-  ctx.fillStyle = skin.feltSecondary;
+  for (const c of cushionPolys) {
+    let grad: CanvasGradient;
+    if (c.side === 'top') {
+      grad = ctx.createLinearGradient(0, -cushDepth, 0, 0);
+      grad.addColorStop(0, 'rgba(255, 255, 255, 0.08)');
+      grad.addColorStop(0.55, 'rgba(0, 0, 0, 0.04)');
+      grad.addColorStop(1, 'rgba(0, 0, 0, 0.28)');
+    } else if (c.side === 'left') {
+      grad = ctx.createLinearGradient(-cushDepth, 0, 0, 0);
+      grad.addColorStop(0, 'rgba(255, 255, 255, 0.08)');
+      grad.addColorStop(0.55, 'rgba(0, 0, 0, 0.04)');
+      grad.addColorStop(1, 'rgba(0, 0, 0, 0.26)');
+    } else if (c.side === 'bottom') {
+      grad = ctx.createLinearGradient(0, TABLE_HEIGHT + cushDepth, 0, TABLE_HEIGHT);
+      grad.addColorStop(0, 'rgba(0, 0, 0, 0.22)');
+      grad.addColorStop(0.65, 'rgba(255, 255, 255, 0.06)');
+      grad.addColorStop(1, 'rgba(255, 255, 255, 0.14)');
+    } else {
+      grad = ctx.createLinearGradient(TABLE_WIDTH + cushDepth, 0, TABLE_WIDTH, 0);
+      grad.addColorStop(0, 'rgba(0, 0, 0, 0.22)');
+      grad.addColorStop(0.65, 'rgba(255, 255, 255, 0.06)');
+      grad.addColorStop(1, 'rgba(255, 255, 255, 0.14)');
+    }
 
-  const cushionPolys: Array<[number, number][]> = [
-    [
-      [CORNER_CUT - 12, -cushDepth],
-      [midX - SIDE_CUT + 5, -cushDepth],
-      [midX - SIDE_CUT, 0],
-      [CORNER_CUT, 0],
-    ],
-    [
-      [midX + SIDE_CUT - 5, -cushDepth],
-      [TABLE_WIDTH - CORNER_CUT + 12, -cushDepth],
-      [TABLE_WIDTH - CORNER_CUT, 0],
-      [midX + SIDE_CUT, 0],
-    ],
-    [
-      [CORNER_CUT, TABLE_HEIGHT],
-      [midX - SIDE_CUT, TABLE_HEIGHT],
-      [midX - SIDE_CUT + 5, TABLE_HEIGHT + cushDepth],
-      [CORNER_CUT - 12, TABLE_HEIGHT + cushDepth],
-    ],
-    [
-      [midX + SIDE_CUT, TABLE_HEIGHT],
-      [TABLE_WIDTH - CORNER_CUT, TABLE_HEIGHT],
-      [TABLE_WIDTH - CORNER_CUT + 12, TABLE_HEIGHT + cushDepth],
-      [midX + SIDE_CUT - 5, TABLE_HEIGHT + cushDepth],
-    ],
-    [
-      [-cushDepth, CORNER_CUT - 12],
-      [0, CORNER_CUT],
-      [0, TABLE_HEIGHT - CORNER_CUT],
-      [-cushDepth, TABLE_HEIGHT - CORNER_CUT + 12],
-    ],
-    [
-      [TABLE_WIDTH, CORNER_CUT],
-      [TABLE_WIDTH + cushDepth, CORNER_CUT - 12],
-      [TABLE_WIDTH + cushDepth, TABLE_HEIGHT - CORNER_CUT + 12],
-      [TABLE_WIDTH, TABLE_HEIGHT - CORNER_CUT],
-    ],
-  ];
-
-  for (const pts of cushionPolys) {
     ctx.beginPath();
-    ctx.moveTo(pts[0][0], pts[0][1]);
-    for (let i = 1; i < pts.length; i++) ctx.lineTo(pts[i][0], pts[i][1]);
+    ctx.moveTo(c.pts[0][0], c.pts[0][1]);
+    for (let i = 1; i < c.pts.length; i++) ctx.lineTo(c.pts[i][0], c.pts[i][1]);
     ctx.closePath();
+    ctx.fillStyle = skin.feltSecondary;
+    ctx.fill();
+    ctx.fillStyle = grad;
     ctx.fill();
   }
 
-  // 3px dark cushion shadow strips inside the 4 rails (cushionShade)
-  ctx.fillStyle = `rgba(0, 0, 0, ${0.08 + tex.cushionShade * 0.3})`;
-  ctx.fillRect(0, 0, TABLE_WIDTH, 6);
-  ctx.fillRect(0, TABLE_HEIGHT - 6, TABLE_WIDTH, 6);
-  ctx.fillRect(0, 0, 6, TABLE_HEIGHT);
-  ctx.fillRect(TABLE_WIDTH - 6, 0, 6, TABLE_HEIGHT);
-
-  ctx.strokeStyle = 'rgba(255, 255, 255, 0.14)';
-  ctx.lineWidth = 1.2;
-  const edgeSegments: [number, number, number, number][] = [
-    [CORNER_CUT, 0, midX - SIDE_CUT, 0],
-    [midX + SIDE_CUT, 0, TABLE_WIDTH - CORNER_CUT, 0],
-    [CORNER_CUT, TABLE_HEIGHT, midX - SIDE_CUT, TABLE_HEIGHT],
-    [midX + SIDE_CUT, TABLE_HEIGHT, TABLE_WIDTH - CORNER_CUT, TABLE_HEIGHT],
-    [0, CORNER_CUT, 0, TABLE_HEIGHT - CORNER_CUT],
-    [TABLE_WIDTH, CORNER_CUT, TABLE_WIDTH, TABLE_HEIGHT - CORNER_CUT],
+  // Crisp felt-cushion contact crease + directional nose highlight
+  const edgeSegments: Array<[number, number, number, number, 'lit' | 'shaded']> = [
+    [CORNER_CUT, 0, midX - SIDE_CUT, 0, 'shaded'],
+    [midX + SIDE_CUT, 0, TABLE_WIDTH - CORNER_CUT, 0, 'shaded'],
+    [CORNER_CUT, TABLE_HEIGHT, midX - SIDE_CUT, TABLE_HEIGHT, 'lit'],
+    [midX + SIDE_CUT, TABLE_HEIGHT, TABLE_WIDTH - CORNER_CUT, TABLE_HEIGHT, 'lit'],
+    [0, CORNER_CUT, 0, TABLE_HEIGHT - CORNER_CUT, 'shaded'],
+    [TABLE_WIDTH, CORNER_CUT, TABLE_WIDTH, TABLE_HEIGHT - CORNER_CUT, 'lit'],
   ];
-  for (const [x1, y1, x2, y2] of edgeSegments) {
+  for (const [x1, y1, x2, y2, mode] of edgeSegments) {
+    ctx.strokeStyle = mode === 'shaded' ? 'rgba(0, 0, 0, 0.45)' : 'rgba(0, 0, 0, 0.3)';
+    ctx.lineWidth = 1.6;
+    ctx.beginPath();
+    ctx.moveTo(x1, y1);
+    ctx.lineTo(x2, y2);
+    ctx.stroke();
+
+    ctx.strokeStyle = mode === 'lit' ? 'rgba(255, 255, 255, 0.22)' : 'rgba(255, 255, 255, 0.08)';
+    ctx.lineWidth = 0.9;
     ctx.beginPath();
     ctx.moveTo(x1, y1);
     ctx.lineTo(x2, y2);
@@ -844,20 +1188,21 @@ export function getFullTableSprite(
   }
   ctx.restore();
 
-  // 5. Diamond rail sights: 6 per long rail, 2 per short rail
+  // 4. Embossed diamond rail sights (6 per long rail, 2 per short rail)
   if (tex.diamond !== 'none') {
     ctx.save();
     const drawDiamond = (cx: number, cy: number, size: number) => {
-      // dark housing so pearl / brass sights read against the wood
+      // Drop shadow cast bottom-right inside recessed mortise
       ctx.beginPath();
-      ctx.moveTo(cx, cy - size - 1.2);
-      ctx.lineTo(cx + size * 0.82, cy);
-      ctx.lineTo(cx, cy + size + 1.2);
-      ctx.lineTo(cx - size * 0.82, cy);
+      ctx.moveTo(cx + 0.6, cy - size + 0.2);
+      ctx.lineTo(cx + size * 0.8 + 0.6, cy + 0.8);
+      ctx.lineTo(cx + 0.6, cy + size + 1.2);
+      ctx.lineTo(cx - size * 0.8 + 0.6, cy + 0.8);
       ctx.closePath();
-      ctx.fillStyle = 'rgba(0, 0, 0, 0.45)';
+      ctx.fillStyle = 'rgba(0, 0, 0, 0.5)';
       ctx.fill();
 
+      // Main inlay bead
       ctx.beginPath();
       ctx.moveTo(cx, cy - size);
       ctx.lineTo(cx + size * 0.72, cy);
@@ -867,39 +1212,101 @@ export function getFullTableSprite(
       ctx.fillStyle = diamondColor;
       ctx.fill();
 
-      // glossy inset highlight for pearl / brass
+      // Top-left bevel highlight facet
       ctx.beginPath();
-      ctx.moveTo(cx - size * 0.2, cy - size * 0.55);
-      ctx.lineTo(cx + size * 0.25, cy - size * 0.1);
-      ctx.lineTo(cx - size * 0.05, cy + size * 0.15);
+      ctx.moveTo(cx, cy - size);
+      ctx.lineTo(cx + size * 0.2, cy - size * 0.15);
+      ctx.lineTo(cx - size * 0.15, cy + size * 0.2);
+      ctx.lineTo(cx - size * 0.72, cy);
       ctx.closePath();
       ctx.fillStyle =
-        tex.diamond === 'brass' ? 'rgba(255, 246, 200, 0.7)' : 'rgba(255, 255, 255, 0.75)';
+        tex.diamond === 'brass' ? 'rgba(255, 246, 200, 0.65)' : 'rgba(255, 255, 255, 0.72)';
       ctx.fill();
     };
 
     const topY = -RAIL_THICKNESS * 0.56;
     const botY = TABLE_HEIGHT + RAIL_THICKNESS * 0.56;
     for (const f of [1 / 8, 2 / 8, 3 / 8, 5 / 8, 6 / 8, 7 / 8]) {
-      drawDiamond(TABLE_WIDTH * f, topY, 3.8);
-      drawDiamond(TABLE_WIDTH * f, botY, 3.8);
+      drawDiamond(TABLE_WIDTH * f, topY, 3.9);
+      drawDiamond(TABLE_WIDTH * f, botY, 3.9);
     }
     const leftX = -RAIL_THICKNESS * 0.56;
     const rightX = TABLE_WIDTH + RAIL_THICKNESS * 0.56;
     for (const f of [0.33, 0.67]) {
-      drawDiamond(leftX, TABLE_HEIGHT * f, 3.8);
-      drawDiamond(rightX, TABLE_HEIGHT * f, 3.8);
+      drawDiamond(leftX, TABLE_HEIGHT * f, 3.9);
+      drawDiamond(rightX, TABLE_HEIGHT * f, 3.9);
     }
     ctx.restore();
   }
 
-  // 5. Plain dark pocket openings, without decorative trim or overlays.
+  // 5. Pocket openings with sculpted leather/brass rim & deep inner radial shadow
+  const pocketStyle = skin.pocketType ?? 'drop';
   for (const p of POCKETS) {
     ctx.save();
+    const rimRadius = p.visualRadius + 3.2;
+
+    // Outer recessed rim / collar
+    const rimGrad = ctx.createLinearGradient(
+      p.x - rimRadius,
+      p.y - rimRadius,
+      p.x + rimRadius,
+      p.y + rimRadius
+    );
+    rimGrad.addColorStop(0, 'rgba(0, 0, 0, 0.65)');
+    rimGrad.addColorStop(0.5, tex.pocketRim);
+    rimGrad.addColorStop(1, 'rgba(255, 255, 255, 0.14)');
+    ctx.beginPath();
+    ctx.arc(p.x, p.y, rimRadius, 0, Math.PI * 2);
+    ctx.fillStyle = rimGrad;
+    ctx.fill();
+
+    // Inner pocket opening with off-center radial depth (darkest top-left under lip overhang)
+    const depthAlpha = 0.78 + tex.pocketDepth * 0.2;
+    const wellGrad = ctx.createRadialGradient(
+      p.x + p.visualRadius * 0.24,
+      p.y + p.visualRadius * 0.26,
+      p.visualRadius * 0.08,
+      p.x - p.visualRadius * 0.06,
+      p.y - p.visualRadius * 0.06,
+      p.visualRadius
+    );
+    wellGrad.addColorStop(0, '#161311');
+    wellGrad.addColorStop(0.55, '#09090a');
+    wellGrad.addColorStop(1, `rgba(2, 2, 3, ${Math.min(1, depthAlpha).toFixed(3)})`);
+
     ctx.beginPath();
     ctx.arc(p.x, p.y, p.visualRadius, 0, Math.PI * 2);
-    ctx.fillStyle = '#0b0b0b';
+    ctx.fillStyle = wellGrad;
     ctx.fill();
+
+    ctx.clip();
+    if (pocketStyle === 'net') {
+      // Subtle woven net cord mesh deep inside the pocket well
+      ctx.strokeStyle = hexToRgba(skin.railTrim, 0.22);
+      ctx.lineWidth = 0.9;
+      for (let dOff = -p.visualRadius * 1.5; dOff <= p.visualRadius * 1.5; dOff += 6) {
+        ctx.beginPath();
+        ctx.moveTo(p.x + dOff - p.visualRadius, p.y - p.visualRadius);
+        ctx.lineTo(p.x + dOff + p.visualRadius, p.y + p.visualRadius);
+        ctx.moveTo(p.x + dOff + p.visualRadius, p.y - p.visualRadius);
+        ctx.lineTo(p.x + dOff - p.visualRadius, p.y + p.visualRadius);
+        ctx.stroke();
+      }
+    }
+
+    // Top-left inner lip shadow overhang
+    ctx.strokeStyle = 'rgba(0, 0, 0, 0.75)';
+    ctx.lineWidth = 3.2;
+    ctx.beginPath();
+    ctx.arc(p.x + 1.2, p.y + 1.4, p.visualRadius - 0.5, Math.PI * 0.85, Math.PI * 1.9);
+    ctx.stroke();
+
+    // Subtle bottom-right inner rim catch-light
+    ctx.strokeStyle = 'rgba(255, 255, 255, 0.09)';
+    ctx.lineWidth = 1.4;
+    ctx.beginPath();
+    ctx.arc(p.x, p.y, p.visualRadius - 0.8, -0.1, Math.PI * 0.72);
+    ctx.stroke();
     ctx.restore();
   }
 
@@ -1374,8 +1781,93 @@ export function getFullBallSprite(
   return canvas;
 }
 
-export function prewarmCueSprite(skin: CueSkin, dpr?: number): void {
-  getCueSprite(skin, dpr);
+const ballFlatCache = new Map<string, HTMLCanvasElement>();
+
+/**
+ * Crisp flat 2D ball sprite for Low graphics quality mode.
+ */
+export function getFlatBallSprite(
+  rawSkin: BallSetSkin,
+  ballId: number,
+  radius = BALL_RADIUS,
+  dpr?: number
+): HTMLCanvasElement {
+  const d = getSafeDpr(dpr);
+  const skin = migrateBallSetSkin(rawSkin);
+  const tex = getBallTexture(skin.id, skin.finish);
+  const rKey = Math.round(radius * 10);
+  const key = `flat:${skin.id}:${ballId}:${rKey}@${d}`;
+  const cached = ballFlatCache.get(key);
+  if (cached) return cached;
+
+  const size = radius * 2 + 4;
+  const cx = size / 2;
+  const cy = size / 2;
+  const { canvas, ctx } = createCanvas(size, size, d, 1);
+
+  ctx.save();
+  ctx.beginPath();
+  ctx.arc(cx, cy, radius, 0, Math.PI * 2);
+  ctx.clip();
+
+  const colorIdx = ballId > 8 ? ballId - 8 : ballId;
+  const col = ballId === 0 ? skin.cueBallColor : skin.colors[colorIdx] ?? '#18181b';
+  const isStripe = ballId >= 9;
+  const bandHalf = radius * skin.stripeBandWidth;
+
+  ctx.fillStyle = isStripe || ballId === 0 ? skin.cueBallColor : col;
+  ctx.fillRect(cx - radius, cy - radius, radius * 2, radius * 2);
+
+  if (isStripe) {
+    ctx.fillStyle = col;
+    ctx.fillRect(cx - radius - 1, cy - bandHalf, radius * 2 + 2, bandHalf * 2);
+  }
+
+  if (ballId > 0) {
+    ctx.beginPath();
+    ctx.arc(cx, cy, radius * 0.44, 0, Math.PI * 2);
+    ctx.fillStyle = skin.numberBadgeBg;
+    ctx.fill();
+    ctx.fillStyle = tex.numberInk;
+    ctx.font = `700 ${Math.round(radius * 0.86)}px ${skin.numberFont === 'mono' ? 'monospace' : 'sans-serif'}`;
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.fillText(String(ballId), cx, cy + 0.5);
+  } else if (skin.cueBallMark === 'red-dot') {
+    ctx.fillStyle = '#dc2626';
+    ctx.beginPath();
+    ctx.arc(cx + radius * 0.25, cy + radius * 0.12, radius * 0.14, 0, Math.PI * 2);
+    ctx.fill();
+  }
+
+  ctx.restore();
+  ctx.beginPath();
+  ctx.arc(cx, cy, radius, 0, Math.PI * 2);
+  ctx.strokeStyle = 'rgba(0, 0, 0, 0.28)';
+  ctx.lineWidth = 0.8;
+  ctx.stroke();
+
+  ballFlatCache.set(key, canvas);
+  return canvas;
+}
+
+export function getBallEquirectImageData(rawSkin: BallSetSkin, ballId: number): ImageData {
+  const skin = migrateBallSetSkin(rawSkin);
+  const tex = getBallTexture(skin.id, skin.finish);
+  return getFullBallLatLonTexture(skin, ballId, {
+    numberInk: tex.numberInk,
+    badgeShadow: tex.badgeShadow,
+    stripeEdgeSoft: tex.stripeEdgeSoft,
+    bump: tex.bump,
+  });
+}
+
+export function prewarmCueSprite(
+  skin: CueSkin,
+  dpr?: number,
+  quality: RenderQuality = 'high'
+): void {
+  getCueSprite(skin, dpr, quality, quality !== 'high');
 }
 
 export function prewarmTableSprite(

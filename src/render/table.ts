@@ -1,24 +1,30 @@
 import { OUTER_HEIGHT, OUTER_WIDTH, RAIL_THICKNESS } from '../engine/constants';
 import { TableClothSkin } from '../data/skins';
 import type { WorldTableSkin } from '../data/worldTables';
-import { getFullTableSprite, getMiniTableSprite } from './textures';
+import { getFullTableSprite, getMiniTableSprite, type RenderQuality } from './textures';
 
 /**
- * Draws the full 2:1 regulation table sprite (rails, wood grain, felt, vignette,
- * noise, 3px cushion shadows, diamonds, pockets, head string, optional logo)
- * starting at the playing-surface origin (0, 0).
+ * Draws the full 2:1 regulation table sprite starting at the playing-surface origin (0, 0),
+ * with a directional floor shadow consistent with the top-left light source.
  */
 export function drawTableSurface(
   ctx: CanvasRenderingContext2D,
   skin: TableClothSkin | WorldTableSkin,
-  dpr?: number
+  dpr?: number,
+  quality: RenderQuality = 'high'
 ): void {
-  const tableSprite = getFullTableSprite(skin, dpr);
+  const tableSprite = getFullTableSprite(skin, dpr, quality);
+
+  if (quality === 'low') {
+    ctx.drawImage(tableSprite, -RAIL_THICKNESS, -RAIL_THICKNESS, OUTER_WIDTH, OUTER_HEIGHT);
+    return;
+  }
 
   ctx.save();
-  ctx.shadowColor = 'rgba(0, 0, 0, 0.52)';
-  ctx.shadowBlur = 26;
-  ctx.shadowOffsetY = 9;
+  ctx.shadowColor = 'rgba(0, 0, 0, 0.55)';
+  ctx.shadowBlur = 28;
+  ctx.shadowOffsetX = 6;
+  ctx.shadowOffsetY = 10;
   ctx.drawImage(tableSprite, -RAIL_THICKNESS, -RAIL_THICKNESS, OUTER_WIDTH, OUTER_HEIGHT);
   ctx.restore();
 }

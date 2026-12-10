@@ -86,6 +86,22 @@ export const CUE_TEXTURES: Record<string, CueTexture> = {
   cue_pearl_phantom: cue('pearl', { iridescence: ['#c7d2fe', '#fbcfe8'], wrapWeave: 0.8, jointRing: 'steel' }),
   cue_royal_oak: cue('wood', { grainContrast: 0.5, gloss: 0.7, clearcoat: true, wrapWeave: 0.8, jointRing: 'brass' }),
   cue_midnight_crown: cue('gloss', { wrapStitch: '#e0b23a', wrapWeave: 0.45, jointRing: 'brass', edgeShade: 0.6 }),
+  // Designed cues
+  cue_birdseye: cue('wood', { grainContrast: 0.45, grainScale: 16, grainWobble: 0.65, gloss: 0.52, wrapWeave: 0.72, jointRing: 'steel' }),
+  cue_rosewood: cue('wood', { grainContrast: 0.5, grainScale: 20, grainWobble: 0.35, gloss: 0.58, clearcoat: true, wrapStitch: '#c29b61', wrapWeave: 0.6, jointRing: 'brass' }),
+  cue_dragon_scale: cue('gloss', { gloss: 0.92, glossWidth: 0.22, clearcoat: true, edgeShade: 0.58, wrapStitch: '#d4af37', wrapWeave: 0.55, jointRing: 'brass' }),
+  cue_cobra: cue('gloss', { gloss: 0.72, glossWidth: 0.24, clearcoat: true, edgeShade: 0.52, wrapStitch: '#c9a227', wrapWeave: 0.65, jointRing: 'brass' }),
+  cue_damascus: cue('carbon', { gloss: 0.68, glossWidth: 0.18, clearcoat: false, edgeShade: 0.58, wrapWeave: 0.35, jointRing: 'steel' }),
+  cue_celtic: cue('gloss', { gloss: 0.84, glossWidth: 0.22, clearcoat: true, edgeShade: 0.55, wrapStitch: '#c9a227', wrapWeave: 0.6, jointRing: 'brass' }),
+  cue_olympian: cue('wood', { grainContrast: 0.24, gloss: 0.55, clearcoat: true, wrapStitch: '#9a7b2f', wrapWeave: 0.55, jointRing: 'brass' }),
+  cue_gatsby: cue('gloss', { gloss: 0.96, glossWidth: 0.2, clearcoat: true, edgeShade: 0.62, wrapStitch: '#d4af37', wrapWeave: 0.45, jointRing: 'brass' }),
+  cue_marble_palace: cue('pearl', { gloss: 0.88, glossWidth: 0.25, clearcoat: true, edgeShade: 0.5, iridescence: ['#f8fafc', '#fef3c7'], wrapStitch: '#d4af37', wrapWeave: 0.55, jointRing: 'brass' }),
+  cue_galaxy: cue('gloss', { gloss: 0.96, glossWidth: 0.24, clearcoat: true, edgeShade: 0.6, iridescence: ['#38bdf8', '#c084fc'], wrapWeave: 0.4, jointRing: 'steel' }),
+  cue_magma: cue('gloss', { gloss: 0.82, glossWidth: 0.2, clearcoat: true, edgeShade: 0.62, wrapWeave: 0.45, jointRing: 'brass' }),
+  cue_tribal: cue('wood', { grainContrast: 0.3, gloss: 0.48, wrapWeave: 0.72, jointRing: 'steel' }),
+  cue_croc: cue('gloss', { gloss: 0.74, glossWidth: 0.22, clearcoat: true, edgeShade: 0.56, wrapStitch: '#b8924a', wrapWeave: 0.68, jointRing: 'brass' }),
+  cue_runestone: cue('gloss', { gloss: 0.9, glossWidth: 0.22, clearcoat: true, edgeShade: 0.58, iridescence: ['#22d3ee', '#818cf8'], wrapStitch: '#67e8f9', wrapWeave: 0.55, jointRing: 'steel' }),
+  cue_highland: cue('wood', { grainContrast: 0.42, gloss: 0.55, clearcoat: true, wrapWeave: 0.78, jointRing: 'brass' }),
 };
 
 function table(over: Partial<TableTexture> = {}): TableTexture {

@@ -270,6 +270,34 @@ export const SettingsScreen: React.FC = () => {
                 </div>
               </div>
 
+              <div className="p-3.5 flex items-center justify-between gap-3">
+                <div>
+                  <div className="text-[14px] font-semibold text-[#111111]">Graphics quality</div>
+                  <div className="text-[11px] text-[#8A8A8E]">
+                    High adds 3D rolling balls, bevels, and table shadows
+                  </div>
+                </div>
+                <div className="flex items-center gap-1 p-1 rounded-full bg-[#F4F4F6]">
+                  {(['low', 'medium', 'high'] as const).map((q) => (
+                    <button
+                      key={q}
+                      type="button"
+                      onClick={() => {
+                        soundEngine.playUiTap();
+                        prog.updateSettings({ renderQuality: q });
+                      }}
+                      className={`min-h-[32px] px-2.5 rounded-full text-[11px] font-semibold capitalize cursor-pointer ${
+                        prog.settings.renderQuality === q
+                          ? 'bg-[#111111] text-white'
+                          : 'text-[#8A8A8E]'
+                      }`}
+                    >
+                      {q}
+                    </button>
+                  ))}
+                </div>
+              </div>
+
               <div className="p-3.5 space-y-1.5">
                 <div className="flex items-center justify-between">
                   <div className="text-[14px] font-semibold text-[#111111]">Fine-aim sensitivity</div>

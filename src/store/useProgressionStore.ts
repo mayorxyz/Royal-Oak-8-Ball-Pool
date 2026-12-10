@@ -65,6 +65,7 @@ export interface PlayerSettings {
   hapticsEnabled: boolean;
   fineAimSensitivity: number; // 0.5 .. 1.5
   guideDifficulty: 'standard' | 'pro';
+  renderQuality: 'low' | 'medium' | 'high';
   leftHanded: boolean;
   autoCallPocket: boolean;
 }
@@ -213,6 +214,7 @@ function getDefaultNonWalletData(): NonWalletPersistedData {
       hapticsEnabled: true,
       fineAimSensitivity: 1.0,
       guideDifficulty: 'standard',
+      renderQuality: 'high',
       leftHanded: false,
       autoCallPocket: true,
     },
@@ -447,7 +449,16 @@ function loadFromStorage(): NonWalletPersistedData {
       seenRuleLevels,
       unlockedAchievements,
       stats: { ...defaults.stats, ...(parsed.stats ?? {}) },
-      settings: { ...defaults.settings, ...(parsed.settings ?? {}) },
+      settings: {
+        ...defaults.settings,
+        ...(parsed.settings ?? {}),
+        renderQuality:
+          parsed.settings?.renderQuality === 'low' ||
+          parsed.settings?.renderQuality === 'medium' ||
+          parsed.settings?.renderQuality === 'high'
+            ? parsed.settings.renderQuality
+            : defaults.settings.renderQuality,
+      },
       debugEconomy: Boolean(parsed.debugEconomy),
       devUnlockBackup: normalizeDevUnlockBackup(parsed.devUnlockBackup),
     };

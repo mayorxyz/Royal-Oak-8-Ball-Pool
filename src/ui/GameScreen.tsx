@@ -309,7 +309,7 @@ export const GameScreen: React.FC = () => {
     if (resultTimerRef.current) window.clearTimeout(resultTimerRef.current);
 
     const initialBalls = challenge
-      ? challenge.balls.map((b) => ({ ...b }))
+      ? challenge.balls.map((b) => ({ ...b, orientation: [...b.orientation] }))
       : stage
       ? mode.createStageRack(stage)
       : mode.createQuickPlayRack();
@@ -1497,27 +1497,41 @@ export const GameScreen: React.FC = () => {
         ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
 
         const curTs = turnStateRef.current;
+        const isProSetting = prog.settings.guideDifficulty === 'pro';
+        const UNCAPPED_GUIDE_REACH = 2600;
         let maxGuideDistance = 0;
         let deflectionLength = 0;
+        let showCushionBounce = !isProSetting && !stage?.firstContactGuideOnly;
 
         if (!stage?.guideDisabled) {
-          let baseGuide = 880;
+          let baseGuide = UNCAPPED_GUIDE_REACH;
           let baseDeflect = 115;
 
           if (curTs.playKind === 'tour' && stage) {
             const gm = stage.guideMultiplier;
-            const userProCap = prog.settings.guideDifficulty === 'pro' ? 0.48 : 1;
-            baseGuide = 880 * gm * userProCap;
-            baseDeflect = 115 * gm * userProCap;
+            if (isProSetting || gm < 0.999) {
+              const userProCap = isProSetting ? 0.42 : 1;
+              baseGuide = 880 * gm * userProCap;
+              baseDeflect = 115 * gm * userProCap;
+              showCushionBounce = showCushionBounce && gm >= 0.85;
+            } else {
+              baseGuide = UNCAPPED_GUIDE_REACH;
+              baseDeflect = 115;
+            }
           } else if (curTs.playKind === 'championship' && championship) {
             const gm = championship.guideMultiplier;
-            const userProCap = prog.settings.guideDifficulty === 'pro' ? 0.48 : 1;
-            baseGuide = 880 * gm * userProCap;
-            baseDeflect = 115 * gm * userProCap;
+            if (isProSetting || gm < 0.999) {
+              const userProCap = isProSetting ? 0.42 : 1;
+              baseGuide = 880 * gm * userProCap;
+              baseDeflect = 115 * gm * userProCap;
+              showCushionBounce = showCushionBounce && gm >= 0.85;
+            } else {
+              baseGuide = UNCAPPED_GUIDE_REACH;
+              baseDeflect = 115;
+            }
           } else {
-            const isProGuide = prog.settings.guideDifficulty === 'pro';
-            baseGuide = isProGuide ? 320 : 880;
-            baseDeflect = isProGuide ? 42 : 115;
+            baseGuide = isProSetting ? 340 : UNCAPPED_GUIDE_REACH;
+            baseDeflect = isProSetting ? 42 : 115;
           }
 
           maxGuideDistance = baseGuide * cueSkin.aimLength;
@@ -1593,6 +1607,7 @@ export const GameScreen: React.FC = () => {
             (curTs.turnPhase === 'aiming' || curTs.turnPhase === 'shooting'),
           calledPocketId: useGameStore.getState().calledPocketId,
           firstContactOnly: Boolean(stage?.firstContactGuideOnly),
+          showCushionBounce,
           isAiming: curTs.turnPhase === 'aiming',
           showCueAndGuide,
           aimAngle: aimAngleRef.current,
@@ -1606,6 +1621,7 @@ export const GameScreen: React.FC = () => {
           ballInHand: curTs.turnPhase === 'ball_in_hand',
           kitchenOnly: curTs.kitchenOnly,
           ballInHandValid: ballInHandValidRef.current,
+          renderQuality: prog.settings.renderQuality,
           dpr,
         });
 
@@ -1629,6 +1645,7 @@ export const GameScreen: React.FC = () => {
     ballSkin,
     cueSkin,
     prog.settings.guideDifficulty,
+    prog.settings.renderQuality,
     prog.settings.hapticsEnabled,
     prog.settings.autoCallPocket,
     game.botDifficulty,

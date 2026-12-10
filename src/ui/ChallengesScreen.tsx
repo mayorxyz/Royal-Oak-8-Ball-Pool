@@ -79,6 +79,7 @@ export const ChallengesScreen: React.FC = () => {
         ballInHand: false,
         kitchenOnly: false,
         ballInHandValid: true,
+        renderQuality: prog.settings.renderQuality,
         dpr,
       });
     };
@@ -87,7 +88,7 @@ export const ChallengesScreen: React.FC = () => {
     observer.observe(canvas);
     drawPreview();
     return () => observer.disconnect();
-  }, [challenge, tableSkin, ballSkin, cueSkin]);
+  }, [challenge, tableSkin, ballSkin, cueSkin, prog.settings.renderQuality]);
 
   return (
     <div className="h-dvh w-screen bg-[#F2F2F4] flex safe-area-landscape gap-3 overflow-hidden">

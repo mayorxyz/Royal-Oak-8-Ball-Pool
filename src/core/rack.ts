@@ -1,3 +1,4 @@
+import { createRandomOrientation } from './ballOrientation';
 import {
   BALL_RADIUS,
   CENTER_Y,
@@ -27,6 +28,8 @@ export function defaultBallGroup(id: number): BallGroup {
 }
 
 export function createBall(id: number, x: number, y: number, group?: BallGroup): Ball {
+  const orientationSeed =
+    ((id + 1) * 2654435761) ^ Math.imul(Math.round(x * 13) + 17, 374761393) ^ Math.imul(Math.round(y * 31) + 41, 668265263);
   return {
     id,
     group: group ?? defaultBallGroup(id),
@@ -38,6 +41,7 @@ export function createBall(id: number, x: number, y: number, group?: BallGroup):
     spinVy: 0,
     spinZ: 0,
     visualAngle: (id * 0.7) % (Math.PI * 2),
+    orientation: createRandomOrientation(orientationSeed),
     pocketed: false,
     sinking: false,
     sinkProgress: 0,

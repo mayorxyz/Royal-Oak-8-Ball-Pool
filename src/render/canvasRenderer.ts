@@ -15,6 +15,7 @@ import { drawBall } from './balls';
 import { drawCueStick } from './cue';
 import { drawAimGuidelines } from './guideRenderer';
 import { drawTableSurface } from './table';
+import type { RenderQuality } from './textures';
 
 export interface RenderTableState {
   balls: Ball[];
@@ -28,6 +29,7 @@ export interface RenderTableState {
   showPocketCallRings?: boolean;
   calledPocketId?: number | null;
   firstContactOnly?: boolean;
+  showCushionBounce?: boolean;
   isAiming: boolean;
   showCueAndGuide: boolean;
   aimAngle: number;
@@ -41,8 +43,12 @@ export interface RenderTableState {
   ballInHand: boolean;
   kitchenOnly: boolean;
   ballInHandValid: boolean;
+  renderQuality?: RenderQuality;
   dpr?: number;
 }
+
+// Track recent ball pass render time so fast-moving balls step down resolution when near 60fps budget
+let lastBallPassMs = 0;
 
 export function renderPoolTable(
   ctx: CanvasRenderingContext2D,
@@ -52,6 +58,7 @@ export function renderPoolTable(
 ): { scale: number; offsetX: number; offsetY: number } {
   ctx.clearRect(0, 0, width, height);
 
+  const quality: RenderQuality = state.renderQuality ?? 'high';
   const pad = 8;
   const availW = Math.max(100, width - pad * 2);
   const availH = Math.max(100, height - pad * 2);
@@ -68,7 +75,7 @@ export function renderPoolTable(
   ctx.translate(RAIL_THICKNESS, RAIL_THICKNESS);
 
   // 1. Table felt, rails, pockets
-  drawTableSurface(ctx, state.tableSkin, state.dpr);
+  drawTableSurface(ctx, state.tableSkin, state.dpr, quality);
 
   // 1.5 Challenge cue target zone (position play)
   if (state.challengeTargetZone) {
@@ -132,17 +139,26 @@ export function renderPoolTable(
     ctx.restore();
   }
 
-  // 4. Sinking balls & active balls
+  // 4. Sinking balls & active balls (with dynamic frame budget LOD check)
   const tableShadow = getTableTexture(state.tableSkin.id).shadowStrength;
+  const ballStart = typeof performance !== 'undefined' ? performance.now() : 0;
+  let overBudget = lastBallPassMs > 12;
+
   for (const b of state.balls) {
     if (b.sinking) {
-      drawBall(ctx, b, state.ballSkin, false, state.dpr, tableShadow);
+      drawBall(ctx, b, state.ballSkin, false, state.dpr, tableShadow, quality, overBudget);
     }
   }
   for (const b of state.balls) {
     if (!b.pocketed && !b.sinking) {
-      drawBall(ctx, b, state.ballSkin, false, state.dpr, tableShadow);
+      if (!overBudget && typeof performance !== 'undefined' && performance.now() - ballStart > 11) {
+        overBudget = true;
+      }
+      drawBall(ctx, b, state.ballSkin, false, state.dpr, tableShadow, quality, overBudget);
     }
+  }
+  if (typeof performance !== 'undefined') {
+    lastBallPassMs = performance.now() - ballStart;
   }
 
   // 5. Highlight target ball (pot-in-order / 9-ball lowest)
@@ -205,7 +221,13 @@ export function renderPoolTable(
         state.deflectionLength,
         state.legalTargetIds ?? null,
         state.isBreak,
-        Boolean(state.firstContactOnly)
+        Boolean(state.firstContactOnly),
+        {
+          spinX: state.spinX,
+          spinY: state.spinY,
+          firstContactOnly: Boolean(state.firstContactOnly),
+          showCushionBounce: state.showCushionBounce ?? true,
+        }
       );
     }
 
@@ -216,7 +238,8 @@ export function renderPoolTable(
       state.pullBackPower,
       state.strikeAnimOffset,
       state.cueSkin,
-      state.dpr
+      state.dpr,
+      quality
     );
   }
 

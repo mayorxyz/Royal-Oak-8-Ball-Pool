@@ -11,6 +11,7 @@ export interface Ball {
   spinVy: number;
   spinZ: number;
   visualAngle: number;
+  orientation: number[]; // row-major 3x3 rotation matrix
   pocketed: boolean;
   sinking: boolean;
   sinkProgress: number; // 0 -> 1

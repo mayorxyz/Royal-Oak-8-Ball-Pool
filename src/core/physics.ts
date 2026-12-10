@@ -1,3 +1,4 @@
+import { orthonormalizeMat3InPlace, rotateMat3AxisAngleInPlace } from './ballOrientation';
 import { resolveBallCollisions, resolveCushionCollisions } from './collisions';
 import {
   BALL_RADIUS,
@@ -63,6 +64,17 @@ export function stepPhysicsFrame(
       if (b.pocketed) continue;
 
       if (b.sinking) {
+        const sinkSpeed = Math.hypot(b.vx, b.vy);
+        if (sinkSpeed > 1 && b.orientation) {
+          const sinkRollAngle = (sinkSpeed * subDt) / BALL_RADIUS;
+          rotateMat3AxisAngleInPlace(
+            b.orientation,
+            -b.vy / sinkSpeed,
+            b.vx / sinkSpeed,
+            0,
+            sinkRollAngle
+          );
+        }
         b.sinkProgress += subDt * 4.5;
         if (b.sinkProgress >= 1) {
           b.sinkProgress = 1;
@@ -80,6 +92,27 @@ export function stepPhysicsFrame(
       const speed = Math.hypot(b.vx, b.vy);
       if (speed > 1) {
         b.visualAngle += (speed * subDt) / BALL_RADIUS;
+      }
+
+      if (b.orientation) {
+        // Pure rolling uses (-vy, vx, 0) normalized with angle = dist / R;
+        // overspin/draw spinVx,spinVy modulate longitudinal roll axis until traction completes.
+        const rollVx = b.vx + b.spinVx * 1.6;
+        const rollVy = b.vy + b.spinVy * 1.6;
+        const rollSpeed = Math.hypot(rollVx, rollVy);
+        if (rollSpeed > 1) {
+          const rollAngle = (rollSpeed * subDt) / BALL_RADIUS;
+          rotateMat3AxisAngleInPlace(
+            b.orientation,
+            -rollVy / rollSpeed,
+            rollVx / rollSpeed,
+            0,
+            rollAngle
+          );
+        }
+        if (Math.abs(b.spinZ) > 0.005) {
+          rotateMat3AxisAngleInPlace(b.orientation, 0, 0, 1, b.spinZ * 18 * subDt);
+        }
       }
 
       const spinMag = Math.hypot(b.spinVx, b.spinVy);
@@ -182,12 +215,14 @@ export function stepPhysicsFrame(
     const b = balls[i];
     if (b.pocketed) continue;
     if (b.sinking) {
+      if (b.orientation) orthonormalizeMat3InPlace(b.orientation);
       anyMoving = true;
       continue;
     }
     const speed = Math.hypot(b.vx, b.vy);
     const spinLeft = Math.hypot(b.spinVx, b.spinVy);
     if (speed > SLEEP_SPEED || spinLeft > 15) {
+      if (b.orientation) orthonormalizeMat3InPlace(b.orientation);
       anyMoving = true;
     } else {
       b.vx = 0;
