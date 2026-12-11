@@ -63,7 +63,6 @@ export const ResultsScreen: React.FC = () => {
     else if (isTournament) navigate('tournaments');
     else if (isChallenge) navigate('challenges');
     else if (isEvent) navigate('events');
-    else if (isClub) navigate('clubs');
     else navigate('menu');
   };
 
@@ -339,8 +338,6 @@ export const ResultsScreen: React.FC = () => {
                 ? 'Challenges'
                 : isEvent
                 ? 'Events'
-                : isClub
-                ? 'Clubs'
                 : 'Home'}
             </Button>
 

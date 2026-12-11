@@ -1,22 +1,15 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   Award,
-  Check,
   ChevronLeft,
-  ChevronRight,
   Clock,
   Coins,
-  Disc,
-  Gift,
   Play,
-  Sparkles,
   Trophy,
-  Zap,
 } from 'lucide-react';
 import { soundEngine } from '../audio/soundEngine';
 import { getTableSkin } from '../data/skins';
 import {
-  EventMilestone,
   getEffectiveEventBotName,
   getEffectiveEventTier,
   getLiveEvents,
@@ -24,13 +17,6 @@ import {
 import { useGameStore } from '../store/useGameStore';
 import { useProgressionStore } from '../store/useProgressionStore';
 import { Chip, NavRail, Stepper, useSwipeGuard } from './components';
-
-function milestoneIcon(type: EventMilestone['rewardType']) {
-  if (type === 'coins') return Coins;
-  if (type === 'spin_token') return Disc;
-  if (type === 'boost_2x') return Zap;
-  return Gift;
-}
 
 export const EventsScreen: React.FC = () => {
   const { navigate, startEventMatch } = useGameStore();
@@ -43,18 +29,10 @@ export const EventsScreen: React.FC = () => {
 
   const [selectedIdx, setSelectedIdx] = useState<number>(0);
   const [cardOffsets, setCardOffsets] = useState<number[]>([]);
-  const [claimNotice, setClaimNotice] = useState<string | null>(null);
   const [scrollerWidth, setScrollerWidth] = useState<number>(640);
 
   const selectedEvent = events[selectedIdx] ?? events[0];
   const evProg = prog.getEventProgress(selectedEvent.id);
-
-  const maxTargetPts =
-    selectedEvent.milestones[selectedEvent.milestones.length - 1]?.pointsRequired ?? 400;
-  const overallPct = Math.max(
-    0,
-    Math.min(100, Math.round((evProg.points / maxTargetPts) * 100))
-  );
 
   const cardWidth = useMemo(() => {
     if (scrollerWidth <= 0) return 320;
@@ -130,21 +108,6 @@ export const EventsScreen: React.FC = () => {
     setSelectedIdx(clamped);
   };
 
-  const stepEvent = (dir: -1 | 1) => {
-    soundEngine.playUiTap();
-    scrollToIndex(selectedIdx + dir);
-  };
-
-  const handleClaimMilestone = (milestone: EventMilestone) => {
-    soundEngine.playUiTap();
-    const res = prog.claimEventMilestone(selectedEvent.id, milestone.id);
-    if (res) {
-      soundEngine.playWin();
-      setClaimNotice(`Claimed ${res.label}`);
-      window.setTimeout(() => setClaimNotice(null), 2600);
-    }
-  };
-
   return (
     <div className="h-dvh w-dvw bg-[#ECECEF] flex portrait:flex-col-reverse landscape:flex-row safe-area-landscape gap-2 overflow-hidden">
       <NavRail activeTab="home" />
@@ -192,24 +155,6 @@ export const EventsScreen: React.FC = () => {
               <Coins className="w-3.5 h-3.5 text-[#F05A1A]" strokeWidth={1.85} />
               <span className="font-num font-semibold text-[12px]">{prog.coins}</span>
             </Chip>
-            <button
-              type="button"
-              aria-label="Previous event"
-              disabled={selectedIdx === 0}
-              onClick={() => stepEvent(-1)}
-              className="hidden sm:flex press-feedback w-11 h-11 rounded-full bg-white border border-[#E2E2E7] text-[#111111] items-center justify-center cursor-pointer disabled:opacity-35"
-            >
-              <ChevronLeft className="w-5 h-5" strokeWidth={2.2} />
-            </button>
-            <button
-              type="button"
-              aria-label="Next event"
-              disabled={selectedIdx === events.length - 1}
-              onClick={() => stepEvent(1)}
-              className="hidden sm:flex press-feedback w-11 h-11 rounded-full bg-white border border-[#E2E2E7] text-[#111111] items-center justify-center cursor-pointer disabled:opacity-35"
-            >
-              <ChevronRight className="w-5 h-5" strokeWidth={2.2} />
-            </button>
           </div>
         </header>
 
@@ -401,93 +346,6 @@ export const EventsScreen: React.FC = () => {
           </div>
         </div>
 
-        {/* Bottom Milestone Bar for Active Event */}
-        <footer className="rounded-[18px] bg-white border border-[#E2E2E7] px-3 py-2 flex flex-col sm:flex-row sm:items-center justify-between gap-2 shrink-0">
-          <div className="min-w-0 w-full sm:w-[clamp(145px,22dvw,220px)] shrink-0 space-y-1">
-            <div className="flex items-center justify-between gap-1 text-[12px]">
-              <span className="font-bold text-[#111111] truncate">
-                {claimNotice ?? 'Milestones'}
-              </span>
-              <span className="font-num font-bold text-[#F05A1A] shrink-0">
-                {evProg.points}/{maxTargetPts} pts
-              </span>
-            </div>
-            <div className="h-1.5 w-full rounded-full bg-[#EFEFF3] overflow-hidden">
-              <div
-                className="h-full rounded-full bg-[#F05A1A] transition-all duration-300"
-                style={{ width: `${overallPct}%` }}
-              />
-            </div>
-            <div className="text-[12px] text-[#7A7A82] flex items-center gap-1 truncate">
-              <Sparkles className="w-3 h-3 text-[#F05A1A] shrink-0" />
-              <span className="truncate">
-                +{selectedEvent.winPoints} pts (+{selectedEvent.cleanBonusPoints} clean) / win
-              </span>
-            </div>
-          </div>
-
-          <div className="flex-1 min-w-0 flex overflow-x-auto no-scrollbar sm:grid sm:grid-cols-3 gap-2">
-            {selectedEvent.milestones.map((ms) => {
-              const Icon = milestoneIcon(ms.rewardType);
-              const reached = evProg.points >= ms.pointsRequired;
-              const claimed = evProg.claimedMilestoneIds.includes(ms.id);
-
-              return (
-                <div
-                  key={ms.id}
-                  className={`rounded-[12px] px-2.5 py-1.5 border flex items-center justify-between gap-2 min-w-[205px] sm:min-w-0 shrink-0 ${
-                    claimed
-                      ? 'bg-[#F8F8FA] border-[#ECECEE]'
-                      : reached
-                      ? 'bg-[#FFF1EA] border-[#F05A1A]/40'
-                      : 'bg-[#FAFAFC] border-[#ECECEE]'
-                  }`}
-                >
-                  <div className="flex items-center gap-2 min-w-0">
-                    <div
-                      className={`w-7 h-7 rounded-full flex items-center justify-center shrink-0 ${
-                        claimed
-                          ? 'bg-[#E6E6EB] text-[#8A8A8E]'
-                          : reached
-                          ? 'bg-[#F05A1A] text-white'
-                          : 'bg-white border border-[#E6E6EB] text-[#111111]'
-                      }`}
-                    >
-                      <Icon className="w-3.5 h-3.5" strokeWidth={1.85} />
-                    </div>
-                    <div className="min-w-0">
-                      <div className="text-[12px] font-bold text-[#111111] truncate">
-                        {ms.label}
-                      </div>
-                      <div className="text-[12px] font-num text-[#7A7A82] truncate">
-                        {ms.pointsRequired} pts
-                      </div>
-                    </div>
-                  </div>
-
-                  {claimed ? (
-                    <span className="shrink-0 px-2 py-1 rounded-full bg-[#E6E6EB] text-[#7A7A82] text-[12px] font-bold inline-flex items-center gap-0.5">
-                      <Check className="w-3 h-3" strokeWidth={2.2} />
-                      Done
-                    </span>
-                  ) : reached ? (
-                    <button
-                      type="button"
-                      onClick={() => handleClaimMilestone(ms)}
-                      className="hit-expand press-feedback shrink-0 px-3 min-h-[36px] rounded-full bg-[#F05A1A] text-white text-[12px] font-bold cursor-pointer"
-                    >
-                      Claim
-                    </button>
-                  ) : (
-                    <span className="shrink-0 text-[12px] font-num font-semibold text-[#7A7A82]">
-                      -{Math.max(0, ms.pointsRequired - evProg.points)}
-                    </span>
-                  )}
-                </div>
-              );
-            })}
-          </div>
-        </footer>
       </div>
     </div>
   );

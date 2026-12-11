@@ -21,7 +21,7 @@ export const TournamentTrophyScreen: React.FC = () => {
 
   return (
     <div
-      className="h-dvh w-dvw flex items-center justify-center safe-area-landscape p-3 sm:p-4 overflow-hidden relative text-white"
+      className="pool-cinematic-screen h-dvh w-dvw flex items-center justify-center safe-area-landscape p-3 sm:p-4 overflow-hidden relative text-white"
       style={{ background: tourn.theme.arenaBackground }}
     >
       {/* Subtle luxury radial spotlight */}

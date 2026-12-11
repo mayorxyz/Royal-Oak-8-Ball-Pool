@@ -3,7 +3,6 @@ import { useGameStore } from './store/useGameStore';
 import { TourMapScreen } from './ui/TourMapScreen';
 import { ChampionshipScreen } from './ui/ChampionshipScreen';
 import { ChallengesScreen } from './ui/ChallengesScreen';
-import { ClubsScreen } from './ui/ClubsScreen';
 import { EventsScreen } from './ui/EventsScreen';
 import { GameScreen } from './ui/GameScreen';
 import { InventoryScreen } from './ui/InventoryScreen';
@@ -104,8 +103,6 @@ export default function App() {
         return <ChallengesScreen />;
       case 'events':
         return <EventsScreen />;
-      case 'clubs':
-        return <ClubsScreen />;
       case 'lucky_spin':
         return <LuckySpinScreen />;
       case 'inventory':

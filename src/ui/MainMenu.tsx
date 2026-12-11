@@ -11,7 +11,6 @@ import {
   Star,
   Target,
   Trophy,
-  Users,
 } from 'lucide-react';
 import eightBallImg from '../assets/images/mode_eight_ball_1796914279724.jpg';
 import nineBallImg from '../assets/images/mode_nine_ball_1796914280527.jpg';
@@ -90,7 +89,6 @@ export const MainMenu: React.FC = () => {
 
   const canFreeSpin = prog.canClaimFreeSpin();
   const canClaimDaily = prog.canClaimDaily();
-  const activeClub = prog.getActiveClub();
   const nineBallUnlocked = prog.isNineBallTourUnlocked();
 
   const eightCount = prog.getTourCompletedCount('eightBall');
@@ -186,15 +184,6 @@ export const MainMenu: React.FC = () => {
       icon: Calendar,
       onSelect: () => navigate('events'),
     },
-    {
-      id: 'clubs',
-      badge: 'Clubs',
-      title: activeClub ? `[${activeClub.tag}]` : 'Join Club',
-      subtitle: activeClub ? activeClub.name : 'Weekly chests & captain sparring',
-      statLabel: activeClub ? `${prog.clubsProgress.clubXp} XP` : 'Open',
-      icon: Users,
-      onSelect: () => navigate('clubs'),
-    },
   ];
 
   const update3DTransforms = useCallback(() => {
@@ -211,7 +200,7 @@ export const MainMenu: React.FC = () => {
       if (!cardEl) return 0;
       const rect = cardEl.getBoundingClientRect();
       const cardCenter = rect.left + rect.width / 2;
-      const step = Math.max(rect.width + 12, 1);
+      const step = Math.max(rect.width + 4, 1);
       const normalized = (cardCenter - scrollerCenter) / step;
 
       const absDist = Math.abs(normalized);
@@ -313,7 +302,7 @@ export const MainMenu: React.FC = () => {
   const compactCard = cardSize < 168;
 
   return (
-    <div className="h-dvh w-dvw bg-gradient-to-b from-[#EAECEF] to-[#DCDFE5] flex portrait:flex-col-reverse landscape:flex-row safe-area-landscape gap-2 sm:gap-3 overflow-hidden">
+    <div className="h-dvh w-dvw flex portrait:flex-col-reverse landscape:flex-row safe-area-landscape gap-2 sm:gap-3 overflow-hidden">
       <NavRail activeTab="home" />
 
       <div className="flex-1 min-w-0 min-h-0 flex flex-col gap-2 sm:gap-2.5 overflow-hidden">
@@ -382,7 +371,7 @@ export const MainMenu: React.FC = () => {
                 transformStyle: 'preserve-3d',
                 paddingInline: `max(12px, calc(50% - ${cardSize / 2}px))`,
               }}
-              className="w-full h-full flex items-center gap-3 overflow-x-auto snap-x snap-mandatory no-scrollbar py-1"
+              className="w-full h-full flex items-center gap-1 overflow-x-auto snap-x snap-mandatory no-scrollbar py-1"
             >
               {modeCards.map((card, idx) => {
                 const Icon = card.icon;

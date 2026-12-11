@@ -72,6 +72,16 @@
   padding-left: max(clamp(8px, 1.5dvw, 14px), env(safe-area-inset-left, 0px));
 }
 
+#root > .h-dvh:not(.pool-game-screen):not(.pool-cinematic-screen) {
+  background-image:
+    radial-gradient(ellipse 70% 50% at 50% 20%, rgba(255, 255, 255, 0.52) 0%, transparent 58%),
+    linear-gradient(rgba(234, 236, 239, 0.58), rgba(220, 223, 229, 0.68)),
+    url('./assets/images/mode_eight_ball_1796914279724.jpg') !important;
+  background-size: cover;
+  background-position: center;
+  background-repeat: no-repeat;
+}
+
 .touch-none-canvas {
   touch-action: none;
   -webkit-user-select: none;

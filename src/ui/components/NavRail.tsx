@@ -23,6 +23,9 @@ const ITEMS: {
 
 export const NavRail: React.FC<NavRailProps> = ({ activeTab, onSelect }) => {
   const navigate = useGameStore((s) => s.navigate);
+  const screen = useGameStore((s) => s.screen);
+
+  if (screen !== 'menu') return null;
 
   const handleSelect = (tab: NavTab) => {
     if (onSelect) {

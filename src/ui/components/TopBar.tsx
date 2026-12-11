@@ -18,31 +18,31 @@ export const TopBar: React.FC<TopBarProps> = ({
 }) => {
   return (
     <header
-      className={`z-20 w-full flex items-center justify-between gap-1.5 sm:gap-2 shrink-0 min-h-[44px] ${className}`}
+      className={`z-20 w-full flex items-center justify-between gap-1 sm:gap-1.5 shrink-0 min-h-[40px] ${className}`}
     >
-      <div className="flex items-center gap-2 min-w-0 flex-1">
+      <div className="flex items-center gap-1.5 min-w-0 flex-1">
         {leftMode !== 'none' && (
           <button
             type="button"
             onClick={onLeftClick}
             aria-label={leftMode === 'back' ? 'Go back' : 'Open menu'}
-            className="press-feedback w-11 h-11 rounded-full bg-white border border-[#ECECEE] flex items-center justify-center text-[#111111] cursor-pointer shrink-0"
+            className="press-feedback w-10 h-10 rounded-full bg-white border border-[#ECECEE] flex items-center justify-center text-[#111111] cursor-pointer shrink-0"
           >
             {leftMode === 'back' ? (
-              <ArrowLeft className="w-5 h-5" strokeWidth={1.75} />
+              <ArrowLeft className="w-4 h-4" strokeWidth={1.5} />
             ) : (
-              <Menu className="w-5 h-5" strokeWidth={1.75} />
+              <Menu className="w-4 h-4" strokeWidth={1.5} />
             )}
           </button>
         )}
 
-        <h1 className="text-[clamp(16px,2.5dvw,20px)] font-semibold text-[#111111] tracking-tight truncate">
+        <h1 className="text-[clamp(14px,2.5dvw,18px)] font-semibold text-[#111111] tracking-tight truncate">
           {title}
         </h1>
       </div>
 
       {rightContent && (
-        <div className="flex items-center justify-end gap-1.5 sm:gap-2 shrink-0 min-w-0">
+        <div className="flex items-center justify-end gap-1 sm:gap-1.5 shrink-0 min-w-0">
           {rightContent}
         </div>
       )}

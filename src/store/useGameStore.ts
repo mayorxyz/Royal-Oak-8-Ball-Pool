@@ -26,7 +26,6 @@ export type ScreenId =
   | 'tournament_trophy'
   | 'challenges'
   | 'events'
-  | 'clubs'
   | 'lucky_spin'
   | 'inventory'
   | 'loading'
@@ -170,7 +169,6 @@ export interface GameSessionState {
   startChampionship: (champId: string) => void;
   startChallenge: (level: number) => void;
   startEventMatch: (eventId: string) => void;
-  startClubMatch: () => void;
   startTournamentMatch: () => boolean;
   restartCurrentMatch: () => boolean;
   setTurnPhase: (phase: TurnPhase) => void;
@@ -711,62 +709,6 @@ export const useGameStore = create<GameSessionState>((set, get) => ({
     }));
   },
 
-  startClubMatch: () => {
-    const club = useProgressionStore.getState().getActiveClub();
-    if (!club) return;
-    const mode = getPoolMode(club.preferredVariant);
-    const shotLimit = mode.getQuickPlayShotTime('medium');
-    const sparName = club.isCustom
-      ? `${club.roster[0]?.name ?? 'Devon Brooks'} (${club.tag})`
-      : `${club.captainName} (${club.tag})`;
-
-    set((s) => ({
-      screen: 'loading',
-      history: [...s.history, s.screen === 'loading' ? 'clubs' : s.screen].slice(-8),
-      paused: false,
-      exitConfirmOpen: false,
-      matchKey: s.matchKey + 1,
-      playKind: 'club',
-      poolVariant: club.preferredVariant,
-      tourId: club.preferredVariant,
-      botDifficulty: 'medium',
-      botName: sparName,
-      activeStageId: null,
-      activeChampionshipId: null,
-      activeEventId: null,
-      activeClubName: club.name,
-      activeEntryFee: 0,
-      playerNames: ['You', sparName],
-      currentPlayer: 0,
-      playerGroups: [null, null],
-      isBreak: true,
-      turnPhase: 'ball_in_hand',
-      shotsTaken: 0,
-      userPocketedCount: 0,
-      currentStreak: 0,
-      maxStreak: 0,
-      pocketedIds: [],
-      statusMessage: `[${club.tag}] ${club.name} · Club Sparring`,
-      foulMessage: null,
-      kitchenOnly: false,
-      spinX: 0,
-      spinY: 0,
-      power: 0,
-      rackScore: [0, 0],
-      raceTo: 1,
-      orderedIndex: 0,
-      foulsCommitted: 0,
-      consecutiveFouls: [0, 0],
-      shotTimeLimitSec: shotLimit,
-      shotTimerRemainingSec: shotLimit,
-      calledPocketId: null,
-      pushOutAvailable: false,
-      isPushOutShot: false,
-      pushOutRespondPending: false,
-      resultSummary: null,
-    }));
-  },
-
   startTournamentMatch: () => {
     const prog = useProgressionStore.getState();
     const bracket = prog.tournaments.activeBracket;
@@ -847,9 +789,6 @@ export const useGameStore = create<GameSessionState>((set, get) => ({
       return true;
     } else if (s.playKind === 'event' && s.activeEventId) {
       s.startEventMatch(s.activeEventId);
-      return true;
-    } else if (s.playKind === 'club') {
-      s.startClubMatch();
       return true;
     } else if (s.playKind === 'tour' && s.activeStageId) {
       s.startTourStage(s.tourId, s.activeStageId);

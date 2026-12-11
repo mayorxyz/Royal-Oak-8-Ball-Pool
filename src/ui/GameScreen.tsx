@@ -2269,7 +2269,7 @@ export const GameScreen: React.FC = () => {
   return (
     <div
       style={tournament ? { background: tournament.theme.arenaBackground } : undefined}
-      className="h-dvh w-dvw bg-[#F2F2F4] flex flex-col gap-1.5 safe-area-landscape overflow-hidden select-none relative"
+      className="pool-game-screen h-dvh w-dvw bg-[#F2F2F4] flex flex-col gap-1.5 safe-area-landscape overflow-hidden select-none relative"
     >
       {isPortrait ? (
         /* Portrait HUD (Two compact rows, zero crowding on 320-430px widths) */
@@ -2462,8 +2462,6 @@ export const GameScreen: React.FC = () => {
                 game.navigate('challenges');
               } else if (game.playKind === 'event') {
                 game.navigate('events');
-              } else if (game.playKind === 'club') {
-                game.navigate('clubs');
               } else {
                 game.navigate('menu');
               }
@@ -2480,8 +2478,6 @@ export const GameScreen: React.FC = () => {
                     ? 'challenges'
                     : game.playKind === 'event'
                     ? 'events'
-                    : game.playKind === 'club'
-                    ? 'clubs'
                     : 'home'
                 }`}
           </Button>

@@ -1,7 +1,6 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import {
   ChevronLeft,
-  ChevronRight,
   Coins,
   Flame,
   Play,
@@ -30,19 +29,9 @@ export const ChallengesScreen: React.FC = () => {
 
   const [selectedLevel, setSelectedLevel] = useState<number>(currentLevel);
   const [stageTilt, setStageTilt] = useState({ rx: 0, ry: 0, active: false });
-  const levelPillRefs = useRef<Record<number, HTMLButtonElement | null>>({});
-
   useEffect(() => {
     setSelectedLevel(currentLevel);
   }, [currentLevel]);
-
-  useEffect(() => {
-    levelPillRefs.current[selectedLevel]?.scrollIntoView({
-      behavior: 'smooth',
-      inline: 'center',
-      block: 'nearest',
-    });
-  }, [selectedLevel]);
 
   const challenge = useMemo(() => generateChallenge(selectedLevel), [selectedLevel]);
   const unlockedTypes = useMemo(
@@ -101,11 +90,6 @@ export const ChallengesScreen: React.FC = () => {
     drawPreview();
     return () => observer.disconnect();
   }, [challenge, tableSkin, ballSkin, cueSkin, prog.settings.renderQuality]);
-
-  const availableLevels = useMemo(
-    () => Array.from({ length: Math.max(1, currentLevel) }, (_, i) => i + 1),
-    [currentLevel]
-  );
 
   const handleStagePointerMove = (e: React.PointerEvent<HTMLDivElement>) => {
     const rect = e.currentTarget.getBoundingClientRect();
@@ -182,45 +166,6 @@ export const ChallengesScreen: React.FC = () => {
               }}
               className="landscape:flex-1 min-h-0 rounded-[22px] bg-gradient-to-br from-[#23252C] via-[#15161B] to-[#0D0E11] p-2.5 sm:p-3 border border-white/15 shadow-[0_16px_32px_-12px_rgba(17,17,17,0.35),inset_0_1px_1px_rgba(255,255,255,0.18)] flex flex-col justify-between gap-2 overflow-hidden transition-transform duration-200 ease-out will-change-transform"
             >
-              {/* Stage Header: Level Badge, Title & Step Controls */}
-              <div className="flex items-center justify-between gap-2 shrink-0">
-                <div className="flex items-center gap-2 min-w-0">
-                  <span className="px-2.5 py-1 rounded-full bg-[#F05A1A] text-white text-[12px] font-bold font-num shrink-0 shadow-[0_2px_8px_rgba(240,90,26,0.45)]">
-                    LV.{selectedLevel}
-                  </span>
-                  <span className="text-[13px] font-bold text-white truncate">
-                    {challenge.title}
-                  </span>
-                </div>
-
-                <div className="flex items-center gap-1.5 shrink-0">
-                  <button
-                    type="button"
-                    disabled={selectedLevel <= 1}
-                    onClick={() => {
-                      soundEngine.playUiTap();
-                      setSelectedLevel((l) => Math.max(1, l - 1));
-                    }}
-                    aria-label="Previous level"
-                    className="press-feedback w-11 h-11 rounded-full bg-white/10 hover:bg-white/15 border border-white/15 flex items-center justify-center text-white disabled:opacity-30 cursor-pointer transition-colors"
-                  >
-                    <ChevronLeft className="w-5 h-5" strokeWidth={2} />
-                  </button>
-                  <button
-                    type="button"
-                    disabled={selectedLevel >= currentLevel}
-                    onClick={() => {
-                      soundEngine.playUiTap();
-                      setSelectedLevel((l) => Math.min(currentLevel, l + 1));
-                    }}
-                    aria-label="Next level"
-                    className="press-feedback w-11 h-11 rounded-full bg-white/10 hover:bg-white/15 border border-white/15 flex items-center justify-center text-white disabled:opacity-30 cursor-pointer transition-colors"
-                  >
-                    <ChevronRight className="w-5 h-5" strokeWidth={2} />
-                  </button>
-                </div>
-              </div>
-
               {/* Live Table Canvas */}
               <div
                 style={{
@@ -243,53 +188,18 @@ export const ChallengesScreen: React.FC = () => {
               </div>
             </div>
 
-            {/* Depth-Scaled Level Strip */}
-            <div className="rounded-[18px] bg-white/90 border border-white p-1.5 shadow-[0_8px_20px_-8px_rgba(17,17,17,0.12)] shrink-0">
-              <div className="flex items-center gap-1.5 overflow-x-auto no-scrollbar py-0.5 px-1">
-                {availableLevels.map((lvl) => {
-                  const active = lvl === selectedLevel;
-                  const dist = Math.abs(lvl - selectedLevel);
-                  const scaleClass = active
-                    ? 'scale-100 opacity-100 z-10'
-                    : dist === 1
-                    ? 'scale-[0.95] opacity-85'
-                    : 'scale-[0.92] opacity-70';
-
-                  return (
-                    <button
-                      key={lvl}
-                      ref={(el) => {
-                        levelPillRefs.current[lvl] = el;
-                      }}
-                      type="button"
-                      onClick={() => {
-                        soundEngine.playUiTap();
-                        setSelectedLevel(lvl);
-                      }}
-                      className={`hit-expand shrink-0 min-h-[40px] px-3.5 rounded-full text-[12px] font-bold font-num cursor-pointer transition-all duration-200 will-change-transform border ${scaleClass} ${
-                        active
-                          ? 'bg-[#111111] text-white border-[#F05A1A] ring-2 ring-[#F05A1A]/35 shadow-sm'
-                          : 'bg-[#F4F4F7] text-[#111111] border-[#E5E5EC] hover:bg-white'
-                      }`}
-                    >
-                      Lv.{lvl}
-                    </button>
-                  );
-                })}
-              </div>
-            </div>
           </div>
 
           {/* Right Brief & Launch Panel (5 cols in landscape, full width on portrait) */}
-          <aside className="landscape:col-span-5 landscape:h-full portrait:shrink-0 min-h-0 rounded-[22px] bg-gradient-to-b from-white via-[#FAFAFC] to-[#F2F3F7] border border-white/90 p-3.5 shadow-[0_16px_32px_-12px_rgba(17,17,17,0.14),inset_0_1px_1px_#fff] flex flex-col justify-between gap-2.5 landscape:overflow-hidden">
-            <div className="landscape:flex-1 min-h-0 landscape:overflow-y-auto custom-scroll space-y-2.5 pr-0.5">
+          <aside className="landscape:col-span-5 landscape:h-full portrait:flex-1 portrait:w-full min-h-0 rounded-[22px] portrait:rounded-[16px] bg-gradient-to-b from-white via-[#FAFAFC] to-[#F2F3F7] border border-white/90 p-3.5 portrait:p-2.5 shadow-[0_16px_32px_-12px_rgba(17,17,17,0.14),inset_0_1px_1px_#fff] portrait:shadow-[0_8px_16px_-8px_rgba(17,17,17,0.10),inset_0_1px_1px_#fff] flex flex-col justify-between gap-2.5 portrait:gap-2 landscape:overflow-hidden">
+            <div className="flex-1 min-h-0 overflow-y-auto custom-scroll space-y-2.5 pr-0.5 portrait:space-y-2 portrait:pr-0 portrait:pb-1">
               {/* Top Reward & Target Header */}
               <div className="flex items-center justify-between gap-2">
                 <div className="w-10 h-10 rounded-[13px] bg-gradient-to-br from-[#FFF3EC] to-[#FFE2D2] border border-[#F05A1A]/25 text-[#F05A1A] flex items-center justify-center shrink-0 shadow-[0_4px_10px_-3px_rgba(240,90,26,0.25)]">
                   <Target className="w-5 h-5" strokeWidth={2} />
                 </div>
-                <span className="px-3 py-1 rounded-full bg-[#FFF1EA] border border-[#F05A1A]/30 text-[#F05A1A] text-[12px] font-bold font-num inline-flex items-center gap-1 shadow-2xs">
-                  <Coins className="w-3.5 h-3.5" strokeWidth={2} />+{challenge.rewardCoins} coins
+                <span className="portrait:px-2 portrait:py-0.5 portrait:text-[11px] px-3 py-1 rounded-full bg-[#FFF1EA] border border-[#F05A1A]/30 text-[#F05A1A] text-[12px] font-bold font-num inline-flex items-center gap-1 shadow-2xs">
+                  <Coins className="portrait:w-3 portrait:h-3 w-3.5 h-3.5" strokeWidth={2} />+{challenge.rewardCoins} coins
                 </span>
               </div>
 
@@ -304,7 +214,7 @@ export const ChallengesScreen: React.FC = () => {
               </div>
 
               {/* Recessed Spec Box */}
-              <div className="rounded-[16px] bg-[#F1F2F6] border border-[#E3E4EC] p-3 space-y-2 shadow-[inset_0_2px_5px_rgba(17,17,17,0.05)]">
+              <div className="rounded-[16px] portrait:rounded-[12px] bg-[#F1F2F6] border border-[#E3E4EC] p-3 portrait:p-2 space-y-2 portrait:space-y-1.5 shadow-[inset_0_2px_5px_rgba(17,17,17,0.05)]">
                 <div className="flex items-center justify-between gap-2 text-[12px]">
                   <span className="text-[#7A7A82] inline-flex items-center gap-1.5 shrink-0">
                     <Shield className="w-3.5 h-3.5 text-[#55555E]" strokeWidth={1.85} />
@@ -342,7 +252,7 @@ export const ChallengesScreen: React.FC = () => {
                 soundEngine.playUiTap();
                 startChallenge(selectedLevel);
               }}
-              className="w-full min-h-[46px] shrink-0 rounded-[14px] px-4 bg-gradient-to-b from-[#FF6E2E] to-[#E64D0E] border border-[#FF854D]/60 text-white font-bold text-[14px] flex items-center justify-center gap-2 cursor-pointer shadow-[0_5px_0_#A83304,0_10px_20px_-4px_rgba(240,90,26,0.45),inset_0_1px_1px_rgba(255,255,255,0.45)] hover:brightness-105 active:translate-y-[3px] active:shadow-[0_2px_0_#A83304,0_4px_10px_-2px_rgba(240,90,26,0.35)] transition-all duration-150 select-none"
+              className="w-full portrait:min-h-[44px] min-h-[46px] shrink-0 rounded-[14px] portrait:px-3 px-4 bg-gradient-to-b from-[#FF6E2E] to-[#E64D0E] border border-[#FF854D]/60 text-white font-bold portrait:text-[13px] text-[14px] flex items-center justify-center gap-2 cursor-pointer shadow-[0_5px_0_#A83304,0_10px_20px_-4px_rgba(240,90,26,0.45),inset_0_1px_1px_rgba(255,255,255,0.45)] portrait:shadow-[0_4px_0_#A83304,0_8px_16px_-4px_rgba(240,90,26,0.4),inset_0_1px_1px_rgba(255,255,255,0.45)] hover:brightness-105 active:translate-y-[3px] active:shadow-[0_2px_0_#A83304,0_4px_10px_-2px_rgba(240,90,26,0.35)] transition-all duration-150 select-none"
             >
               <Play className="w-4 h-4 fill-white" strokeWidth={2} />
               <span>Start Level {selectedLevel}</span>

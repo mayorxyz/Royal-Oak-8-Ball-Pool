@@ -191,7 +191,7 @@ export const ChampionshipScreen: React.FC = () => {
             }}
             className="w-full h-full flex items-center gap-3.5 overflow-x-auto snap-x snap-mandatory no-scrollbar py-2.5"
           >
-            {championships.map((champ, idx) => {
+            {championships.filter((c) => c.name !== 'Steel Ball Championship').map((champ, idx) => {
               const rec = prog.getChampionshipRecord(champ.id);
               const lockReason = prog.getChampionshipUnlockReason(champ.id);
               const unlocked = rec.unlocked;
