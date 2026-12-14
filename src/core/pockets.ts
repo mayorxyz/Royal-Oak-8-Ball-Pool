@@ -23,12 +23,15 @@ function makeSegment(x1: number, y1: number, x2: number, y2: number, isJaw: bool
   };
 }
 
+// Recess the pocket centers slightly from the playing surface toward the frame.
+const POCKET_FRAME_OFFSET = 16;
+
 export const POCKETS: Pocket[] = [
   {
     id: 0,
     name: 'Top-Left',
-    x: -3,
-    y: -3,
+    x: -3 - POCKET_FRAME_OFFSET,
+    y: -3 - POCKET_FRAME_OFFSET,
     visualRadius: 24.5,
     captureRadius: POCKET_CAPTURE_CORNER,
     isCorner: true,
@@ -37,7 +40,7 @@ export const POCKETS: Pocket[] = [
     id: 1,
     name: 'Top-Middle',
     x: TABLE_WIDTH / 2,
-    y: -10,
+    y: -10 - POCKET_FRAME_OFFSET,
     visualRadius: 22.5,
     captureRadius: POCKET_CAPTURE_SIDE,
     isCorner: false,
@@ -45,8 +48,8 @@ export const POCKETS: Pocket[] = [
   {
     id: 2,
     name: 'Top-Right',
-    x: TABLE_WIDTH + 3,
-    y: -3,
+    x: TABLE_WIDTH + 3 + POCKET_FRAME_OFFSET,
+    y: -3 - POCKET_FRAME_OFFSET,
     visualRadius: 24.5,
     captureRadius: POCKET_CAPTURE_CORNER,
     isCorner: true,
@@ -54,8 +57,8 @@ export const POCKETS: Pocket[] = [
   {
     id: 3,
     name: 'Bottom-Left',
-    x: -3,
-    y: TABLE_HEIGHT + 3,
+    x: -3 - POCKET_FRAME_OFFSET,
+    y: TABLE_HEIGHT + 3 + POCKET_FRAME_OFFSET,
     visualRadius: 24.5,
     captureRadius: POCKET_CAPTURE_CORNER,
     isCorner: true,
@@ -64,7 +67,7 @@ export const POCKETS: Pocket[] = [
     id: 4,
     name: 'Bottom-Middle',
     x: TABLE_WIDTH / 2,
-    y: TABLE_HEIGHT + 10,
+    y: TABLE_HEIGHT + 10 + POCKET_FRAME_OFFSET,
     visualRadius: 22.5,
     captureRadius: POCKET_CAPTURE_SIDE,
     isCorner: false,
@@ -72,8 +75,8 @@ export const POCKETS: Pocket[] = [
   {
     id: 5,
     name: 'Bottom-Right',
-    x: TABLE_WIDTH + 3,
-    y: TABLE_HEIGHT + 3,
+    x: TABLE_WIDTH + 3 + POCKET_FRAME_OFFSET,
+    y: TABLE_HEIGHT + 3 + POCKET_FRAME_OFFSET,
     visualRadius: 24.5,
     captureRadius: POCKET_CAPTURE_CORNER,
     isCorner: true,
