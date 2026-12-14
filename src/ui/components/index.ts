@@ -13,3 +13,6 @@ export { BarChart, type PairedBarDatum } from './BarChart';
 export { ProgressCard } from './ProgressCard';
 export { Modal } from './Modal';
 export { useSwipeGuard } from './useSwipeGuard';
+export { LobbyBackdrop } from './LobbyBackdrop';
+export { LobbyTopBar } from './LobbyTopBar';
+export { LobbyBackButton, LobbyBadge, LobbyProgressBar } from './LobbyPrimitives';

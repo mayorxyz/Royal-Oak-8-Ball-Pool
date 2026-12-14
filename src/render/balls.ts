@@ -208,9 +208,10 @@ export function drawBall(
 
   ctx.save();
   if (sinkPocket) {
-    // Clip to the hole so the lip hides the part of the ball that sinks first.
+    // Ease the clip from the pocket entry mouth down into the recessed rim as the ball drops.
+    const clipScale = 1.52 - 0.6 * Math.min(1, sinkProgress / 0.55);
     ctx.beginPath();
-    ctx.arc(sinkPocket.x, sinkPocket.y, sinkPocket.visualRadius * 0.9, 0, Math.PI * 2);
+    ctx.arc(sinkPocket.x, sinkPocket.y, sinkPocket.visualRadius * clipScale, 0, Math.PI * 2);
     ctx.clip();
   }
   ctx.globalAlpha = alpha;
