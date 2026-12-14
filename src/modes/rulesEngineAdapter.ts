@@ -179,6 +179,7 @@ export function createRulesEngineAdapter(
   // Championship matches keep slop_counts off on 8-ball & follow WPA rules (with clean open break cushion check)
   if (state.config) {
     state.config.slop_counts = gameType === 'nineBall';
+    state.config.bih_8ball_break_foul = 'anywhere';
   }
 
   return {
@@ -190,6 +191,7 @@ export function createRulesEngineAdapter(
       state = mod.setup({ breaker: nextBreaker });
       if (state.config) {
         state.config.slop_counts = gameType === 'nineBall';
+        state.config.bih_8ball_break_foul = 'anywhere';
       }
     },
     evaluateShot({ balls, telemetry, calledBall, calledPocket, isPushOutShot }) {

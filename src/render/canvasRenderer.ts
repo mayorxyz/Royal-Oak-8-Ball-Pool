@@ -245,6 +245,59 @@ export function renderPoolTable(
     );
   }
 
+  // 8. Faint hand indicator over cue ball to signify drag-to-move
+  if (state.ballInHand && cueBall && !cueBall.pocketed) {
+    ctx.save();
+    ctx.translate(cueBall.x + 1, cueBall.y + 1);
+    ctx.rotate(-0.14);
+    ctx.scale(0.86, 0.86);
+    ctx.globalAlpha = 0.44;
+    ctx.lineCap = 'round';
+    ctx.lineJoin = 'round';
+
+    // Palm + five fingers open-hand drag silhouette
+    ctx.beginPath();
+    // Wrist base -> thumb -> index -> middle -> ring -> pinky -> palm right
+    ctx.moveTo(-4.5, 9.5);
+    ctx.lineTo(-5.5, 4.5);
+    ctx.quadraticCurveTo(-8.8, 1.5, -9.2, -0.8);
+    ctx.quadraticCurveTo(-9.5, -2.5, -7.8, -2.6);
+    ctx.quadraticCurveTo(-6.3, -2.6, -5.2, -0.4);
+    // Index finger
+    ctx.lineTo(-5.2, -7.8);
+    ctx.quadraticCurveTo(-5.2, -9.6, -3.7, -9.6);
+    ctx.quadraticCurveTo(-2.3, -9.6, -2.3, -7.8);
+    ctx.lineTo(-2.3, -2.6);
+    // Middle finger
+    ctx.lineTo(-1.8, -9.4);
+    ctx.quadraticCurveTo(-1.8, -11.3, -0.2, -11.3);
+    ctx.quadraticCurveTo(1.3, -11.3, 1.3, -9.4);
+    ctx.lineTo(1.3, -2.4);
+    // Ring finger
+    ctx.lineTo(1.8, -8.3);
+    ctx.quadraticCurveTo(1.8, -10.1, 3.3, -10.1);
+    ctx.quadraticCurveTo(4.7, -10.1, 4.7, -8.3);
+    ctx.lineTo(4.7, -1.6);
+    // Pinky finger
+    ctx.lineTo(5.1, -5.8);
+    ctx.quadraticCurveTo(5.1, -7.4, 6.5, -7.4);
+    ctx.quadraticCurveTo(7.8, -7.4, 7.8, -5.8);
+    ctx.lineTo(7.6, 3.2);
+    ctx.quadraticCurveTo(7.3, 7.5, 4.2, 9.5);
+    ctx.closePath();
+
+    ctx.fillStyle = state.ballInHandValid
+      ? 'rgba(255, 255, 255, 0.95)'
+      : 'rgba(254, 202, 202, 0.95)';
+    ctx.strokeStyle = state.ballInHandValid
+      ? 'rgba(17, 24, 39, 0.85)'
+      : 'rgba(185, 28, 28, 0.92)';
+    ctx.lineWidth = 1.75;
+    ctx.fill();
+    ctx.stroke();
+    ctx.restore();
+  }
+
   ctx.restore();
 
   return { scale, offsetX, offsetY };

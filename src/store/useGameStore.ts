@@ -853,7 +853,7 @@ export const useGameStore = create<GameSessionState>((set, get) => ({
         currentPlayer: nextBreaker,
         playerGroups: [null, null],
         isBreak: true,
-        turnPhase: nextBreaker === 1 ? 'bot_thinking' : 'aiming',
+        turnPhase: nextBreaker === 1 ? 'bot_thinking' : 'ball_in_hand',
         pocketedIds: [],
         foulMessage: null,
         kitchenOnly: false,

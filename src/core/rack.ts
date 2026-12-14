@@ -98,6 +98,35 @@ export function findSafeCueSpawn(balls: Ball[], kitchenOnly: boolean): { x: numb
   return { x: HEAD_STRING_X - 30, y: CENTER_Y };
 }
 
+export function findNearestValidCueSpot(
+  targetX: number,
+  targetY: number,
+  balls: Ball[],
+  kitchenOnly: boolean
+): { x: number; y: number } {
+  const margin = BALL_RADIUS + 2;
+  const maxX = kitchenOnly ? HEAD_STRING_X : TABLE_WIDTH - margin;
+  const cx = Math.max(margin, Math.min(maxX, targetX));
+  const cy = Math.max(margin, Math.min(TABLE_HEIGHT - margin, targetY));
+  if (isValidCuePlacement(cx, cy, balls, kitchenOnly)) {
+    return { x: cx, y: cy };
+  }
+
+  const maxSearchRadius = BALL_RADIUS * 8;
+  for (let r = 4; r <= maxSearchRadius; r += 4) {
+    const steps = Math.max(12, Math.round((2 * Math.PI * r) / 8));
+    for (let i = 0; i < steps; i++) {
+      const a = (i / steps) * Math.PI * 2;
+      const nx = Math.max(margin, Math.min(maxX, cx + Math.cos(a) * r));
+      const ny = Math.max(margin, Math.min(TABLE_HEIGHT - margin, cy + Math.sin(a) * r));
+      if (isValidCuePlacement(nx, ny, balls, kitchenOnly)) {
+        return { x: nx, y: ny };
+      }
+    }
+  }
+  return findSafeCueSpawn(balls, kitchenOnly);
+}
+
 export function respotBall(balls: Ball[], ballId: number): void {
   const target = balls.find((b) => b.id === ballId);
   if (!target) return;

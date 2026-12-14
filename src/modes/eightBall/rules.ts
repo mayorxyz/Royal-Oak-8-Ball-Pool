@@ -539,7 +539,7 @@ export function evaluateEightBallTurn(ctx: TurnContext): TurnOutcome {
         foul: true,
         foulReason: 'Scratch on break',
         ballInHand: true,
-        kitchenOnly: !ruleSet.ballInHandAnywhere,
+        kitchenOnly: false,
         nextPlayer: opponent,
         continueTurn: false,
         assignedGroups: groups,
@@ -547,9 +547,7 @@ export function evaluateEightBallTurn(ctx: TurnContext): TurnOutcome {
         rackOver: false,
         rackWinner: null,
         winReason: null,
-        statusMessage: ruleSet.ballInHandAnywhere
-          ? 'Foul on break · Ball in hand anywhere'
-          : 'Foul on break · Place behind head string',
+        statusMessage: 'Foul on break · Ball in hand anywhere',
         nextOrderedIndex: orderedIndex,
         bankDoneAfterShot,
         comboDoneAfterShot,
@@ -741,14 +739,11 @@ export function evaluateEightBallTurn(ctx: TurnContext): TurnOutcome {
       };
     }
 
-    const kitchenOnly = !ruleSet.ballInHandAnywhere && primitives.scratch;
-    // In L1/L2, non-scratch fouls still grant ball-in-hand behind head string unless L3+ anywhere
-    const giveBih = ruleSet.ballInHandAnywhere || primitives.scratch || ruleSet.level >= 2;
     return {
       foul: true,
       foulReason,
-      ballInHand: giveBih,
-      kitchenOnly: !ruleSet.ballInHandAnywhere,
+      ballInHand: true,
+      kitchenOnly: false,
       nextPlayer: opponent,
       continueTurn: false,
       assignedGroups: groups,
@@ -756,9 +751,9 @@ export function evaluateEightBallTurn(ctx: TurnContext): TurnOutcome {
       rackOver: false,
       rackWinner: null,
       winReason: null,
-      statusMessage: `${foulReason} · ${
-        !ruleSet.ballInHandAnywhere ? 'Behind line' : 'Ball in hand'
-      }${ruleSet.threeFoulsLoss && nextConsec[currentPlayer] === 2 ? ' (2 fouls!)' : ''}`,
+      statusMessage: `${foulReason} · Ball in hand${
+        ruleSet.threeFoulsLoss && nextConsec[currentPlayer] === 2 ? ' (2 fouls!)' : ''
+      }`,
       nextOrderedIndex: orderedIndex,
       bankDoneAfterShot,
       comboDoneAfterShot,
