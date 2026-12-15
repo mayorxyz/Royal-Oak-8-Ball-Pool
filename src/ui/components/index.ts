@@ -16,3 +16,10 @@ export { useSwipeGuard } from './useSwipeGuard';
 export { LobbyBackdrop } from './LobbyBackdrop';
 export { LobbyTopBar } from './LobbyTopBar';
 export { LobbyBackButton, LobbyBadge, LobbyProgressBar } from './LobbyPrimitives';
+export {
+  FullTableCardCanvas,
+  ResponsiveFullTableFrame,
+  TABLE_ASPECT,
+  getTableCardGeometry,
+} from './FullTableCardCanvas';
+

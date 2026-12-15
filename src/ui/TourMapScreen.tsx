@@ -1,4 +1,4 @@
-import React, { useEffect, useMemo, useRef, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Coins, Lock, Star } from 'lucide-react';
 import { soundEngine } from '../audio/soundEngine';
 import { wallet } from '../economy/wallet';
@@ -32,6 +32,7 @@ export const TourMapScreen: React.FC = () => {
   const [selectedStageId, setSelectedStageId] = useState<string>(currentStage.id);
   const [pendingRuleModalStage, setPendingRuleModalStage] = useState<StageDef | null>(null);
   const worldCardRefs = useRef<Record<number, HTMLButtonElement | null>>({});
+  const worldScrollerRef = useRef<HTMLDivElement>(null);
   const worldStripSwipeGuard = useSwipeGuard();
 
   const [shortLandscape, setShortLandscape] = useState(false);
@@ -39,6 +40,12 @@ export const TourMapScreen: React.FC = () => {
 
   const [isMobileFlow, setIsMobileFlow] = useState(false);
   const [mobileStep, setMobileStep] = useState<'worlds' | 'matches' | 'details'>('worlds');
+  const [worldOffsets, setWorldOffsets] = useState<number[]>([]);
+  const [centeredWorldIdx, setCenteredWorldIdx] = useState<number>(Math.max(0, currentStage.world - 1));
+  const [worldCardBox, setWorldCardBox] = useState<{ width: number; height: number }>({
+    width: 300,
+    height: 280,
+  });
 
   useEffect(() => {
     const mq = window.matchMedia('(max-width: 900px), (orientation: portrait)');
@@ -58,6 +65,75 @@ export const TourMapScreen: React.FC = () => {
     mq.addEventListener('change', sync);
     return () => mq.removeEventListener('change', sync);
   }, []);
+
+  const updateWorld3DTransforms = useCallback(() => {
+    const scroller = worldScrollerRef.current;
+    if (!scroller) return;
+
+    const scrollerRect = scroller.getBoundingClientRect();
+    const scrollerCenter = scrollerRect.left + scrollerRect.width / 2;
+
+    let closestIdx = 0;
+    let minAbsDist = Infinity;
+
+    const offsets = mode.worlds.map((w, idx) => {
+      const cardEl = worldCardRefs.current[w.world];
+      if (!cardEl) return 0;
+      const rect = cardEl.getBoundingClientRect();
+      const cardCenter = rect.left + rect.width / 2;
+      const step = Math.max(rect.width + 10, 1);
+      const normalized = (cardCenter - scrollerCenter) / step;
+
+      const absDist = Math.abs(normalized);
+      if (absDist < minAbsDist) {
+        minAbsDist = absDist;
+        closestIdx = idx;
+      }
+      return normalized;
+    });
+
+    setWorldOffsets(offsets);
+    setCenteredWorldIdx(closestIdx);
+  }, [mode.worlds]);
+
+  useEffect(() => {
+    if (!isMobileFlow || mobileStep !== 'worlds') return;
+    const scroller = worldScrollerRef.current;
+    if (!scroller) return;
+
+    const measure = () => {
+      const rect = scroller.getBoundingClientRect();
+      if (rect.width <= 0 || rect.height <= 0) return;
+
+      const isPortrait = rect.height > rect.width * 1.02;
+      let width: number;
+      let height: number;
+
+      if (isPortrait) {
+        width = Math.min(rect.width - 28, Math.max(260, rect.width * 0.84), 390);
+        height = Math.min(rect.height * 0.9, Math.max(width * 1.36, 360), 440);
+      } else {
+        height = Math.min(rect.height * 0.94, 420);
+        const targetWidth = Math.max(height * 1.24, 280);
+        width = Math.min(rect.width - 36, Math.max(rect.width * 0.64, 260), targetWidth, 420);
+      }
+
+      setWorldCardBox({
+        width: Math.max(180, Math.round(width)),
+        height: Math.max(150, Math.round(height)),
+      });
+      window.requestAnimationFrame(updateWorld3DTransforms);
+    };
+
+    const observer = new ResizeObserver(measure);
+    observer.observe(scroller);
+    measure();
+    window.addEventListener('resize', measure);
+    return () => {
+      observer.disconnect();
+      window.removeEventListener('resize', measure);
+    };
+  }, [isMobileFlow, mobileStep, updateWorld3DTransforms]);
 
   useEffect(() => {
     const el = worldCardRefs.current[selectedWorldNum];
@@ -93,8 +169,17 @@ export const TourMapScreen: React.FC = () => {
       nextMode.stages.find((s) => !nextProg[s.id]?.completed) ??
       nextMode.stages[nextMode.stages.length - 1];
     setSelectedWorldNum(nextCurrent.world);
+    setCenteredWorldIdx(Math.max(0, nextCurrent.world - 1));
     setSelectedStageId(nextCurrent.id);
     setMobileStep('worlds');
+  };
+
+  const scrollWorldToCenter = (worldNum: number) => {
+    const el = worldCardRefs.current[worldNum];
+    if (el) {
+      el.scrollIntoView({ behavior: 'smooth', inline: 'center', block: 'nearest' });
+    }
+    setSelectedWorldNum(worldNum);
   };
 
   const handleSelectWorld = (worldNum: number) => {
@@ -137,7 +222,7 @@ export const TourMapScreen: React.FC = () => {
       ? selectedStage.title
       : mobileStep === 'matches'
       ? selectedWorld.name
-      : 'Tour Circuit'
+      : 'Tour'
     : 'Tour Circuit';
 
   return (
@@ -154,7 +239,7 @@ export const TourMapScreen: React.FC = () => {
               }
         }
         rightContent={
-          <div className="flex items-center gap-1 sm:gap-1.5">
+          <div className="flex items-center gap-1.5 sm:gap-2">
             {/* Ruleset Switcher */}
             <div className="flex items-center gap-0.5 p-0.5 sm:p-1 rounded-full bg-white border border-[#E2E2E7]">
               {(['eightBall', 'nineBall'] as TourId[]).map((tid) => {
@@ -165,7 +250,7 @@ export const TourMapScreen: React.FC = () => {
                     key={tid}
                     type="button"
                     onClick={() => handleTourSwitch(tid)}
-                    className={`hit-expand min-h-[34px] px-2.5 sm:px-3 rounded-full text-[11px] sm:text-[12px] font-bold inline-flex items-center gap-1 cursor-pointer transition-colors whitespace-nowrap ${
+                    className={`hit-expand min-h-[34px] px-2.5 sm:px-3 rounded-full text-[12px] font-bold inline-flex items-center gap-1 cursor-pointer transition-colors whitespace-nowrap ${
                       active
                         ? 'bg-[#111111] text-white'
                         : 'text-[#6E6E74] hover:text-[#111111]'
@@ -180,10 +265,10 @@ export const TourMapScreen: React.FC = () => {
 
             <Chip
               variant="neutral"
-              className="py-1 px-2 sm:py-1.5 sm:px-2.5 rounded-full bg-white border border-[#E2E2E7] text-[#111111]"
+              className="hidden min-[420px]:inline-flex py-1 px-2 sm:py-1.5 sm:px-2.5 rounded-full bg-white border border-[#E2E2E7] text-[#111111]"
             >
               <Star className="w-3.5 h-3.5 text-[#F05A1A] fill-[#F05A1A]" strokeWidth={1.85} />
-              <span className="font-num font-bold text-[11px] sm:text-[12px]">
+              <span className="font-num font-bold text-[12px]">
                 {totalStars}
                 <span className="hidden sm:inline text-[#78787E]">/300</span>
               </span>
@@ -193,35 +278,94 @@ export const TourMapScreen: React.FC = () => {
               className="py-1 px-2 sm:py-1.5 sm:px-2.5 rounded-full bg-white border border-[#E2E2E7] text-[#111111]"
             >
               <Coins className="w-3.5 h-3.5 text-[#F05A1A]" strokeWidth={1.85} />
-              <span className="font-num font-bold text-[11px] sm:text-[12px]">{prog.coins}</span>
+              <span className="font-num font-bold text-[12px]">{prog.coins}</span>
             </Chip>
           </div>
         }
       />
 
       {isMobileFlow ? (
-        <div className="flex-1 min-h-0 flex flex-col gap-1.5">
+        <div className="flex-1 min-h-0 flex flex-col gap-1.5 overflow-hidden">
           {mobileStep === 'worlds' && (
-            <div className="flex-1 min-h-0 flex items-center overflow-x-auto no-scrollbar snap-x snap-mandatory gap-2 px-1 py-1">
-              {mode.worlds.map((w) => (
-                <WorldCard
-                  key={w.world}
-                  world={w}
-                  stars={prog.getWorldStars(tourId, w.world)}
-                  clearedCount={prog.getWorldClearCount(tourId, w.world)}
-                  unlockStatus={prog.getWorldUnlockStatus(tourId, w.world)}
-                  selected={selectedWorld.world === w.world}
-                  onSelect={() => handleSelectWorld(w.world)}
-                  cardRef={(el) => {
-                    worldCardRefs.current[w.world] = el;
+            <>
+              <div
+                className="relative flex-1 min-h-0 w-full flex items-center"
+                style={{ perspective: '1100px' }}
+              >
+                <div
+                  ref={worldScrollerRef}
+                  onScroll={updateWorld3DTransforms}
+                  {...worldStripSwipeGuard}
+                  style={{
+                    transformStyle: 'preserve-3d',
+                    paddingInline: `max(12px, calc(50% - ${worldCardBox.width / 2}px))`,
                   }}
-                />
-              ))}
-            </div>
+                  className="w-full h-full flex items-center gap-2.5 sm:gap-3.5 overflow-x-auto overflow-y-hidden snap-x snap-mandatory no-scrollbar py-1"
+                >
+                  {mode.worlds.map((w, idx) => {
+                    const offset = worldOffsets[idx] ?? idx - centeredWorldIdx;
+                    const absOffset = Math.min(Math.abs(offset), 2.5);
+                    const isCentered = idx === centeredWorldIdx && absOffset < 0.45;
+                    const scale = Math.max(0.84, 1 - absOffset * 0.12);
+                    const rotateY = Math.max(-20, Math.min(20, -offset * 14));
+                    const translateZ = -absOffset * 90;
+                    const translateY = absOffset * 4;
+                    const brightness = Math.max(0.68, 1 - absOffset * 0.18);
+
+                    return (
+                      <WorldCard
+                        key={w.world}
+                        showcase
+                        world={w}
+                        stars={prog.getWorldStars(tourId, w.world)}
+                        clearedCount={prog.getWorldClearCount(tourId, w.world)}
+                        unlockStatus={prog.getWorldUnlockStatus(tourId, w.world)}
+                        selected={isCentered}
+                        onSelect={() => {
+                          if (!isCentered) {
+                            soundEngine.playUiTap();
+                            scrollWorldToCenter(w.world);
+                          } else {
+                            handleSelectWorld(w.world);
+                          }
+                        }}
+                        cardRef={(el) => {
+                          worldCardRefs.current[w.world] = el;
+                        }}
+                        cardStyle={{
+                          width: `${worldCardBox.width}px`,
+                          height: `${worldCardBox.height}px`,
+                          transform: `perspective(1100px) translate3d(0, ${translateY}px, ${translateZ}px) rotateY(${rotateY}deg) scale(${scale})`,
+                          filter: `brightness(${brightness})`,
+                          zIndex: Math.round(20 - absOffset * 5),
+                        }}
+                      />
+                    );
+                  })}
+                </div>
+              </div>
+
+              <div
+                aria-hidden="true"
+                className="shrink-0 flex items-center justify-center gap-1.5 py-0.5 pointer-events-none"
+              >
+                {mode.worlds.map((w, idx) => (
+                  <span
+                    key={w.world}
+                    className={`h-1.5 rounded-full transition-all duration-200 ${
+                      idx === centeredWorldIdx
+                        ? 'w-5 bg-[#111111]/80'
+                        : 'w-1.5 bg-[#111111]/25'
+                    }`}
+                  />
+                ))}
+              </div>
+            </>
           )}
 
           {mobileStep === 'matches' && (
             <WorldStagePath
+              fullHeight
               world={selectedWorld}
               stages={worldStages}
               tourProgress={tourProgress}

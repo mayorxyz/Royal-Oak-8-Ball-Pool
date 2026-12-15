@@ -1,5 +1,5 @@
-import React, { useMemo, useState } from 'react';
-import { Coins, Crown, Lock, Play, Trophy } from 'lucide-react';
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { ChevronLeft, ChevronRight, Coins, Crown, Lock, Play, Trophy } from 'lucide-react';
 import { soundEngine } from '../audio/soundEngine';
 import {
   TOURNAMENTS,
@@ -13,7 +13,17 @@ import {
 } from '../modes/tournaments';
 import { useGameStore } from '../store/useGameStore';
 import { useProgressionStore } from '../store/useProgressionStore';
-import { Chip, Modal, NavRail, TopBar } from './components';
+import {
+  Chip,
+  FullTableCardCanvas,
+  Modal,
+  NavRail,
+  ResponsiveFullTableFrame,
+  TABLE_ASPECT,
+  TopBar,
+  getTableCardGeometry,
+  useSwipeGuard,
+} from './components';
 import { TournamentTrophySvg } from './components/TournamentTrophySvg';
 
 type TournamentTab = 'circuit' | 'bracket' | 'cabinet';
@@ -33,9 +43,7 @@ const formatLabel = (f: TournamentDef['gameFormat']) =>
 
 const BALL_COLORS = ['#F7C600', '#1F5FD6', '#E0342B', '#6B2FA0', '#F26B1D', '#12894A', '#8E1F2F', '#111111'];
 
-/* ---------- Table building blocks ---------- */
-
-const Ball: React.FC<{ n: number; size?: number }> = ({ n, size = 30 }) => (
+const Ball: React.FC<{ n: number; size?: number }> = ({ n, size = 28 }) => (
   <span
     className="shrink-0 rounded-full flex items-center justify-center shadow-[0_3px_5px_rgba(0,0,0,0.45)]"
     style={{
@@ -48,66 +56,16 @@ const Ball: React.FC<{ n: number; size?: number }> = ({ n, size = 30 }) => (
   >
     <span
       className="rounded-full bg-white text-[#111111] font-num font-black flex items-center justify-center leading-none"
-      style={{ width: size * 0.55, height: size * 0.55, fontSize: size * 0.36 }}
+      style={{ width: size * 0.55, height: size * 0.55, fontSize: Math.max(10, Math.round(size * 0.38)) }}
     >
       {n}
     </span>
   </span>
 );
 
-const POCKETS = [
-  'top-[3px] left-[3px]',
-  'top-[1px] left-1/2 -translate-x-1/2',
-  'top-[3px] right-[3px]',
-  'bottom-[3px] left-[3px]',
-  'bottom-[1px] left-1/2 -translate-x-1/2',
-  'bottom-[3px] right-[3px]',
-];
-
-const PoolTable: React.FC<{
-  felt: string;
-  dimmed?: boolean;
-  className?: string;
-  children: React.ReactNode;
-}> = ({ felt, dimmed, className = '', children }) => (
-  <div
-    className={`relative rounded-[26px] p-[15px] shadow-[0_8px_0_#2A1308,0_14px_22px_rgba(17,17,17,0.22)] ${className}`}
-    style={{
-      background: 'linear-gradient(160deg, #A8622F 0%, #6E3617 45%, #8A4A22 100%)',
-      filter: dimmed ? 'saturate(0.35) brightness(0.82)' : undefined,
-    }}
-  >
-    {/* Rail sights */}
-    {['left-[25%]', 'left-[75%]'].map((x) => (
-      <React.Fragment key={x}>
-        <i className={`absolute top-[5px] ${x} w-[5px] h-[5px] rotate-45 bg-[#F4E3BD]`} />
-        <i className={`absolute bottom-[5px] ${x} w-[5px] h-[5px] rotate-45 bg-[#F4E3BD]`} />
-      </React.Fragment>
-    ))}
-    {/* Cushion and felt */}
-    <div
-      className="relative h-full rounded-[13px] border-[5px] border-black/25 overflow-hidden text-white"
-      style={{
-        backgroundColor: felt,
-        backgroundImage:
-          'radial-gradient(ellipse at 50% 30%, rgba(255,255,255,0.18), transparent 60%), linear-gradient(rgba(0,0,0,0.12), rgba(0,0,0,0.38))',
-        textShadow: '0 1px 2px rgba(0,0,0,0.65)',
-      }}
-    >
-      {children}
-    </div>
-    {POCKETS.map((pos) => (
-      <span
-        key={pos}
-        className={`absolute ${pos} w-[21px] h-[21px] rounded-full bg-[#070707] border-2 border-[#C9A15A]`}
-      />
-    ))}
-  </div>
-);
-
 const ArcadeButton: React.FC<{
   tone?: 'go' | 'gold' | 'plain';
-  onClick: () => void;
+  onClick: (e?: React.MouseEvent) => void;
   className?: string;
   children: React.ReactNode;
 }> = ({ tone = 'go', onClick, className = '', children }) => {
@@ -119,11 +77,11 @@ const ArcadeButton: React.FC<{
   return (
     <button
       type="button"
-      onClick={() => {
+      onClick={(e) => {
         soundEngine.playUiTap();
-        onClick();
+        onClick(e);
       }}
-      className={`min-h-[42px] h-short:min-h-[34px] px-4 rounded-[14px] flex items-center justify-center gap-1.5 text-[13px] font-black uppercase cursor-pointer transition-transform active:translate-y-[3px] active:shadow-none ${tones[tone]} ${className}`}
+      className={`hit-expand min-h-[38px] sm:min-h-[44px] px-4 rounded-[12px] flex items-center justify-center gap-1.5 text-[12px] sm:text-[13px] font-black uppercase cursor-pointer transition-transform active:translate-y-[3px] active:shadow-none ${tones[tone]} ${className}`}
       style={{ textShadow: 'none' }}
     >
       {children}
@@ -143,6 +101,19 @@ export const TournamentsScreen: React.FC = () => {
   const [confirmTourn, setConfirmTourn] = useState<TournamentDef | null>(null);
   const [confirmAbandonOpen, setConfirmAbandonOpen] = useState(false);
 
+  const swipeGuard = useSwipeGuard();
+  const scrollerRef = useRef<HTMLDivElement>(null);
+  const cardRefs = useRef<Array<HTMLDivElement | null>>([]);
+
+  const [selectedIdx, setSelectedIdx] = useState<number>(0);
+  const [cardOffsets, setCardOffsets] = useState<number[]>([]);
+  const [cardBox, setCardBox] = useState<{ width: number; height: number; vertical: boolean }>({
+    width: 460,
+    height: 253,
+    vertical: false,
+  });
+  const [scrollerWidth, setScrollerWidth] = useState<number>(640);
+
   const userMatch = useMemo(() => (bracket ? getUserCurrentMatch(bracket) : null), [bracket]);
   const opponent = useMemo(() => (bracket ? getUserCurrentOpponent(bracket) : null), [bracket]);
 
@@ -161,11 +132,114 @@ export const TournamentsScreen: React.FC = () => {
     { id: 'cabinet', label: `Trophies ${prog.tournaments.trophies.length}/${TOURNAMENTS.length}` },
   ];
 
+  const sidePadding = Math.max(12, Math.round(scrollerWidth / 2 - cardBox.width / 2));
+
+  const update3DTransforms = useCallback(() => {
+    const scroller = scrollerRef.current;
+    if (!scroller) return;
+
+    const scrollerRect = scroller.getBoundingClientRect();
+    const scrollerCenter = scrollerRect.left + scrollerRect.width / 2;
+
+    let closestIdx = 0;
+    let minAbsDist = Infinity;
+
+    const offsets = cardRefs.current.map((cardEl, idx) => {
+      if (!cardEl) return 0;
+      const rect = cardEl.getBoundingClientRect();
+      const cardCenter = rect.left + rect.width / 2;
+      const step = Math.max(rect.width + 12, 1);
+      const normalized = (cardCenter - scrollerCenter) / step;
+
+      const absDist = Math.abs(normalized);
+      if (absDist < minAbsDist) {
+        minAbsDist = absDist;
+        closestIdx = idx;
+      }
+      return normalized;
+    });
+
+    setCardOffsets(offsets);
+    setSelectedIdx(closestIdx);
+  }, []);
+
+  useEffect(() => {
+    if (tab !== 'circuit') return;
+    const scroller = scrollerRef.current;
+    if (!scroller) return;
+
+    const measure = () => {
+      const rect = scroller.getBoundingClientRect();
+      if (rect.width <= 0 || rect.height <= 0) return;
+
+      setScrollerWidth(rect.width);
+      const isPortrait = rect.height > rect.width * 1.02;
+      let width: number;
+      let height: number;
+
+      if (isPortrait) {
+        const maxW = Math.min(rect.width - 32, 330);
+        const maxH = Math.min(rect.height * 0.92, 480);
+        height = Math.min(maxH, Math.round(maxW * TABLE_ASPECT));
+        width = Math.round(height / TABLE_ASPECT);
+        if (width > maxW) {
+          width = maxW;
+          height = Math.round(width * TABLE_ASPECT);
+        }
+      } else {
+        const maxH = Math.min(rect.height * 0.94, 400);
+        const maxW = Math.min(rect.width - 40, 720);
+        width = Math.min(maxW, Math.round(maxH * TABLE_ASPECT));
+        height = Math.round(width / TABLE_ASPECT);
+      }
+
+      setCardBox({
+        width: Math.max(180, Math.round(width)),
+        height: Math.max(150, Math.round(height)),
+        vertical: isPortrait,
+      });
+      window.requestAnimationFrame(update3DTransforms);
+    };
+
+    const observer = new ResizeObserver(measure);
+    observer.observe(scroller);
+    measure();
+    window.addEventListener('resize', measure);
+    return () => {
+      observer.disconnect();
+      window.removeEventListener('resize', measure);
+    };
+  }, [tab, update3DTransforms]);
+
+  const scrollToIndex = (index: number) => {
+    const clamped = Math.max(0, Math.min(TOURNAMENTS.length - 1, index));
+    const cardEl = cardRefs.current[clamped];
+    if (cardEl) {
+      cardEl.scrollIntoView({
+        behavior: 'smooth',
+        inline: 'center',
+        block: 'nearest',
+      });
+    }
+    setSelectedIdx(clamped);
+  };
+
+  const stepTournament = (dir: -1 | 1) => {
+    soundEngine.playUiTap();
+    scrollToIndex(selectedIdx + dir);
+  };
+
+  const { cornerRadius, feltPadX, feltPadY } = getTableCardGeometry(
+    cardBox.width,
+    cardBox.height,
+    cardBox.vertical
+  );
+
   return (
-    <div className="h-dvh w-dvw bg-[#EFEFF2] text-[#111111] flex portrait:flex-col-reverse landscape:flex-row safe-area-landscape gap-2 overflow-hidden">
+    <div className="h-dvh w-dvw bg-[#EFEFF2] text-[#111111] flex portrait:flex-col-reverse landscape:flex-row safe-area-landscape gap-1.5 sm:gap-2 overflow-hidden">
       <NavRail activeTab="play" />
 
-      <div className="flex-1 min-w-0 min-h-0 flex flex-col gap-2 overflow-hidden">
+      <div className="flex-1 min-w-0 min-h-0 flex flex-col gap-1.5 sm:gap-2 overflow-hidden">
         <TopBar
           title="Tournaments"
           leftMode="back"
@@ -176,7 +250,7 @@ export const TournamentsScreen: React.FC = () => {
           rightContent={
             <Chip
               variant="neutral"
-              className="py-1.5 px-3 rounded-full bg-white border border-[#E2E2E7] text-[#111111]"
+              className="py-1 sm:py-1.5 px-2.5 sm:px-3 rounded-full bg-white border border-[#E2E2E7] text-[#111111]"
             >
               <Coins className="w-3.5 h-3.5 text-[#F05A1A]" strokeWidth={2.2} />
               <span className="font-num font-bold text-[12px]">{prog.coins.toLocaleString()}</span>
@@ -184,7 +258,7 @@ export const TournamentsScreen: React.FC = () => {
           }
         />
 
-        <div className="shrink-0 flex justify-center gap-2 pb-1">
+        <div className="shrink-0 flex justify-center gap-2 pb-0.5">
           {tabs.map((item) => (
             <button
               key={item.id}
@@ -193,7 +267,7 @@ export const TournamentsScreen: React.FC = () => {
                 soundEngine.playUiTap();
                 setTab(item.id);
               }}
-              className={`hit-expand min-h-[32px] px-3.5 rounded-full text-[12px] font-bold uppercase whitespace-nowrap cursor-pointer transition-colors ${
+              className={`hit-expand min-h-[34px] px-3.5 rounded-full text-[12px] font-bold uppercase whitespace-nowrap cursor-pointer transition-colors ${
                 tab === item.id
                   ? 'bg-[#111111] text-white'
                   : 'bg-white text-[#6E6E74] border border-[#E2E2E7] hover:text-[#111111]'
@@ -204,109 +278,269 @@ export const TournamentsScreen: React.FC = () => {
           ))}
         </div>
 
-        {/* TABLES */}
+        {/* TABLES — Real Pool Table Skin Cards */}
         {tab === 'circuit' && (
-          <div className="flex-1 min-h-0 flex items-stretch gap-4 overflow-x-auto overflow-y-hidden snap-x snap-mandatory no-scrollbar px-1 pt-1 pb-3">
-            {TOURNAMENTS.map((tourn) => {
-              const unlocked = prog.isTournamentUnlocked(tourn.id);
-              const wins = prog.tournaments.winsByTournamentId[tourn.id] ?? 0;
-              const live = bracket?.status === 'active';
-              const isLiveHere = live && bracket?.tournamentId === tourn.id;
-              const prev = TOURNAMENTS.find((t) => t.index === tourn.index - 1);
+          <>
+            <div
+              className="relative flex-1 min-h-0 w-full rounded-[22px] bg-gradient-to-b from-white/85 to-[#E6E6EB]/85 border border-[#DFDFE5] shadow-[inset_0_1px_0_rgba(255,255,255,0.9)] flex items-center overflow-hidden"
+              style={{ perspective: '1100px' }}
+            >
+              <div
+                aria-hidden="true"
+                className="pointer-events-none absolute left-1/2 top-1/2 -translate-x-1/2 -translate-y-1/2 w-80 h-44 rounded-full bg-white/80 blur-2xl"
+              />
 
-              return (
-                <PoolTable
-                  key={tourn.id}
-                  felt={tourn.theme.tableSkin.feltPrimary}
-                  dimmed={!unlocked}
-                  className="snap-center shrink-0 w-[clamp(280px,84dvw,370px)] h-full max-h-[420px]"
-                >
-                  <div className="h-full flex flex-col justify-between gap-2 h-short:gap-1 p-3 h-short:p-2 overflow-y-auto no-scrollbar">
-                    <div className="flex items-start gap-2">
-                      <Ball n={tourn.index} />
-                      <div className="min-w-0 flex-1">
-                        <h3 className="text-[18px] h-short:text-[14px] font-black italic uppercase leading-tight">
-                          {tourn.name}
-                        </h3>
-                        <div className="text-[12px] font-bold text-[#FFD23F]">{tourn.theme.city}</div>
-                        <div className="text-[11px] text-white/80 truncate h-short:hidden">
-                          {tourn.theme.venueTagline}
+              <div
+                ref={scrollerRef}
+                onScroll={update3DTransforms}
+                {...swipeGuard}
+                style={{
+                  transformStyle: 'preserve-3d',
+                  paddingInline: `${sidePadding}px`,
+                }}
+                className="w-full h-full flex items-center gap-3 sm:gap-4 overflow-x-auto overflow-y-hidden snap-x snap-mandatory no-scrollbar py-1"
+              >
+                {TOURNAMENTS.map((tourn, idx) => {
+                  const unlocked = prog.isTournamentUnlocked(tourn.id);
+                  const wins = prog.tournaments.winsByTournamentId[tourn.id] ?? 0;
+                  const live = bracket?.status === 'active';
+                  const isLiveHere = live && bracket?.tournamentId === tourn.id;
+                  const prev = TOURNAMENTS.find((t) => t.index === tourn.index - 1);
+
+                  const offset = cardOffsets[idx] ?? idx;
+                  const absOffset = Math.min(Math.abs(offset), 2.5);
+                  const isSelected = idx === selectedIdx && absOffset < 0.45;
+
+                  const scale = Math.max(0.84, 1 - absOffset * 0.12);
+                  const rotateY = Math.max(-20, Math.min(20, -offset * 14));
+                  const translateZ = -absOffset * 80;
+                  const translateY = absOffset * 4;
+                  const opacity = Math.max(0.72, 1 - absOffset * 0.16);
+
+                  const handleCardClick = () => {
+                    soundEngine.playUiTap();
+                    if (!isSelected) {
+                      scrollToIndex(idx);
+                      return;
+                    }
+                    if (!unlocked) return;
+                    if (live) {
+                      setTab('bracket');
+                    } else {
+                      setConfirmTourn(tourn);
+                    }
+                  };
+
+                  return (
+                    <div
+                      key={tourn.id}
+                      ref={(el) => {
+                        cardRefs.current[idx] = el;
+                      }}
+                      role="button"
+                      tabIndex={0}
+                      onClick={handleCardClick}
+                      onKeyDown={(e) => {
+                        if (e.key === 'Enter' || e.key === ' ') {
+                          e.preventDefault();
+                          handleCardClick();
+                        }
+                      }}
+                      style={{
+                        width: `${cardBox.width}px`,
+                        height: `${cardBox.height}px`,
+                        borderRadius: `${cornerRadius}px`,
+                        transform: `perspective(1100px) translate3d(0, ${translateY}px, ${translateZ}px) rotateY(${rotateY}deg) scale(${scale})`,
+                        opacity,
+                        zIndex: Math.round(20 - absOffset * 5),
+                        boxShadow: isSelected
+                          ? '0 0 0 2.5px #F05A1A, 0 20px 38px -10px rgba(0, 0, 0, 0.48)'
+                          : '0 12px 24px -8px rgba(0, 0, 0, 0.34)',
+                      }}
+                      className={`group relative shrink-0 snap-center transition-[box-shadow,transform] duration-200 will-change-transform select-none ${
+                        unlocked ? 'cursor-pointer' : 'cursor-not-allowed'
+                      }`}
+                    >
+                      {/* Actual Tournament Pool Table Skin */}
+                      <FullTableCardCanvas
+                        skin={tourn.theme.tableSkin}
+                        width={cardBox.width}
+                        height={cardBox.height}
+                        vertical={cardBox.vertical}
+                        dimmed={!unlocked}
+                      />
+
+                      {/* Tournament Details Inside Baize Felt (Rails & Pockets Uncovered) */}
+                      <div
+                        style={{
+                          top: `${feltPadY}px`,
+                          bottom: `${feltPadY}px`,
+                          left: `${feltPadX}px`,
+                          right: `${feltPadX}px`,
+                        }}
+                        className="absolute flex flex-col justify-between p-2 sm:p-3.5 text-white rounded-[8px] overflow-hidden"
+                      >
+                        <div
+                          aria-hidden="true"
+                          className="pointer-events-none absolute inset-0 bg-gradient-to-b from-black/48 via-black/18 to-black/58"
+                        />
+
+                        {/* Header row */}
+                        <div className="relative z-10 flex items-start gap-2">
+                          <Ball n={tourn.index} size={cardBox.vertical ? 28 : 24} />
+                          <div className="min-w-0 flex-1">
+                            <h3 className="text-[clamp(14px,2.8dvw,19px)] font-black italic uppercase leading-tight drop-shadow-[0_1px_4px_rgba(0,0,0,0.85)] truncate">
+                              {tourn.name}
+                            </h3>
+                            <div className="text-[12px] font-bold text-[#FFD23F] leading-tight drop-shadow-[0_1px_3px_rgba(0,0,0,0.85)] truncate">
+                              {tourn.theme.city}
+                            </div>
+                            <div className="hidden sm:block text-[11px] text-white/85 truncate">
+                              {tourn.theme.venueTagline}
+                            </div>
+                          </div>
+                          <TournamentTrophySvg
+                            motif={tourn.theme.trophyPalette.motif}
+                            primary={tourn.theme.trophyPalette.primary}
+                            secondary={tourn.theme.trophyPalette.secondary}
+                            size={cardBox.vertical ? 46 : 36}
+                            className="shrink-0"
+                            locked={!unlocked && wins === 0}
+                          />
+                        </div>
+
+                        {/* Center prize & rules */}
+                        <div className="relative z-10 my-auto text-center px-1">
+                          <div className="hidden sm:block text-[11px] font-bold uppercase tracking-wider text-white/85 drop-shadow">
+                            Winner takes
+                          </div>
+                          <div className="font-num font-black text-[clamp(22px,4.5dvw,34px)] leading-none text-[#FFD23F] drop-shadow-[0_2px_6px_rgba(0,0,0,0.85)]">
+                            {tourn.winnerPrize.toLocaleString()}
+                          </div>
+                          <div className="mt-1 text-[12px] font-bold drop-shadow">
+                            {tourn.playerCount} players · {formatLabel(tourn.gameFormat)}
+                          </div>
+                          <div className="text-[12px] text-white/90 truncate drop-shadow">
+                            {tourn.twist.summaryLabel}
+                          </div>
+                          <div className="hidden sm:block text-[11px] text-white/80 truncate">
+                            {tourn.theme.tableSkin.name}
+                            {wins > 0 ? `, won ${wins}x` : ''}
+                          </div>
+                        </div>
+
+                        {/* Bottom action */}
+                        <div className="relative z-10">
+                          {!unlocked ? (
+                            <div className="min-h-[38px] sm:min-h-[42px] rounded-[12px] bg-black/65 border border-white/15 px-3 flex items-center justify-center gap-1.5 text-[12px] font-bold text-center">
+                              <Lock className="w-4 h-4 shrink-0 text-amber-300" />
+                              <span className="truncate">
+                                Win {prev ? prev.name : 'the previous cup'} to unlock
+                              </span>
+                            </div>
+                          ) : isLiveHere ? (
+                            <ArcadeButton
+                              tone="gold"
+                              className="w-full"
+                              onClick={(e) => {
+                                e?.stopPropagation();
+                                setTab('bracket');
+                              }}
+                            >
+                              <Play className="w-4 h-4" fill="currentColor" /> Resume
+                            </ArcadeButton>
+                          ) : live ? (
+                            <ArcadeButton
+                              tone="plain"
+                              className="w-full"
+                              onClick={(e) => {
+                                e?.stopPropagation();
+                                setTab('bracket');
+                              }}
+                            >
+                              Finish your draw first
+                            </ArcadeButton>
+                          ) : (
+                            <ArcadeButton
+                              tone={prog.coins >= tourn.entryFee ? 'go' : 'plain'}
+                              className="w-full"
+                              onClick={(e) => {
+                                e?.stopPropagation();
+                                setConfirmTourn(tourn);
+                              }}
+                            >
+                              {prog.coins >= tourn.entryFee ? 'Enter for' : 'You need'}{' '}
+                              {tourn.entryFee.toLocaleString()}
+                            </ArcadeButton>
+                          )}
                         </div>
                       </div>
-                      <TournamentTrophySvg
-                        motif={tourn.theme.trophyPalette.motif}
-                        primary={tourn.theme.trophyPalette.primary}
-                        secondary={tourn.theme.trophyPalette.secondary}
-                        size={52}
-                        className="shrink-0 h-short:w-8 h-short:h-8"
-                        locked={!unlocked && wins === 0}
-                      />
                     </div>
+                  );
+                })}
+              </div>
 
-                    <div className="text-center">
-                      <div className="text-[11px] font-bold uppercase h-short:hidden">Winner takes</div>
-                      <div className="font-num font-black text-[34px] h-short:text-[22px] leading-none text-[#FFD23F]">
-                        {tourn.winnerPrize.toLocaleString()}
-                      </div>
-                      <div className="mt-1 text-[12px] h-short:text-[11px] font-bold">
-                        {tourn.playerCount} players, {formatLabel(tourn.gameFormat)}
-                      </div>
-                      <div className="text-[12px] h-short:text-[11px] text-white/85">
-                        {tourn.twist.summaryLabel}
-                      </div>
-                      <div className="text-[11px] text-white/75 h-short:hidden">
-                        {tourn.theme.tableSkin.name}
-                        {wins > 0 ? `, won ${wins}x` : ''}
-                      </div>
-                    </div>
+              <button
+                type="button"
+                aria-label="Previous tournament"
+                disabled={selectedIdx === 0}
+                onClick={() => stepTournament(-1)}
+                className="hit-expand absolute left-2 top-1/2 -translate-y-1/2 z-30 w-9 h-9 sm:w-10 sm:h-10 rounded-full bg-white hover:bg-[#F7F7F9] border border-[#E2E2E7] text-[#111111] flex items-center justify-center cursor-pointer shadow-sm transition-colors disabled:opacity-25 disabled:cursor-default"
+              >
+                <ChevronLeft className="w-4 h-4" strokeWidth={2.4} />
+              </button>
+              <button
+                type="button"
+                aria-label="Next tournament"
+                disabled={selectedIdx === TOURNAMENTS.length - 1}
+                onClick={() => stepTournament(1)}
+                className="hit-expand absolute right-2 top-1/2 -translate-y-1/2 z-30 w-9 h-9 sm:w-10 sm:h-10 rounded-full bg-white hover:bg-[#F7F7F9] border border-[#E2E2E7] text-[#111111] flex items-center justify-center cursor-pointer shadow-sm transition-colors disabled:opacity-25 disabled:cursor-default"
+              >
+                <ChevronRight className="w-4 h-4" strokeWidth={2.4} />
+              </button>
+            </div>
 
-                    {!unlocked ? (
-                      <div className="min-h-[42px] h-short:min-h-[34px] rounded-[14px] bg-black/55 px-3 flex items-center justify-center gap-1.5 text-[12px] font-bold text-center">
-                        <Lock className="w-4 h-4 shrink-0" />
-                        Win {prev ? prev.name : 'the previous cup'} to unlock
-                      </div>
-                    ) : isLiveHere ? (
-                      <ArcadeButton tone="gold" onClick={() => setTab('bracket')}>
-                        <Play className="w-4 h-4" fill="currentColor" /> Resume
-                      </ArcadeButton>
-                    ) : live ? (
-                      <ArcadeButton tone="plain" onClick={() => setTab('bracket')}>
-                        Finish your draw first
-                      </ArcadeButton>
-                    ) : (
-                      <ArcadeButton
-                        tone={prog.coins >= tourn.entryFee ? 'go' : 'plain'}
-                        onClick={() => setConfirmTourn(tourn)}
-                      >
-                        {prog.coins >= tourn.entryFee ? 'Enter for' : 'You need'}{' '}
-                        {tourn.entryFee.toLocaleString()}
-                      </ArcadeButton>
-                    )}
-                  </div>
-                </PoolTable>
-              );
-            })}
-          </div>
+            {/* Position Indicator Dots */}
+            <div
+              aria-hidden="true"
+              className="shrink-0 flex items-center justify-center gap-1.5 py-0.5 pointer-events-none"
+            >
+              {TOURNAMENTS.map((tourn, idx) => (
+                <span
+                  key={tourn.id}
+                  className={`h-1.5 rounded-full transition-all duration-200 ${
+                    idx === selectedIdx
+                      ? 'w-5 bg-[#111111]/80'
+                      : 'w-1.5 bg-[#111111]/25'
+                  }`}
+                />
+              ))}
+            </div>
+          </>
         )}
 
         {/* BRACKET */}
         {tab === 'bracket' &&
           (!bracket || !activeTourn ? (
             <div className="flex-1 min-h-0 flex items-center justify-center p-3">
-              <PoolTable felt="#12704A" className="w-full max-w-md h-[240px] max-h-full">
-                <div className="h-full flex flex-col items-center justify-center gap-3 text-center p-4">
-                  <div className="flex gap-1">
-                    {[1, 2, 3].map((n) => (
-                      <Ball key={n} n={n} />
-                    ))}
+              <div className="w-full max-w-md">
+                <ResponsiveFullTableFrame skin={TOURNAMENTS[0].theme.tableSkin}>
+                  <div className="h-full flex flex-col items-center justify-center gap-2.5 text-center p-3">
+                    <div className="flex gap-1.5">
+                      {[1, 2, 3].map((n) => (
+                        <Ball key={n} n={n} size={26} />
+                      ))}
+                    </div>
+                    <h2 className="text-[17px] font-black italic uppercase drop-shadow">
+                      No game on yet
+                    </h2>
+                    <ArcadeButton onClick={() => setTab('circuit')}>Pick a table</ArcadeButton>
                   </div>
-                  <h2 className="text-[18px] font-black italic uppercase">No game on yet</h2>
-                  <ArcadeButton onClick={() => setTab('circuit')}>Pick a table</ArcadeButton>
-                </div>
-              </PoolTable>
+                </ResponsiveFullTableFrame>
+              </div>
             </div>
           ) : (
-            <div className="flex-1 min-h-0 flex flex-col gap-3 overflow-hidden px-1 pb-2">
+            <div className="flex-1 min-h-0 flex flex-col gap-2 overflow-hidden px-1 pb-2">
               <div className="shrink-0 rounded-[18px] bg-white border border-[#E2E2E7] px-3 py-2 text-[#111111] flex flex-col sm:flex-row sm:items-center justify-between gap-2">
                 <div className="flex items-center gap-3 min-w-0">
                   <TournamentTrophySvg
@@ -345,7 +579,7 @@ export const TournamentsScreen: React.FC = () => {
                       <ArcadeButton tone="plain" onClick={() => setConfirmAbandonOpen(true)}>
                         Quit
                       </ArcadeButton>
-                      <ArcadeButton onClick={startTournamentMatch} className="flex-1">
+                      <ArcadeButton onClick={() => startTournamentMatch()} className="flex-1">
                         <Play className="w-4 h-4" fill="currentColor" /> Break
                       </ArcadeButton>
                     </>
@@ -370,8 +604,19 @@ export const TournamentsScreen: React.FC = () => {
                 </div>
               </div>
 
-              <PoolTable felt={activeTourn.theme.tableSkin.feltPrimary} className="flex-1 min-h-0">
-                <div className="h-full overflow-auto custom-scroll p-3">
+              <div
+                className="relative flex-1 min-h-0 rounded-[20px] p-2 sm:p-2.5 shadow-[0_10px_24px_rgba(17,17,17,0.22)]"
+                style={{
+                  background: `linear-gradient(160deg, ${activeTourn.theme.tableSkin.railWoodLight}, ${activeTourn.theme.tableSkin.railWoodDark})`,
+                  border: `2px solid ${activeTourn.theme.tableSkin.railTrim}`,
+                }}
+              >
+                <div
+                  className="h-full rounded-[12px] overflow-auto custom-scroll p-3 text-white border border-black/30"
+                  style={{
+                    background: `radial-gradient(ellipse at 50% 30%, ${activeTourn.theme.tableSkin.feltPrimary}, ${activeTourn.theme.tableSkin.feltSecondary})`,
+                  }}
+                >
                   <div className="flex items-stretch gap-3 min-w-max min-h-full">
                     {bracket.rounds.map((matches, rIdx) => {
                       const isCurrent =
@@ -406,47 +651,46 @@ export const TournamentsScreen: React.FC = () => {
                     })}
                   </div>
                 </div>
-              </PoolTable>
+              </div>
             </div>
           ))}
 
-        {/* TROPHIES */}
+        {/* TROPHIES — Each Trophy Framed Inside Its Tournament's Real Table Skin */}
         {tab === 'cabinet' && (
           <div className="flex-1 min-h-0 overflow-y-auto custom-scroll px-1">
-            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-5 pt-1 pb-4">
+            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4 pt-1 pb-4">
               {TOURNAMENTS.map((tourn) => {
                 const trophy = prog.tournaments.trophies.find((t) => t.tournamentId === tourn.id);
 
                 return (
-                  <PoolTable
+                  <ResponsiveFullTableFrame
                     key={tourn.id}
-                    felt={tourn.theme.tableSkin.feltPrimary}
+                    skin={tourn.theme.tableSkin}
                     dimmed={!trophy}
-                    className="min-h-[210px]"
                   >
-                    <div className="h-full flex flex-col items-center justify-center text-center gap-1 p-3">
+                    <div className="h-full flex flex-col items-center justify-center text-center gap-0.5 p-2">
                       <TournamentTrophySvg
                         motif={tourn.theme.trophyPalette.motif}
                         primary={tourn.theme.trophyPalette.primary}
                         secondary={tourn.theme.trophyPalette.secondary}
-                        size={78}
+                        size={60}
                         locked={!trophy}
                       />
-                      <div className="text-[15px] font-black italic uppercase leading-tight">
+                      <div className="text-[14px] font-black italic uppercase leading-tight drop-shadow">
                         {tourn.theme.trophyName}
                       </div>
-                      <div className="text-[12px] font-bold text-[#FFD23F]">
+                      <div className="text-[12px] font-bold text-[#FFD23F] leading-tight drop-shadow">
                         {tourn.name}, {tourn.theme.city}
                       </div>
-                      <div className="text-[12px]">
+                      <div className="text-[11px] sm:text-[12px] text-white/90 leading-tight drop-shadow">
                         {trophy
-                          ? `Won ${trophy.winsCount}x, ${new Date(trophy.earnedAt).toLocaleDateString()}`
+                          ? `Won ${trophy.winsCount}x · ${new Date(trophy.earnedAt).toLocaleDateString()}`
                           : prog.isTournamentUnlocked(tourn.id)
-                          ? `Up for grabs: ${tourn.winnerPrize.toLocaleString()} coins`
+                          ? `Prize: ${tourn.winnerPrize.toLocaleString()} coins`
                           : 'Locked'}
                       </div>
                     </div>
-                  </PoolTable>
+                  </ResponsiveFullTableFrame>
                 );
               })}
             </div>
@@ -494,24 +738,26 @@ export const TournamentsScreen: React.FC = () => {
         }
       >
         {confirmTourn && (
-          <div className="p-1 pb-3">
-            <PoolTable felt={confirmTourn.theme.tableSkin.feltPrimary}>
-              <div className="p-3 text-center space-y-1">
-                <div className="text-[13px] font-bold">
-                  {confirmTourn.playerCount} players, {formatLabel(confirmTourn.gameFormat)},{' '}
+          <div className="p-1 pb-2">
+            <ResponsiveFullTableFrame skin={confirmTourn.theme.tableSkin}>
+              <div className="h-full flex flex-col items-center justify-center text-center p-2.5 space-y-1">
+                <div className="text-[12px] font-bold leading-tight drop-shadow">
+                  {confirmTourn.playerCount} players · {formatLabel(confirmTourn.gameFormat)} ·{' '}
                   {confirmTourn.twist.summaryLabel}
                 </div>
-                <div className="font-num font-black text-[30px] leading-none text-[#FFD23F]">
+                <div className="font-num font-black text-[28px] leading-none text-[#FFD23F] drop-shadow">
                   {confirmTourn.winnerPrize.toLocaleString()}
                 </div>
-                <div className="text-[12px]">Entry {confirmTourn.entryFee.toLocaleString()} coins</div>
-                <div className="text-[12px] text-white/85">
+                <div className="text-[12px] font-bold drop-shadow">
+                  Entry {confirmTourn.entryFee.toLocaleString()} coins
+                </div>
+                <div className="text-[11px] sm:text-[12px] text-white/90 leading-tight drop-shadow">
                   {short > 0
                     ? `You are ${short.toLocaleString()} coins short.`
                     : 'Lose or quit a match and the entry fee is gone.'}
                 </div>
               </div>
-            </PoolTable>
+            </ResponsiveFullTableFrame>
           </div>
         )}
       </Modal>

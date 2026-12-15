@@ -113,7 +113,7 @@ export const ChallengesScreen: React.FC = () => {
                 soundEngine.playUiTap();
                 navigate('menu');
               }}
-              className="press-feedback w-9 h-9 sm:w-10 sm:h-10 rounded-full bg-white hover:bg-[#F7F7F9] border border-[#E2E2E7] text-[#111111] flex items-center justify-center cursor-pointer shrink-0 transition-colors"
+              className="press-feedback hit-expand w-9 h-9 sm:w-10 sm:h-10 rounded-full bg-white hover:bg-[#F7F7F9] border border-[#E2E2E7] text-[#111111] flex items-center justify-center cursor-pointer shrink-0 transition-colors"
             >
               <ChevronLeft className="w-5 h-5" strokeWidth={2.2} />
             </button>
@@ -154,17 +154,17 @@ export const ChallengesScreen: React.FC = () => {
             <div className="landscape:flex-1 min-h-0 rounded-[20px] bg-white border border-[#E2E2E7] p-2 sm:p-2.5 flex flex-col justify-between gap-1.5 overflow-hidden">
               {/* Level Switcher Strip */}
               <div className="flex items-center justify-between gap-2 shrink-0">
-                <div className="inline-flex items-center gap-1 rounded-full bg-[#F3F3F6] border border-[#E4E4EA] p-0.5">
+                <div className="inline-flex items-center gap-2 rounded-full bg-[#F3F3F6] border border-[#E4E4EA] p-1">
                   <button
                     type="button"
                     aria-label="Previous challenge level"
                     disabled={selectedLevel <= 1}
                     onClick={() => stepLevel(-1)}
-                    className="w-7 h-7 rounded-full bg-white border border-[#E4E4EA] text-[#111111] flex items-center justify-center cursor-pointer disabled:opacity-30 disabled:cursor-default"
+                    className="hit-expand w-8 h-8 rounded-full bg-white border border-[#E4E4EA] text-[#111111] flex items-center justify-center cursor-pointer disabled:opacity-30 disabled:cursor-default"
                   >
-                    <ChevronLeft className="w-3.5 h-3.5" strokeWidth={2.4} />
+                    <ChevronLeft className="w-4 h-4" strokeWidth={2.4} />
                   </button>
-                  <span className="px-2.5 text-[11px] sm:text-[12px] font-num font-extrabold text-[#111111]">
+                  <span className="px-2 text-[12px] font-num font-extrabold text-[#111111]">
                     LVL {selectedLevel}
                     <span className="text-[#78787E] font-semibold"> / {currentLevel}</span>
                   </span>
@@ -173,9 +173,9 @@ export const ChallengesScreen: React.FC = () => {
                     aria-label="Next challenge level"
                     disabled={selectedLevel >= currentLevel}
                     onClick={() => stepLevel(1)}
-                    className="w-7 h-7 rounded-full bg-white border border-[#E4E4EA] text-[#111111] flex items-center justify-center cursor-pointer disabled:opacity-30 disabled:cursor-default"
+                    className="hit-expand w-8 h-8 rounded-full bg-white border border-[#E4E4EA] text-[#111111] flex items-center justify-center cursor-pointer disabled:opacity-30 disabled:cursor-default"
                   >
-                    <ChevronRight className="w-3.5 h-3.5" strokeWidth={2.4} />
+                    <ChevronRight className="w-4 h-4" strokeWidth={2.4} />
                   </button>
                 </div>
 
@@ -186,7 +186,7 @@ export const ChallengesScreen: React.FC = () => {
                       soundEngine.playUiTap();
                       setSelectedLevel(currentLevel);
                     }}
-                    className="px-2.5 py-1 rounded-full bg-[#FFF1EA] border border-[#F05A1A]/30 text-[#F05A1A] text-[11px] font-bold cursor-pointer"
+                    className="hit-expand px-2.5 py-1 rounded-full bg-[#FFF1EA] border border-[#F05A1A]/30 text-[#F05A1A] text-[12px] font-bold cursor-pointer"
                   >
                     Latest ({currentLevel})
                   </button>
@@ -194,7 +194,7 @@ export const ChallengesScreen: React.FC = () => {
               </div>
 
               {/* Live Pool Table Rack */}
-              <div className="landscape:flex-1 portrait:w-full portrait:aspect-[1.92/1] min-h-[144px] rounded-[15px] bg-[#14472E] border-2 border-[#5B3419] p-1 flex items-center justify-center overflow-hidden">
+              <div className="flex-1 portrait:w-full portrait:aspect-[1.82/1] portrait:min-h-[184px] min-h-[144px] rounded-[15px] bg-[#14472E] border-2 border-[#5B3419] p-1 flex items-center justify-center overflow-hidden">
                 <canvas ref={previewCanvasRef} className="w-full h-full block rounded-[11px]" />
               </div>
 

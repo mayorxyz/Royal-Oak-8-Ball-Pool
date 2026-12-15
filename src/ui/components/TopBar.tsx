@@ -26,7 +26,7 @@ export const TopBar: React.FC<TopBarProps> = ({
             type="button"
             onClick={onLeftClick}
             aria-label={leftMode === 'back' ? 'Go back' : 'Open menu'}
-            className="press-feedback w-10 h-10 rounded-full bg-white border border-[#ECECEE] flex items-center justify-center text-[#111111] cursor-pointer shrink-0"
+            className="press-feedback hit-expand w-10 h-10 rounded-full bg-white border border-[#ECECEE] flex items-center justify-center text-[#111111] cursor-pointer shrink-0"
           >
             {leftMode === 'back' ? (
               <ArrowLeft className="w-4 h-4" strokeWidth={1.5} />

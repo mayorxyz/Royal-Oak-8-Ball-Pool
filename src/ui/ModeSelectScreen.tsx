@@ -253,7 +253,7 @@ export const ModeSelectScreen: React.FC = () => {
           </div>
 
           {/* Bot tier cards: 2x2 in portrait, one row in landscape */}
-          <div className="grid portrait:grid-cols-2 landscape:grid-cols-4 landscape:grid-rows-1 gap-2 sm:gap-2.5 landscape:flex-1 landscape:min-h-[156px] landscape:max-h-[260px] shrink-0 landscape:shrink">
+          <div className="grid portrait:grid-cols-2 portrait:flex-1 portrait:min-h-[260px] landscape:grid-cols-4 landscape:grid-rows-1 gap-2 sm:gap-2.5 landscape:flex-1 landscape:min-h-[156px] landscape:max-h-[280px]">
             {BOT_TIERS.map((t) => {
               const fee = entryFee(t.id);
               const prize = matchPrize(t.id);
@@ -277,7 +277,7 @@ export const ModeSelectScreen: React.FC = () => {
                     selected ? 'border-[#111111]' : 'border-[#ECECEE]'
                   } ${locked ? 'cursor-not-allowed' : 'cursor-pointer'}`}
                 >
-                  <div className="relative w-full portrait:h-24 landscape:flex-1 landscape:min-h-[52px] rounded-[13px] overflow-hidden">
+                  <div className="relative w-full flex-1 min-h-[84px] landscape:min-h-[52px] rounded-[13px] overflow-hidden">
                     <div className={`absolute inset-0 ${locked ? 'grayscale opacity-55' : ''}`}>
                       <TierArt tier={t.id} />
                     </div>

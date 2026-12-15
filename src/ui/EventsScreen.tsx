@@ -30,19 +30,12 @@ export const EventsScreen: React.FC = () => {
   const [selectedIdx, setSelectedIdx] = useState<number>(0);
   const [cardOffsets, setCardOffsets] = useState<number[]>([]);
   const [scrollerWidth, setScrollerWidth] = useState<number>(640);
+  const [cardBox, setCardBox] = useState<{ width: number; height: number }>({
+    width: 340,
+    height: 300,
+  });
 
-  const selectedEvent = events[selectedIdx] ?? events[0];
-  const evProg = prog.getEventProgress(selectedEvent.id);
-
-  const cardWidth = useMemo(() => {
-    if (scrollerWidth <= 0) return 320;
-    if (scrollerWidth < 520) {
-      return Math.round(Math.max(255, Math.min(350, scrollerWidth * 0.86)));
-    }
-    return Math.round(Math.max(300, Math.min(430, scrollerWidth * 0.54)));
-  }, [scrollerWidth]);
-
-  const sidePadding = Math.max(12, Math.round(scrollerWidth / 2 - cardWidth / 2));
+  const sidePadding = Math.max(12, Math.round(scrollerWidth / 2 - cardBox.width / 2));
 
   const update3DTransforms = useCallback(() => {
     const scroller = scrollerRef.current;
@@ -58,7 +51,7 @@ export const EventsScreen: React.FC = () => {
       if (!cardEl) return 0;
       const rect = cardEl.getBoundingClientRect();
       const cardCenter = rect.left + rect.width / 2;
-      const step = Math.max(rect.width + 16, 1);
+      const step = Math.max(rect.width + 12, 1);
       const normalized = (cardCenter - scrollerCenter) / step;
 
       const absDist = Math.abs(normalized);
@@ -79,10 +72,27 @@ export const EventsScreen: React.FC = () => {
 
     const measure = () => {
       const rect = scroller.getBoundingClientRect();
-      if (rect.width > 0) {
-        setScrollerWidth(rect.width);
+      if (rect.width <= 0 || rect.height <= 0) return;
+
+      setScrollerWidth(rect.width);
+      const isPortrait = rect.height > rect.width * 1.02;
+      let width: number;
+      let height: number;
+
+      if (isPortrait) {
+        width = Math.min(rect.width - 28, Math.max(260, rect.width * 0.84), 390);
+        height = Math.min(rect.height * 0.9, Math.max(width * 1.32, 360), 440);
+      } else {
+        height = Math.min(rect.height * 0.94, 420);
+        const targetWidth = Math.max(height * 1.26, 300);
+        width = Math.min(rect.width - 36, Math.max(rect.width * 0.64, 280), targetWidth, 430);
       }
-      update3DTransforms();
+
+      setCardBox({
+        width: Math.max(180, Math.round(width)),
+        height: Math.max(150, Math.round(height)),
+      });
+      window.requestAnimationFrame(update3DTransforms);
     };
 
     const observer = new ResizeObserver(measure);
@@ -171,7 +181,7 @@ export const EventsScreen: React.FC = () => {
               transformStyle: 'preserve-3d',
               paddingInline: `${sidePadding}px`,
             }}
-            className="w-full h-full flex items-center gap-4 overflow-x-auto snap-x snap-mandatory no-scrollbar py-1"
+            className="w-full h-full flex items-center gap-3 sm:gap-4 overflow-x-auto overflow-y-hidden snap-x snap-mandatory no-scrollbar py-1"
           >
             {events.map((ev, idx) => {
               const rec = prog.getEventProgress(ev.id);
@@ -186,10 +196,10 @@ export const EventsScreen: React.FC = () => {
               const absOffset = Math.min(Math.abs(offset), 2.5);
               const isSelected = idx === selectedIdx && absOffset < 0.45;
 
-              const scale = Math.max(0.8, 1 - absOffset * 0.13);
-              const rotateY = Math.max(-20, Math.min(20, -offset * 12));
-              const translateZ = -absOffset * 40;
-              const opacity = Math.max(0.65, 1 - absOffset * 0.22);
+              const scale = Math.max(0.84, 1 - absOffset * 0.12);
+              const rotateY = Math.max(-20, Math.min(20, -offset * 14));
+              const translateZ = -absOffset * 80;
+              const opacity = Math.max(0.68, 1 - absOffset * 0.18);
 
               return (
                 <div
@@ -202,12 +212,13 @@ export const EventsScreen: React.FC = () => {
                     if (!isSelected) scrollToIndex(idx);
                   }}
                   style={{
-                    width: `${cardWidth}px`,
+                    width: `${cardBox.width}px`,
+                    height: `${cardBox.height}px`,
                     transform: `perspective(1100px) translate3d(0, 0, ${translateZ}px) rotateY(${rotateY}deg) scale(${scale})`,
                     opacity,
                     zIndex: Math.round(20 - absOffset * 5),
                   }}
-                  className={`h-full max-h-[380px] portrait:max-h-[400px] shrink-0 snap-center rounded-[22px] p-3.5 h-compact:p-2.5 flex flex-col justify-between gap-2 transition-[box-shadow,border-color] duration-200 will-change-transform cursor-pointer border relative overflow-y-auto custom-scroll ${
+                  className={`shrink-0 snap-center rounded-[22px] p-4 sm:p-5 h-compact:p-3 flex flex-col justify-between gap-2 transition-[box-shadow,border-color] duration-200 will-change-transform cursor-pointer border-2 relative overflow-y-auto custom-scroll ${
                     isSelected
                       ? 'bg-[#121318] text-white border-[#F05A1A] ring-2 ring-[#F05A1A]/35 shadow-lg'
                       : 'bg-[#1A1C23] text-white border-white/10 shadow-sm'
@@ -346,6 +357,22 @@ export const EventsScreen: React.FC = () => {
           </div>
         </div>
 
+        {/* Active Card Position Indicator */}
+        <div
+          aria-hidden="true"
+          className="shrink-0 flex items-center justify-center gap-1.5 py-0.5 pointer-events-none"
+        >
+          {events.map((ev, idx) => (
+            <span
+              key={ev.id}
+              className={`h-1.5 rounded-full transition-all duration-200 ${
+                idx === selectedIdx
+                  ? 'w-5 bg-[#111111]/80'
+                  : 'w-1.5 bg-[#111111]/25'
+              }`}
+            />
+          ))}
+        </div>
       </div>
     </div>
   );

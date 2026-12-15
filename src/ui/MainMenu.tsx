@@ -1,5 +1,6 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
+  ArrowRight,
   Backpack,
   Calendar,
   Coins,
@@ -27,8 +28,16 @@ import { useGameStore } from '../store/useGameStore';
 import { useProgressionStore } from '../store/useProgressionStore';
 import { Chip, NavRail, useSwipeGuard } from './components';
 
+type ModeCardThemeId =
+  | 'eightBall'
+  | 'nineBall'
+  | 'championships'
+  | 'tournaments'
+  | 'challenges'
+  | 'events';
+
 interface CarouselModeCard {
-  id: string;
+  id: ModeCardThemeId;
   badge: string;
   title: string;
   subtitle: string;
@@ -39,6 +48,186 @@ interface CarouselModeCard {
   icon: React.ComponentType<{ className?: string; strokeWidth?: number }>;
   onSelect: () => void;
 }
+
+interface ModeCardTheme {
+  selectedBorder: string;
+  idleBorder: string;
+  badgeClass: string;
+  iconColor: string;
+  accentLine: string;
+  scrimTint: string;
+}
+
+const MODE_CARD_THEMES: Record<ModeCardThemeId, ModeCardTheme> = {
+  eightBall: {
+    selectedBorder:
+      'border-[#10B981] ring-2 ring-[#10B981]/40 shadow-[0_20px_36px_-10px_rgba(0,0,0,0.55),0_8px_20px_-4px_rgba(16,185,129,0.34),inset_0_1px_1px_rgba(255,255,255,0.35)]',
+    idleBorder:
+      'border-[#10B981]/35 shadow-[0_10px_22px_-8px_rgba(0,0,0,0.45),inset_0_1px_0_rgba(167,243,208,0.22)]',
+    badgeClass: 'bg-[#065F46]/90 border border-[#34D399]/55 text-white rounded-md',
+    iconColor: 'text-[#34D399]',
+    accentLine: 'bg-gradient-to-r from-[#34D399] via-[#10B981]/60 to-transparent',
+    scrimTint: 'from-[#031F16]/95 via-black/25 to-[#064E3B]/45',
+  },
+  nineBall: {
+    selectedBorder:
+      'border-[#3B82F6] ring-2 ring-[#3B82F6]/45 shadow-[0_20px_36px_-10px_rgba(0,0,0,0.55),0_8px_20px_-4px_rgba(59,130,246,0.35),inset_0_1px_1px_rgba(255,255,255,0.35)]',
+    idleBorder:
+      'border-[#60A5FA]/35 shadow-[0_10px_22px_-8px_rgba(0,0,0,0.45),inset_0_1px_0_rgba(147,197,253,0.22)]',
+    badgeClass:
+      'bg-[#1E3A8A]/90 border border-[#60A5FA]/60 text-[#EFF6FF] rounded-lg -skew-x-6',
+    iconColor: 'text-[#FBBF24]',
+    accentLine: 'bg-gradient-to-r from-[#38BDF8] via-[#FBBF24]/70 to-transparent',
+    scrimTint: 'from-[#091534]/95 via-black/25 to-[#1E3A8A]/45',
+  },
+  championships: {
+    selectedBorder:
+      'border-[#F59E0B] ring-2 ring-[#F59E0B]/45 shadow-[0_20px_36px_-10px_rgba(0,0,0,0.55),0_8px_20px_-4px_rgba(245,158,11,0.34),inset_0_1px_1px_rgba(253,230,138,0.45)]',
+    idleBorder:
+      'border-[#F59E0B]/40 shadow-[0_10px_22px_-8px_rgba(0,0,0,0.45),inset_0_1px_0_rgba(253,230,138,0.24)]',
+    badgeClass:
+      'bg-[#1C1408]/90 border border-[#F59E0B]/70 text-[#FDE68A] rounded-[8px]',
+    iconColor: 'text-[#FBBF24]',
+    accentLine: 'bg-gradient-to-r from-[#FDE68A] via-[#F59E0B]/65 to-transparent',
+    scrimTint: 'from-[#1C1204]/95 via-black/30 to-[#451A03]/45',
+  },
+  tournaments: {
+    selectedBorder:
+      'border-[#F05A1A] ring-2 ring-[#F05A1A]/45 shadow-[0_20px_36px_-10px_rgba(0,0,0,0.55),0_8px_20px_-4px_rgba(240,90,26,0.36),inset_0_1px_1px_rgba(255,255,255,0.35)]',
+    idleBorder:
+      'border-[#F05A1A]/35 shadow-[0_10px_22px_-8px_rgba(0,0,0,0.45),inset_0_1px_0_rgba(253,186,116,0.22)]',
+    badgeClass:
+      'bg-[#991B1B]/90 border border-[#FB923C]/55 text-white rounded-full',
+    iconColor: 'text-[#FB923C]',
+    accentLine: 'bg-gradient-to-r from-[#F05A1A] via-[#EF4444]/65 to-transparent',
+    scrimTint: 'from-[#230907]/95 via-black/30 to-[#7F1D1D]/40',
+  },
+  challenges: {
+    selectedBorder:
+      'border-[#14B8A6] ring-2 ring-[#14B8A6]/45 shadow-[0_20px_36px_-10px_rgba(0,0,0,0.55),0_8px_20px_-4px_rgba(20,184,166,0.34),inset_0_1px_1px_rgba(255,255,255,0.35)]',
+    idleBorder:
+      'border-[#2DD4BF]/35 shadow-[0_10px_22px_-8px_rgba(0,0,0,0.45),inset_0_1px_0_rgba(153,246,228,0.22)]',
+    badgeClass:
+      'bg-[#0F172A]/90 border border-[#2DD4BF]/60 text-[#99F6E4] rounded-sm',
+    iconColor: 'text-[#2DD4BF]',
+    accentLine: 'bg-gradient-to-r from-[#2DD4BF] via-[#0EA5E9]/60 to-transparent',
+    scrimTint: 'from-[#071A1E]/95 via-black/30 to-[#115E59]/40',
+  },
+  events: {
+    selectedBorder:
+      'border-[#C084FC] ring-2 ring-[#C084FC]/45 shadow-[0_20px_36px_-10px_rgba(0,0,0,0.55),0_8px_20px_-4px_rgba(192,132,252,0.36),inset_0_1px_1px_rgba(255,255,255,0.35)]',
+    idleBorder:
+      'border-[#C084FC]/35 shadow-[0_10px_22px_-8px_rgba(0,0,0,0.45),inset_0_1px_0_rgba(243,232,255,0.22)]',
+    badgeClass:
+      'bg-[#581C87]/90 border border-[#E879F9]/60 text-[#FAF5FF] rounded-full',
+    iconColor: 'text-[#FDE047]',
+    accentLine: 'bg-gradient-to-r from-[#E879F9] via-[#FDE047]/65 to-transparent',
+    scrimTint: 'from-[#1E0836]/95 via-black/30 to-[#581C87]/45',
+  },
+};
+
+const ModeCardMotif: React.FC<{ id: ModeCardThemeId; locked?: boolean }> = ({ id, locked }) => {
+  if (locked) return null;
+
+  switch (id) {
+    case 'eightBall':
+      return (
+        <svg
+          viewBox="0 0 120 120"
+          className="absolute inset-0 w-full h-full pointer-events-none select-none opacity-45"
+          aria-hidden="true"
+        >
+          <path d="M92 14 H108 V30" fill="none" stroke="#6EE7B7" strokeWidth="1.4" />
+          <path d="M12 90 V106 H28" fill="none" stroke="#6EE7B7" strokeWidth="1.4" />
+          <circle cx="98" cy="52" r="14" fill="none" stroke="#34D399" strokeWidth="1" strokeDasharray="3 3" />
+        </svg>
+      );
+    case 'nineBall':
+      return (
+        <svg
+          viewBox="0 0 120 120"
+          className="absolute inset-0 w-full h-full pointer-events-none select-none opacity-45"
+          aria-hidden="true"
+        >
+          <polygon
+            points="92,36 105,52 92,68 79,52"
+            fill="none"
+            stroke="#7DD3FC"
+            strokeWidth="1.2"
+          />
+          <polygon
+            points="92,42 100,52 92,62 84,52"
+            fill="none"
+            stroke="#FBBF24"
+            strokeWidth="0.9"
+          />
+        </svg>
+      );
+    case 'championships':
+      return (
+        <svg
+          viewBox="0 0 120 120"
+          className="absolute inset-0 w-full h-full pointer-events-none select-none opacity-65"
+          aria-hidden="true"
+        >
+          <path d="M8 22 V8 H22" fill="none" stroke="#FBBF24" strokeWidth="1.5" />
+          <path d="M98 8 H112 V22" fill="none" stroke="#FBBF24" strokeWidth="1.5" />
+          <path d="M8 98 V112 H22" fill="none" stroke="#FBBF24" strokeWidth="1.5" />
+          <path d="M98 112 H112 V98" fill="none" stroke="#FBBF24" strokeWidth="1.5" />
+          <circle cx="60" cy="8" r="1.5" fill="#FDE68A" />
+        </svg>
+      );
+    case 'tournaments':
+      return (
+        <svg
+          viewBox="0 0 120 120"
+          className="absolute inset-0 w-full h-full pointer-events-none select-none opacity-50"
+          aria-hidden="true"
+        >
+          <path
+            d="M78 36 H90 V48 H102 M78 60 H90 V48 M90 48 H106"
+            fill="none"
+            stroke="#FDA4AF"
+            strokeWidth="1.2"
+            strokeLinecap="round"
+            strokeLinejoin="round"
+          />
+          <circle cx="106" cy="48" r="2.2" fill="#F05A1A" />
+        </svg>
+      );
+    case 'challenges':
+      return (
+        <svg
+          viewBox="0 0 120 120"
+          className="absolute inset-0 w-full h-full pointer-events-none select-none opacity-50"
+          aria-hidden="true"
+        >
+          <path
+            d="M28 68 L62 42 L96 58"
+            fill="none"
+            stroke="#5EEAD4"
+            strokeWidth="1.15"
+            strokeDasharray="3 3"
+          />
+          <circle cx="96" cy="58" r="7" fill="none" stroke="#2DD4BF" strokeWidth="1.1" />
+          <line x1="96" y1="48" x2="96" y2="68" stroke="#2DD4BF" strokeWidth="0.9" />
+          <line x1="86" y1="58" x2="106" y2="58" stroke="#2DD4BF" strokeWidth="0.9" />
+        </svg>
+      );
+    case 'events':
+      return (
+        <svg
+          viewBox="0 0 120 120"
+          className="absolute inset-0 w-full h-full pointer-events-none select-none opacity-55"
+          aria-hidden="true"
+        >
+          <path d="M16 14 L104 14" stroke="#FDE047" strokeWidth="0.8" strokeDasharray="2 5" />
+          <path d="M16 106 L104 106" stroke="#E879F9" strokeWidth="0.8" strokeDasharray="2 5" />
+          <polygon points="96,42 98,47 103,49 98,51 96,56 94,51 89,49 94,47" fill="#FDE047" opacity="0.8" />
+        </svg>
+      );
+  }
+};
 
 const ClubsCrestArt: React.FC = () => (
   <svg
@@ -85,7 +274,10 @@ export const MainMenu: React.FC = () => {
 
   const [selectedIndex, setSelectedIndex] = useState(0);
   const [cardOffsets, setCardOffsets] = useState<number[]>([]);
-  const [cardSize, setCardSize] = useState<number>(190);
+  const [cardBox, setCardBox] = useState<{ width: number; height: number }>({
+    width: 300,
+    height: 280,
+  });
 
   const canFreeSpin = prog.canClaimFreeSpin();
   const canClaimDaily = prog.canClaimDaily();
@@ -200,7 +392,7 @@ export const MainMenu: React.FC = () => {
       if (!cardEl) return 0;
       const rect = cardEl.getBoundingClientRect();
       const cardCenter = rect.left + rect.width / 2;
-      const step = Math.max(rect.width + 4, 1);
+      const step = Math.max(rect.width + 10, 1);
       const normalized = (cardCenter - scrollerCenter) / step;
 
       const absDist = Math.abs(normalized);
@@ -222,11 +414,24 @@ export const MainMenu: React.FC = () => {
     const measure = () => {
       const rect = scroller.getBoundingClientRect();
       if (rect.width <= 0 || rect.height <= 0) return;
-      const isNarrow = rect.width < 520;
-      const computed = isNarrow
-        ? Math.min(rect.width * 0.68, rect.height * 0.9, 276)
-        : Math.min(rect.height * 0.92, rect.width * 0.44, 248);
-      setCardSize(Math.max(1, Math.round(computed)));
+
+      const isPortrait = rect.height > rect.width * 1.02;
+      let width: number;
+      let height: number;
+
+      if (isPortrait) {
+        width = Math.min(rect.width - 28, Math.max(260, rect.width * 0.84), 390);
+        height = Math.min(rect.height * 0.9, Math.max(width * 1.36, 360), 440);
+      } else {
+        height = Math.min(rect.height * 0.94, 420);
+        const targetWidth = Math.max(height * 1.24, 280);
+        width = Math.min(rect.width - 36, Math.max(rect.width * 0.64, 260), targetWidth, 420);
+      }
+
+      setCardBox({
+        width: Math.max(180, Math.round(width)),
+        height: Math.max(150, Math.round(height)),
+      });
       window.requestAnimationFrame(update3DTransforms);
     };
 
@@ -299,25 +504,25 @@ export const MainMenu: React.FC = () => {
     },
   ];
 
-  const compactCard = cardSize < 168;
+  const compactCard = cardBox.height < 230 || cardBox.width < 240;
 
   return (
     <div className="h-dvh w-dvw flex portrait:flex-col-reverse landscape:flex-row safe-area-landscape gap-2 sm:gap-3 overflow-hidden">
       <NavRail activeTab="home" />
 
-      <div className="flex-1 min-w-0 min-h-0 flex flex-col gap-2 sm:gap-2.5 overflow-hidden">
-        <section className="flex-1 min-h-0 flex flex-col justify-between gap-1.5 sm:gap-2 overflow-hidden">
-          <div className="flex items-center justify-between gap-2 shrink-0">
+      <div className="flex-1 min-w-0 min-h-0 flex flex-col gap-1.5 sm:gap-2 overflow-hidden">
+        <section className="flex-1 min-h-0 flex flex-col justify-between gap-1 sm:gap-1.5 overflow-hidden">
+          <div className="flex items-center justify-between gap-2 shrink-0 min-h-[44px]">
             <div className="min-w-0">
-              <h1 className="text-[clamp(16px,2.2dvw,19px)] font-semibold text-[#111111] leading-none truncate">
+              <h1 className="text-[clamp(14px,3.6dvw,19px)] font-semibold text-[#111111] leading-none truncate">
                 Royal Oak Pool
               </h1>
-              <p className="text-[12px] text-[#8A8A8E] mt-1 leading-none truncate hidden sm:block">
+              <p className="text-[12px] text-[#8A8A8E] mt-1 leading-none truncate hidden md:block">
                 Scroll left &amp; right to choose a mode
               </p>
             </div>
 
-            <div className="flex items-center gap-1.5 sm:gap-2 shrink-0">
+            <div className="flex items-center gap-2 shrink-0">
               {utilityTiles.map((tile) => {
                 const Icon = tile.icon;
                 return (
@@ -330,7 +535,7 @@ export const MainMenu: React.FC = () => {
                       soundEngine.playUiTap();
                       tile.onClick();
                     }}
-                    className={`press-feedback relative w-9 h-9 rounded-xl flex items-center justify-center cursor-pointer border transition-transform active:translate-y-[1px] shrink-0 ${
+                    className={`press-feedback hit-expand relative w-9 h-9 sm:w-10 sm:h-10 rounded-xl flex items-center justify-center cursor-pointer border transition-transform active:translate-y-[1px] shrink-0 ${
                       tile.highlight
                         ? 'bg-gradient-to-b from-[#FFF6F1] to-[#FFE8DC] border-[#F05A1A]/45 shadow-[0_3px_8px_-2px_rgba(240,90,26,0.24),0_2px_0_rgba(240,90,26,0.25),inset_0_1px_0_#fff]'
                         : 'bg-gradient-to-b from-white to-[#F7F7F9] border-[#E4E4E8] shadow-[0_3px_8px_-2px_rgba(17,17,17,0.08),0_2px_0_#DCDCE0,inset_0_1px_0_#fff]'
@@ -361,7 +566,7 @@ export const MainMenu: React.FC = () => {
           {/* 3D Perspective Horizontal Carousel */}
           <div
             className="relative flex-1 min-h-0 w-full flex items-center"
-            style={{ perspective: '1000px' }}
+            style={{ perspective: '1100px' }}
           >
             <div
               ref={scrollerRef}
@@ -369,22 +574,23 @@ export const MainMenu: React.FC = () => {
               {...swipeGuard}
               style={{
                 transformStyle: 'preserve-3d',
-                paddingInline: `max(12px, calc(50% - ${cardSize / 2}px))`,
+                paddingInline: `max(12px, calc(50% - ${cardBox.width / 2}px))`,
               }}
-              className="w-full h-full flex items-center gap-1 overflow-x-auto snap-x snap-mandatory no-scrollbar py-1"
+              className="w-full h-full flex items-center gap-2.5 sm:gap-3.5 overflow-x-auto overflow-y-hidden snap-x snap-mandatory no-scrollbar py-1"
             >
               {modeCards.map((card, idx) => {
                 const Icon = card.icon;
+                const theme = MODE_CARD_THEMES[card.id];
                 const isLocked = Boolean(card.locked);
                 const offset = cardOffsets[idx] ?? idx;
                 const absOffset = Math.min(Math.abs(offset), 2.5);
                 const isSelected = idx === selectedIndex && absOffset < 0.45;
 
-                const scale = Math.max(0.76, (isSelected ? 1.12 : 1) - absOffset * 0.14);
-                const rotateY = Math.max(-28, Math.min(28, -offset * 16));
-                const translateZ = (isSelected ? 16 : 0) - absOffset * 200;
-                const translateY = absOffset * 5;
-                const brightness = Math.max(0.62, 1 - absOffset * 0.22);
+                const scale = Math.max(0.84, 1 - absOffset * 0.12);
+                const rotateY = Math.max(-20, Math.min(20, -offset * 14));
+                const translateZ = -absOffset * 90;
+                const translateY = absOffset * 4;
+                const brightness = Math.max(0.68, 1 - absOffset * 0.18);
 
                 return (
                   <button
@@ -402,22 +608,22 @@ export const MainMenu: React.FC = () => {
                       }
                     }}
                     style={{
-                      width: `${cardSize}px`,
-                      height: `${cardSize}px`,
-                      transform: `perspective(1000px) translate3d(0, ${translateY}px, ${translateZ}px) rotateY(${rotateY}deg) scale(${scale})`,
+                      width: `${cardBox.width}px`,
+                      height: `${cardBox.height}px`,
+                      transform: `perspective(1100px) translate3d(0, ${translateY}px, ${translateZ}px) rotateY(${rotateY}deg) scale(${scale})`,
                       filter: `brightness(${brightness})`,
                       zIndex: Math.round(20 - absOffset * 5),
                     }}
-                    className={`press-feedback relative overflow-hidden shrink-0 snap-center rounded-[20px] ${
-                      compactCard ? 'p-2.5' : 'p-3'
-                    } text-left flex flex-col justify-between cursor-pointer border bg-[#111111] text-white transition-[box-shadow,border-color] duration-200 will-change-transform ${
+                    className={`press-feedback relative overflow-hidden shrink-0 snap-center rounded-[22px] ${
+                      compactCard ? 'p-3' : 'p-4 sm:p-5'
+                    } text-left flex flex-col justify-between cursor-pointer border-2 bg-[#111111] text-white transition-[box-shadow,border-color] duration-200 will-change-transform ${
                       isSelected
-                        ? 'border-[#F05A1A] ring-2 ring-[#F05A1A]/40 shadow-[0_20px_36px_-10px_rgba(0,0,0,0.55),0_8px_20px_-4px_rgba(240,90,26,0.32),inset_0_1px_1px_rgba(255,255,255,0.35)]'
+                        ? theme.selectedBorder
                         : card.highlight
-                        ? 'border-[#F05A1A]/70 shadow-[0_10px_20px_-8px_rgba(0,0,0,0.45)]'
+                        ? 'border-[#F05A1A]/75 shadow-[0_10px_20px_-8px_rgba(0,0,0,0.45)]'
                         : isLocked
                         ? 'border-white/15 shadow-[0_8px_18px_-8px_rgba(0,0,0,0.4)]'
-                        : 'border-white/15 shadow-[0_10px_22px_-8px_rgba(0,0,0,0.45),inset_0_1px_0_rgba(255,255,255,0.18)]'
+                        : theme.idleBorder
                     }`}
                   >
                     {card.imageUrl ? (
@@ -434,53 +640,90 @@ export const MainMenu: React.FC = () => {
                     )}
 
                     <div
-                      className="absolute inset-0 pointer-events-none bg-gradient-to-t from-black/95 via-black/30 to-black/60"
+                      className={`absolute inset-0 pointer-events-none bg-gradient-to-t ${
+                        isLocked ? 'from-black/95 via-black/35 to-black/65' : theme.scrimTint
+                      }`}
                       aria-hidden="true"
                     />
+                    <ModeCardMotif id={card.id} locked={isLocked} />
                     <div
-                      className="absolute inset-0 pointer-events-none rounded-[20px] shadow-[inset_0_1px_1px_rgba(255,255,255,0.28),inset_0_-10px_20px_rgba(0,0,0,0.45)]"
+                      className="absolute inset-0 pointer-events-none rounded-[22px] shadow-[inset_0_1px_1px_rgba(255,255,255,0.28),inset_0_-12px_24px_rgba(0,0,0,0.48)]"
                       aria-hidden="true"
                     />
 
-                    <div className="relative z-10 flex items-center justify-between gap-1 min-w-0">
+                    <div className="relative z-10 flex items-center justify-between gap-2 min-w-0">
                       <span
-                        className={`px-2 py-0.5 rounded-full ${
-                          compactCard ? 'text-[11px]' : 'text-[12px]'
-                        } font-semibold inline-flex items-center gap-1 truncate shadow-sm ${
+                        className={`px-2.5 py-1 text-[12px] sm:text-[13px] font-semibold inline-flex items-center gap-1.5 truncate shadow-sm ${
                           isLocked
-                            ? 'bg-black/75 text-white/90 border border-white/25'
-                            : 'bg-[#F05A1A] text-white'
+                            ? 'rounded-full bg-black/75 text-white/90 border border-white/25'
+                            : theme.badgeClass
                         }`}
                       >
-                        {isLocked && <Lock className="w-3 h-3 shrink-0" strokeWidth={2} />}
+                        {isLocked && <Lock className="w-3.5 h-3.5 shrink-0" strokeWidth={2} />}
                         <span className="truncate">{card.badge}</span>
                       </span>
-                      <span
-                        className={`${
-                          compactCard ? 'text-[11px]' : 'text-[12px]'
-                        } font-semibold font-num inline-flex items-center gap-1 shrink-0 text-white/90 drop-shadow`}
-                      >
-                        <Icon className="w-3.5 h-3.5 text-[#F05A1A]" strokeWidth={1.85} />
+                      <span className="text-[12px] sm:text-[13px] font-semibold font-num inline-flex items-center gap-1 shrink-0 text-white/95 drop-shadow">
+                        <Icon
+                          className={`w-4 h-4 ${isLocked ? 'text-white/60' : theme.iconColor}`}
+                          strokeWidth={1.9}
+                        />
                         {card.statLabel}
                       </span>
                     </div>
 
-                    <div className="relative z-10 space-y-0.5 min-w-0">
-                      <div className="text-[clamp(15px,2.4dvw,21px)] font-bold font-num leading-tight tracking-[-0.02em] truncate text-white drop-shadow">
-                        {card.title}
+                    <div className="relative z-10 flex items-end justify-between gap-3 min-w-0">
+                      <div className="space-y-0.5 min-w-0 flex-1">
+                        {!isLocked && (
+                          <div className={`h-[3px] w-12 rounded-full mb-1.5 ${theme.accentLine}`} />
+                        )}
+                        <div className="text-[clamp(22px,4dvw,30px)] h-short:text-[clamp(20px,5.2dvh,26px)] font-bold font-num leading-tight tracking-[-0.02em] truncate text-white drop-shadow">
+                          {card.title}
+                        </div>
+                        <div
+                          className={`text-[clamp(12px,2.2dvw,14px)] truncate drop-shadow ${
+                            isLocked ? 'text-[#FDBA74] font-medium' : 'text-white/85'
+                          }`}
+                        >
+                          {card.subtitle}
+                        </div>
                       </div>
-                      <div
-                        className={`text-[12px] truncate drop-shadow ${
-                          isLocked ? 'text-[#FDBA74] font-medium' : 'text-white/80'
+
+                      <span
+                        aria-hidden="true"
+                        className={`shrink-0 w-9 h-9 sm:w-10 sm:h-10 rounded-full flex items-center justify-center border transition-opacity ${
+                          isSelected
+                            ? 'bg-white/18 border-white/35 text-white opacity-100 backdrop-blur-sm'
+                            : 'bg-black/25 border-white/15 text-white/60 opacity-65'
                         }`}
                       >
-                        {card.subtitle}
-                      </div>
+                        {isLocked ? (
+                          <Lock className="w-4 h-4" strokeWidth={2} />
+                        ) : (
+                          <ArrowRight className="w-4 h-4" strokeWidth={2.2} />
+                        )}
+                      </span>
                     </div>
                   </button>
                 );
               })}
             </div>
+          </div>
+
+          {/* Active Card Position Indicator */}
+          <div
+            aria-hidden="true"
+            className="shrink-0 flex items-center justify-center gap-1.5 py-0.5 pointer-events-none"
+          >
+            {modeCards.map((card, idx) => (
+              <span
+                key={card.id}
+                className={`h-1.5 rounded-full transition-all duration-200 ${
+                  idx === selectedIndex
+                    ? 'w-5 bg-[#111111]/80'
+                    : 'w-1.5 bg-[#111111]/25'
+                }`}
+              />
+            ))}
           </div>
         </section>
       </div>
