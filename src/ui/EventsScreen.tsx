@@ -18,6 +18,37 @@ import { useGameStore } from '../store/useGameStore';
 import { useProgressionStore } from '../store/useProgressionStore';
 import { Chip, NavRail, Stepper, useSwipeGuard } from './components';
 
+const ROUND_LABELS = ['Round of 16', 'Quarterfinal', 'Semifinal', 'Final'];
+
+/* Table scene in the event's own felt: diamond rack for 9-ball, triangle for 8-ball,
+   plus a cup for bracket events. */
+const EventArt: React.FC<{ felt: string; nine: boolean; cup: boolean }> = ({ felt, nine, cup }) => {
+  const rows = nine ? [1, 2, 3, 2, 1] : [1, 2, 3, 4, 5];
+  const colors = ['#F7C600', '#1F5FD6', '#E0342B', '#6B2FA0', '#F26B1D', '#12894A', '#8E1F2F', '#111111'];
+  let n = 0;
+  return (
+    <svg viewBox="3 0 120 120" preserveAspectRatio="xMidYMid slice" className="absolute inset-0 w-full h-full" aria-hidden="true">
+      <rect width="130" height="120" fill={felt} />
+      <ellipse cx="60" cy="50" rx="56" ry="50" fill="#fff" opacity="0.1" />
+      {rows.map((count, row) =>
+        Array.from({ length: count }, (_, i) => {
+          const x = 42 + row * 10.5;
+          const y = 60 + (i - (count - 1) / 2) * 12;
+          return <circle key={`${row}-${i}`} cx={x} cy={y} r="5.8" fill={colors[n++ % colors.length]} stroke="#000" strokeOpacity="0.25" />;
+        })
+      )}
+      <circle cx="62" cy="96" r="5.8" fill="#fff" />
+      {cup && (
+        <g transform="translate(60 14)" fill="#F2C14E">
+          <path d="M-10 0H10V6C10 13 5 17 0 17S-10 13 -10 6Z" />
+          <path d="M-10 3h-5c0 6 3 8 7 8M10 3h5c0 6-3 8-7 8" fill="none" stroke="#F2C14E" strokeWidth="2" />
+          <path d="M-2 16h4v6h5v3H-7v-3h5z" />
+        </g>
+      )}
+    </svg>
+  );
+};
+
 export const EventsScreen: React.FC = () => {
   const { navigate, startEventMatch } = useGameStore();
   const prog = useProgressionStore();
@@ -41,17 +72,15 @@ export const EventsScreen: React.FC = () => {
     const scroller = scrollerRef.current;
     if (!scroller) return;
 
-    const scrollerRect = scroller.getBoundingClientRect();
-    const scrollerCenter = scrollerRect.left + scrollerRect.width / 2;
+    const scrollerCenter = scroller.scrollLeft + scroller.clientWidth / 2;
 
     let closestIdx = 0;
     let minAbsDist = Infinity;
 
     const offsets = cardRefs.current.map((cardEl, idx) => {
       if (!cardEl) return 0;
-      const rect = cardEl.getBoundingClientRect();
-      const cardCenter = rect.left + rect.width / 2;
-      const step = Math.max(rect.width + 12, 1);
+      const cardCenter = cardEl.offsetLeft + cardEl.offsetWidth / 2;
+      const step = Math.max(cardEl.offsetWidth + 12, 1);
       const normalized = (cardCenter - scrollerCenter) / step;
 
       const absDist = Math.abs(normalized);
@@ -81,11 +110,10 @@ export const EventsScreen: React.FC = () => {
 
       if (isPortrait) {
         width = Math.min(rect.width - 28, Math.max(260, rect.width * 0.84), 390);
-        height = Math.min(rect.height * 0.9, Math.max(width * 1.32, 360), 440);
+        height = Math.min(rect.height * 0.94, 460);
       } else {
-        height = Math.min(rect.height * 0.94, 420);
-        const targetWidth = Math.max(height * 1.26, 300);
-        width = Math.min(rect.width - 36, Math.max(rect.width * 0.64, 280), targetWidth, 430);
+        height = Math.min(rect.height * 0.96, 340);
+        width = Math.min(rect.width - 36, Math.max(rect.width * 0.7, 300), 540);
       }
 
       setCardBox({
@@ -107,12 +135,12 @@ export const EventsScreen: React.FC = () => {
 
   const scrollToIndex = (index: number) => {
     const clamped = Math.max(0, Math.min(events.length - 1, index));
+    const scroller = scrollerRef.current;
     const cardEl = cardRefs.current[clamped];
-    if (cardEl) {
-      cardEl.scrollIntoView({
+    if (scroller && cardEl) {
+      scroller.scrollTo({
+        left: cardEl.offsetLeft + cardEl.offsetWidth / 2 - scroller.clientWidth / 2,
         behavior: 'smooth',
-        inline: 'center',
-        block: 'nearest',
       });
     }
     setSelectedIdx(clamped);
@@ -155,7 +183,7 @@ export const EventsScreen: React.FC = () => {
               <Trophy className="w-3.5 h-3.5 text-[#F05A1A]" strokeWidth={1.85} />
               <span className="font-num font-semibold text-[12px]">
                 {prog.inventory.eventTrophies.length}
-                <span className="hidden sm:inline"> trophies</span>
+                <span className="hidden sm:inline"> {prog.inventory.eventTrophies.length === 1 ? 'trophy' : 'trophies'}</span>
               </span>
             </Chip>
             <Chip
@@ -181,7 +209,7 @@ export const EventsScreen: React.FC = () => {
               transformStyle: 'preserve-3d',
               paddingInline: `${sidePadding}px`,
             }}
-            className="w-full h-full flex items-center gap-3 sm:gap-4 overflow-x-auto overflow-y-hidden snap-x snap-mandatory no-scrollbar py-1"
+            className="relative w-full h-full flex items-center gap-3 sm:gap-4 overflow-x-auto overflow-y-hidden snap-x snap-mandatory no-scrollbar py-1"
           >
             {events.map((ev, idx) => {
               const rec = prog.getEventProgress(ev.id);
@@ -208,8 +236,9 @@ export const EventsScreen: React.FC = () => {
                     cardRefs.current[idx] = el;
                   }}
                   onClick={() => {
+                    if (isSelected) return;
                     soundEngine.playUiTap();
-                    if (!isSelected) scrollToIndex(idx);
+                    scrollToIndex(idx);
                   }}
                   style={{
                     width: `${cardBox.width}px`,
@@ -218,138 +247,99 @@ export const EventsScreen: React.FC = () => {
                     opacity,
                     zIndex: Math.round(20 - absOffset * 5),
                   }}
-                  className={`shrink-0 snap-center rounded-[22px] p-4 sm:p-5 h-compact:p-3 flex flex-col justify-between gap-2 transition-[box-shadow,border-color] duration-200 will-change-transform cursor-pointer border-2 relative overflow-y-auto custom-scroll ${
+                  className={`shrink-0 snap-center rounded-[22px] p-2 flex portrait:flex-col gap-2 sm:gap-3 transition-[box-shadow,border-color] duration-200 will-change-transform cursor-pointer border-2 overflow-hidden text-white ${
                     isSelected
-                      ? 'bg-[#121318] text-white border-[#F05A1A] ring-2 ring-[#F05A1A]/35 shadow-lg'
-                      : 'bg-[#1A1C23] text-white border-white/10 shadow-sm'
+                      ? 'bg-[#121318] border-[#F05A1A] ring-2 ring-[#F05A1A]/35 shadow-lg'
+                      : 'bg-[#1A1C23] border-white/10 shadow-sm'
                   }`}
                 >
-                  {/* Subtle Felt Color Accent Bar */}
-                  <div
-                    className="absolute top-0 inset-x-0 h-1"
-                    style={{ backgroundColor: table.feltPrimary }}
-                    aria-hidden="true"
-                  />
-
-                  {/* Top Badges */}
-                  <div className="flex items-center justify-between gap-2 shrink-0">
-                    <div className="flex items-center gap-1.5 min-w-0">
-                      <span className="px-2.5 py-0.5 rounded-full bg-[#F05A1A] text-white text-[12px] font-bold shrink-0">
-                        {ev.cadenceLabel}
-                      </span>
-                      <span className="text-[12px] text-white/75 font-num truncate">
-                        {ev.poolVariant === 'nineBall' ? '9-Ball' : '8-Ball'} · {ev.shotTimeSec}s ·{' '}
-                        {ev.winCoinMultiplier}x
-                      </span>
-                    </div>
-
-                    <div className="flex items-center gap-1.5 shrink-0">
-                      {claimable > 0 && (
-                        <span className="px-2 py-0.5 rounded-full bg-[#FFF1EA] text-[#F05A1A] text-[12px] font-bold">
-                          {claimable} reward{claimable > 1 ? 's' : ''}
-                        </span>
-                      )}
-                      <span className="text-[12px] font-num text-white/80 inline-flex items-center gap-1">
-                        <Clock className="w-3.5 h-3.5 text-[#F05A1A]" strokeWidth={2} />
-                        {ev.endsInLabel}
-                      </span>
-                    </div>
+                  <div className="relative rounded-[16px] overflow-hidden portrait:flex-1 portrait:min-h-[96px] landscape:w-[36%] shrink-0 portrait:shrink">
+                    <EventArt
+                      felt={table.feltPrimary}
+                      nine={ev.poolVariant === 'nineBall'}
+                      cup={ev.bracketRounds > 1}
+                    />
+                    <span className="absolute top-2 left-2 px-2.5 py-0.5 rounded-full bg-[#F05A1A] text-[11px] font-bold">
+                      {ev.cadenceLabel}
+                    </span>
+                    <span className="absolute bottom-2 inset-x-2 rounded-[8px] bg-black/55 px-2 py-0.5 text-[11px] font-medium text-center truncate">
+                      {table.name}
+                    </span>
                   </div>
 
-                  {/* Title & Subtitle */}
-                  <div className="min-w-0">
-                    <div className="flex items-center justify-between gap-2">
-                      <h2 className="text-[clamp(16px,2.3dvw,20px)] font-bold tracking-tight truncate">
-                        {ev.title}
-                      </h2>
-                      <div
-                        className="px-2 py-1 rounded-[10px] bg-white/8 border border-white/10 flex items-center gap-1.5 shrink-0"
-                        title={table.name}
+                  <div className="min-w-0 min-h-0 flex-1 portrait:flex-none flex flex-col justify-between gap-1.5 px-1 py-0.5">
+                    <div className="min-w-0">
+                      <div className="flex items-center justify-between gap-2 text-[11px] font-num">
+                        <span className="inline-flex items-center gap-1 text-white/80 truncate">
+                          <Clock className="w-3 h-3 text-[#F05A1A] shrink-0" strokeWidth={2} />
+                          {ev.endsInLabel}
+                        </span>
+                        {claimable > 0 && (
+                          <span className="px-2 rounded-full bg-[#FFF1EA] text-[#F05A1A] font-bold shrink-0">
+                            {claimable} reward{claimable > 1 ? 's' : ''}
+                          </span>
+                        )}
+                      </div>
+                      <h2 className="text-[17px] font-bold tracking-tight truncate">{ev.title}</h2>
+                      <p className="text-[12px] text-white/70 truncate h-short:hidden">{ev.subtitle}</p>
+                      <p className="text-[11px] text-white/80 font-num truncate">
+                        {ev.poolVariant === 'nineBall' ? '9-Ball' : '8-Ball'} · {ev.shotTimeSec}s shots ·{' '}
+                        {ev.winCoinMultiplier}x coins
+                      </p>
+                    </div>
+
+                    {ev.bracketRounds > 1 ? (
+                      <div className="rounded-[12px] bg-white/6 px-2 py-1 min-w-0">
+                        <Stepper
+                          dark
+                          steps={ROUND_LABELS.slice(-ev.bracketRounds).map((label, i) => ({
+                            label,
+                            status:
+                              rec.bracketRound > i + 1
+                                ? ('done' as const)
+                                : rec.bracketRound === i + 1
+                                ? ('active' as const)
+                                : ('pending' as const),
+                          }))}
+                        />
+                      </div>
+                    ) : (
+                      <div className="rounded-[12px] bg-white/6 px-2.5 py-1.5 text-[12px] leading-snug text-white/80 line-clamp-2">
+                        {ev.rulesNote}
+                      </div>
+                    )}
+
+                    <div className="flex items-center justify-between gap-2 pt-1.5 border-t border-white/10">
+                      <div className="min-w-0 text-[12px]">
+                        <div className="text-white/85 truncate">
+                          vs <strong className="text-white">{opp}</strong>{' '}
+                          <span className="capitalize">({tier})</span>
+                        </div>
+                        <div className="flex items-center gap-1 text-white/70 min-w-0">
+                          <Award
+                            className={`w-3.5 h-3.5 shrink-0 ${rec.trophyEarned ? 'text-[#F05A1A]' : 'text-white/50'}`}
+                            strokeWidth={2}
+                          />
+                          <span className="truncate">
+                            {rec.trophyEarned ? `Won: ${ev.trophyName}` : ev.trophyName}
+                          </span>
+                        </div>
+                      </div>
+
+                      <button
+                        type="button"
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          soundEngine.playUiTap();
+                          if (!isSelected) scrollToIndex(idx);
+                          else startEventMatch(ev.id);
+                        }}
+                        className="press-feedback shrink-0 min-h-[44px] px-4 rounded-[12px] bg-[#F05A1A] hover:bg-[#E14F12] text-white font-bold text-[13px] inline-flex items-center gap-1.5 cursor-pointer transition-colors"
                       >
-                        <span
-                          className="w-3 h-3 rounded-full border border-white/30 shrink-0"
-                          style={{ backgroundColor: table.feltPrimary }}
-                        />
-                        <span className="text-[12px] font-medium text-white/85 max-w-[92px] truncate">
-                          {table.name}
-                        </span>
-                      </div>
+                        {isSelected && <Play className="w-3.5 h-3.5 fill-white" strokeWidth={2} />}
+                        <span>{isSelected ? 'Play' : 'View'}</span>
+                      </button>
                     </div>
-                    <p className="text-[12px] text-white/70 truncate mt-0.5">{ev.subtitle}</p>
-                  </div>
-
-                  {/* Bracket Stepper (if bracket event) or Rules Note */}
-                  {ev.bracketRounds > 1 ? (
-                    <div className="rounded-[12px] bg-white/6 px-2.5 py-1.5 shrink-0">
-                      <Stepper
-                        dark
-                        steps={[
-                          {
-                            label: 'Quarterfinal',
-                            status:
-                              rec.bracketRound > 1
-                                ? 'done'
-                                : rec.bracketRound === 1
-                                ? 'active'
-                                : 'pending',
-                          },
-                          {
-                            label: 'Semifinal',
-                            status:
-                              rec.bracketRound > 2
-                                ? 'done'
-                                : rec.bracketRound === 2
-                                ? 'active'
-                                : 'pending',
-                          },
-                          {
-                            label: 'Final',
-                            status: rec.bracketRound === 3 ? 'active' : 'pending',
-                          },
-                        ]}
-                      />
-                    </div>
-                  ) : (
-                    <div className="rounded-[12px] bg-white/6 px-3 py-1.5 text-[12px] text-white/80 truncate shrink-0">
-                      {ev.rulesNote}
-                    </div>
-                  )}
-
-                  {/* Matchup Info + Play Trigger */}
-                  <div className="flex items-center justify-between gap-2.5 pt-1.5 border-t border-white/10 shrink-0">
-                    <div className="min-w-0 space-y-0.5 text-[12px]">
-                      <div className="text-white/85 truncate">
-                        vs <strong className="text-white">{opp}</strong> ({tier})
-                      </div>
-                      <div className="text-white/70 inline-flex items-center gap-1 truncate max-w-full">
-                        <Award
-                          className={`w-3.5 h-3.5 shrink-0 ${
-                            rec.trophyEarned ? 'text-[#F05A1A]' : 'text-white/50'
-                          }`}
-                          strokeWidth={2}
-                        />
-                        <span className="truncate">
-                          {rec.trophyEarned ? `Won: ${ev.trophyName}` : ev.trophyName}
-                        </span>
-                      </div>
-                    </div>
-
-                    <button
-                      type="button"
-                      onClick={(e) => {
-                        e.stopPropagation();
-                        soundEngine.playUiTap();
-                        if (!isSelected) {
-                          scrollToIndex(idx);
-                        } else {
-                          startEventMatch(ev.id);
-                        }
-                      }}
-                      className="press-feedback shrink-0 min-h-[44px] px-4 rounded-[12px] bg-[#F05A1A] hover:bg-[#E14F12] text-white font-bold text-[13px] inline-flex items-center gap-1.5 cursor-pointer transition-colors"
-                    >
-                      <Play className="w-3.5 h-3.5 fill-white" strokeWidth={2} />
-                      <span>Play</span>
-                    </button>
                   </div>
                 </div>
               );

@@ -139,14 +139,21 @@ export const ShopScreen: React.FC = () => {
     prewarmTableSprite(activeTable);
   }, [activeTable]);
 
+  const centerItem = (id: string, behavior: ScrollBehavior = 'smooth') => {
+    const shelf = shelfRef.current;
+    const el = itemRefs.current[id];
+    if (!shelf || !el) return;
+    shelf.scrollTo({
+      left: el.offsetLeft + el.offsetWidth / 2 - shelf.clientWidth / 2,
+      top: el.offsetTop + el.offsetHeight / 2 - shelf.clientHeight / 2,
+      behavior,
+    });
+  };
+
   const selectItem = (id: string) => {
     soundEngine.playUiTap();
     setSelectedIds((prev) => ({ ...prev, [tab]: id }));
-    itemRefs.current[id]?.scrollIntoView({
-      behavior: 'smooth',
-      inline: 'center',
-      block: 'nearest',
-    });
+    centerItem(id);
   };
 
   const stepItem = (dir: -1 | 1) => {
@@ -216,6 +223,12 @@ export const ShopScreen: React.FC = () => {
   ]);
 
   const affordable = prog.coins >= detail.price;
+  const activeIdx = activeList.findIndex((i) => i.id === detail.item.id);
+
+  // Keep the selected card in view after switching tab, filter or sort.
+  useEffect(() => {
+    centerItem(detail.item.id, 'auto');
+  }, [tab, filter, sortMode]);
 
   return (
     <div className="h-dvh w-dvw bg-[#EFEFF2] text-[#111111] flex portrait:flex-col-reverse landscape:flex-row safe-area-landscape gap-1.5 sm:gap-2 overflow-hidden">
@@ -269,8 +282,8 @@ export const ShopScreen: React.FC = () => {
         </header>
 
         {/* Split Layout: Top Realistic Gear Cards -> Transparent Preview Stage -> Bottom Spec & Action */}
-        <div className="flex-1 min-h-0 flex flex-col justify-between gap-1.5 sm:gap-2 overflow-hidden">
-          <div className="shrink-0 flex flex-col gap-1.5">
+        <div className="flex-1 min-h-0 flex portrait:flex-col landscape:flex-row gap-1.5 sm:gap-2 overflow-hidden">
+          <div className="shrink-0 landscape:shrink landscape:flex-[1.15] min-w-0 min-h-0 flex flex-col gap-1.5">
             <div className="flex items-center justify-between gap-1.5 flex-wrap px-0.5">
               <div className="flex items-center gap-1 bg-white border border-[#E2E2E7] rounded-full p-0.5">
                 {(
@@ -325,7 +338,8 @@ export const ShopScreen: React.FC = () => {
                   type="button"
                   aria-label="Previous item"
                   onClick={() => stepItem(-1)}
-                  className="press-feedback w-8 h-8 rounded-full bg-white hover:bg-[#F7F7F9] border border-[#E2E2E7] text-[#111111] flex items-center justify-center cursor-pointer"
+                  disabled={activeIdx <= 0}
+                  className="disabled:opacity-35 disabled:cursor-default press-feedback w-8 h-8 rounded-full bg-white hover:bg-[#F7F7F9] border border-[#E2E2E7] text-[#111111] flex items-center justify-center cursor-pointer"
                 >
                   <ChevronLeft className="w-4 h-4" strokeWidth={2.2} />
                 </button>
@@ -333,7 +347,8 @@ export const ShopScreen: React.FC = () => {
                   type="button"
                   aria-label="Next item"
                   onClick={() => stepItem(1)}
-                  className="press-feedback w-8 h-8 rounded-full bg-white hover:bg-[#F7F7F9] border border-[#E2E2E7] text-[#111111] flex items-center justify-center cursor-pointer"
+                  disabled={activeIdx < 0 || activeIdx >= activeList.length - 1}
+                  className="disabled:opacity-35 disabled:cursor-default press-feedback w-8 h-8 rounded-full bg-white hover:bg-[#F7F7F9] border border-[#E2E2E7] text-[#111111] flex items-center justify-center cursor-pointer"
                 >
                   <ChevronRight className="w-4 h-4" strokeWidth={2.2} />
                 </button>
@@ -344,10 +359,10 @@ export const ShopScreen: React.FC = () => {
             <div
               ref={shelfRef}
               {...swipeGuard}
-              className="flex items-stretch gap-2.5 overflow-x-auto no-scrollbar py-0.5 px-0.5"
+              className="relative no-scrollbar p-1 gap-2 portrait:flex portrait:items-stretch portrait:overflow-x-auto landscape:flex-1 landscape:min-h-0 landscape:overflow-y-auto landscape:grid landscape:grid-cols-[repeat(auto-fill,minmax(136px,1fr))] landscape:auto-rows-max landscape:content-start"
             >
               {activeList.length === 0 ? (
-                <div className="w-full py-2.5 rounded-[14px] bg-white border border-[#E2E2E7] text-center text-[12px] text-[#78787E]">
+                <div className="w-full col-span-full py-2.5 rounded-[14px] bg-white border border-[#E2E2E7] text-center text-[12px] text-[#78787E]">
                   No items match the current filter.
                 </div>
               ) : (
@@ -386,7 +401,7 @@ export const ShopScreen: React.FC = () => {
                       }}
                       type="button"
                       onClick={() => selectItem(entry.id)}
-                      className={`w-[166px] sm:w-[180px] shrink-0 rounded-[16px] p-2.5 text-left flex flex-col justify-between gap-2 cursor-pointer transition-all border ${
+                      className={`portrait:w-[166px] portrait:sm:w-[180px] portrait:shrink-0 min-w-0 rounded-[16px] p-2.5 text-left flex flex-col justify-between gap-2 cursor-pointer transition-all border ${
                         selected
                           ? 'bg-white text-[#111111] border-[#F05A1A] ring-2 ring-[#F05A1A]/25 shadow-[0_6px_16px_-6px_rgba(17,17,17,0.16)]'
                           : 'bg-white/90 hover:bg-white text-[#111111] border-[#E2E2E7]'
@@ -400,7 +415,7 @@ export const ShopScreen: React.FC = () => {
                           <Chip variant="neutral">Owned</Chip>
                         ) : (
                           <span className="px-1.5 py-0.5 rounded-md bg-[#F4F4F7] text-[10px] font-num font-extrabold text-[#111111]">
-                            {price === 0 ? 'FREE' : `${price}c`}
+                            {price === 0 ? 'FREE' : `${price} coins`}
                           </span>
                         )}
                         <span className="text-[10px] font-bold uppercase tracking-wider text-[#78787E]">
@@ -456,11 +471,10 @@ export const ShopScreen: React.FC = () => {
                                 'radial-gradient(ellipse at 50% 35%, rgba(255,255,255,0.18), rgba(0,0,0,0.28))',
                             }}
                           >
-                            {/* Center Baize Spot */}
                             <span className="w-1.5 h-1.5 rounded-full bg-white/45" />
-                            {/* Corner & Side Pockets */}
-                            <span className="w-1.5 h-1.5 rounded-full bg-[#0B0D0C] border border-amber-300/60" />
-                            <span className="w-1.5 h-1.5 rounded-full bg-[#0B0D0C] border border-amber-300/60" />
+                            {['top-0 left-0', 'top-0 left-1/2 -translate-x-1/2', 'top-0 right-0', 'bottom-0 left-0', 'bottom-0 left-1/2 -translate-x-1/2', 'bottom-0 right-0'].map((pos) => (
+                              <span key={pos} className={`absolute ${pos} w-1.5 h-1.5 rounded-full bg-[#0B0D0C] border border-amber-300/60`} />
+                            ))}
                           </div>
                         </div>
                       )}
@@ -503,8 +517,9 @@ export const ShopScreen: React.FC = () => {
             </div>
           </div>
 
+          <div className="flex-1 min-w-0 min-h-0 flex flex-col gap-1.5 overflow-hidden">
           {/* Transparent Stage: Only the Cue, Table, or Ball Set */}
-          <div className="relative flex-1 min-h-[115px] w-full flex items-center justify-center overflow-hidden pointer-events-none select-none">
+          <div className="relative flex-1 min-h-[64px] w-full flex items-center justify-center overflow-hidden pointer-events-none select-none">
             <div className="relative w-full h-full max-w-[460px] flex items-center justify-center">
               <div className="w-full h-full flex items-center justify-center drop-shadow-[0_14px_20px_rgba(17,17,17,0.2)]">
                 {tab === 'cues' && <CuePreviewCanvas cue={activeCue} />}
@@ -519,9 +534,9 @@ export const ShopScreen: React.FC = () => {
           </div>
 
           {/* Bottom Spec Strip & Buy / Equip Action */}
-          <div className="shrink-0 rounded-[18px] bg-white border border-[#E2E2E7] p-2.5 sm:p-3 flex flex-col sm:flex-row sm:items-center justify-between gap-2.5">
-            <div className="flex-1 min-w-0 flex flex-col sm:flex-row sm:items-center gap-2 sm:gap-4">
-              <div className="min-w-0 sm:max-w-[240px]">
+          <div className="min-h-0 rounded-[18px] bg-white border border-[#E2E2E7] p-2.5 h-short:p-2 flex flex-col gap-2 h-short:gap-1.5">
+            <div className="min-h-0 overflow-y-auto custom-scroll flex flex-col gap-2 h-short:gap-1">
+              <div className="min-w-0 shrink-0">
                 <div className="flex items-center gap-1.5">
                   <RarityChip rarity={detail.item.rarity} />
                   <span className="text-[11px] font-num font-extrabold text-[#111111] inline-flex items-center gap-0.5">
@@ -538,12 +553,12 @@ export const ShopScreen: React.FC = () => {
                 <h2 className="mt-1 text-[14px] sm:text-[15px] font-extrabold text-[#111111] truncate leading-tight">
                   {detail.item.name}
                 </h2>
-                <p className="text-[11px] text-[#6E6E74] truncate leading-snug">
+                <p className="text-[11px] text-[#6E6E74] truncate leading-snug h-short:hidden">
                   {detail.item.description}
                 </p>
               </div>
 
-              <div className="flex-1 min-w-0">
+              <div className="min-w-0 shrink-0">
                 {detail.category === 'cues' && (
                   <CueComparisonBars cue={detail.item} equippedCue={equippedCue} />
                 )}
@@ -600,7 +615,7 @@ export const ShopScreen: React.FC = () => {
                   } as ShopSkinItem);
                 }
               }}
-              className={`w-full sm:w-auto sm:min-w-[144px] min-h-[40px] sm:min-h-[44px] shrink-0 rounded-[12px] px-4 text-[12px] sm:text-[13px] font-extrabold uppercase tracking-wide flex items-center justify-center gap-1.5 transition-all select-none ${
+              className={`w-full min-h-[44px] h-short:min-h-[40px] shrink-0 rounded-[12px] px-4 text-[12px] sm:text-[13px] font-extrabold uppercase tracking-wide flex items-center justify-center gap-1.5 transition-all select-none ${
                 detail.equipped
                   ? 'cursor-default bg-[#ECECEF] text-[#78787E] border border-[#E0E0E6]'
                   : detail.owned
@@ -621,10 +636,13 @@ export const ShopScreen: React.FC = () => {
                   : detail.owned
                   ? 'Equip'
                   : affordable
-                  ? `Buy · ${detail.price}`
+                  ? detail.price === 0
+                    ? 'Get free'
+                    : `Buy · ${detail.price}`
                   : `Need ${detail.price - prog.coins}`}
               </span>
             </button>
+          </div>
           </div>
         </div>
       </div>

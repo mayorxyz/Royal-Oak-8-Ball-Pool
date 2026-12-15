@@ -42,7 +42,8 @@ interface CarouselModeCard {
   title: string;
   subtitle: string;
   statLabel: string;
-  imageUrl?: string;
+  imageUrl: string;
+  progress?: number; // 0 to 1
   locked?: boolean;
   highlight?: boolean;
   icon: React.ComponentType<{ className?: string; strokeWidth?: number }>;
@@ -229,41 +230,8 @@ const ModeCardMotif: React.FC<{ id: ModeCardThemeId; locked?: boolean }> = ({ id
   }
 };
 
-const ClubsCrestArt: React.FC = () => (
-  <svg
-    viewBox="0 0 240 240"
-    className="absolute inset-0 w-full h-full pointer-events-none select-none"
-    aria-hidden="true"
-  >
-    <defs>
-      <radialGradient id="clubBgGlow" cx="50%" cy="42%" r="60%">
-        <stop offset="0%" stopColor="#F05A1A" stopOpacity="0.34" />
-        <stop offset="52%" stopColor="#1E242B" stopOpacity="0.95" />
-        <stop offset="100%" stopColor="#0D0E12" stopOpacity="1" />
-      </radialGradient>
-      <linearGradient id="clubCueGrad" x1="0%" y1="0%" x2="100%" y2="100%">
-        <stop offset="0%" stopColor="#E6C79C" />
-        <stop offset="45%" stopColor="#A66B38" />
-        <stop offset="100%" stopColor="#2B1A0E" />
-      </linearGradient>
-    </defs>
-    <rect width="240" height="240" fill="url(#clubBgGlow)" />
-    <circle cx="120" cy="112" r="64" fill="none" stroke="rgba(255,255,255,0.14)" strokeWidth="2" />
-    <circle cx="120" cy="112" r="54" fill="rgba(17,17,17,0.55)" stroke="#F05A1A" strokeOpacity="0.55" strokeWidth="1.5" />
-    <line x1="64" y1="168" x2="176" y2="56" stroke="url(#clubCueGrad)" strokeWidth="6" strokeLinecap="round" />
-    <line x1="176" y1="168" x2="64" y2="56" stroke="url(#clubCueGrad)" strokeWidth="6" strokeLinecap="round" />
-    <polygon
-      points="120,78 152,134 88,134"
-      fill="none"
-      stroke="rgba(255,255,255,0.75)"
-      strokeWidth="3"
-      strokeLinejoin="round"
-    />
-    <circle cx="120" cy="100" r="8" fill="#F05A1A" />
-    <circle cx="111" cy="116" r="8" fill="#FFFFFF" />
-    <circle cx="129" cy="116" r="8" fill="#1D4ED8" />
-  </svg>
-);
+// Survives leaving the menu, so returning lands on the same card.
+let lastSelectedIndex = 0;
 
 export const MainMenu: React.FC = () => {
   const { navigate, openTour } = useGameStore();
@@ -272,7 +240,7 @@ export const MainMenu: React.FC = () => {
   const cardRefs = useRef<Array<HTMLButtonElement | null>>([]);
   const swipeGuard = useSwipeGuard();
 
-  const [selectedIndex, setSelectedIndex] = useState(0);
+  const [selectedIndex, setSelectedIndex] = useState(lastSelectedIndex);
   const [cardOffsets, setCardOffsets] = useState<number[]>([]);
   const [cardBox, setCardBox] = useState<{ width: number; height: number }>({
     width: 300,
@@ -317,6 +285,7 @@ export const MainMenu: React.FC = () => {
       subtitle: 'Solids & stripes · 10 halls',
       statLabel: `${eightStars}/300`,
       imageUrl: eightBallImg,
+      progress: eightCount / 100,
       icon: Star,
       onSelect: () => openTour('eightBall'),
     },
@@ -329,6 +298,7 @@ export const MainMenu: React.FC = () => {
         : 'Clear 8-Ball W1 boss',
       statLabel: `${nineStars}/300`,
       imageUrl: nineBallImg,
+      progress: nineCount / 100,
       locked: !nineBallUnlocked,
       icon: Star,
       onSelect: () => openTour('nineBall'),
@@ -340,6 +310,7 @@ export const MainMenu: React.FC = () => {
       subtitle: 'Win stars to unlock tables',
       statLabel: `${champStars} ★`,
       imageUrl: championshipsImg,
+      progress: champUnlocked / Math.max(1, championships.length),
       icon: Trophy,
       onSelect: () => navigate('championships'),
     },
@@ -352,6 +323,7 @@ export const MainMenu: React.FC = () => {
         : 'Single-elimination city cups',
       statLabel: `${tournTrophies} cups`,
       imageUrl: tournamentsImg,
+      progress: tournTrophies / Math.max(1, TOURNAMENTS.length),
       highlight: tournActive,
       icon: Crown,
       onSelect: () => navigate('tournaments'),
@@ -382,17 +354,15 @@ export const MainMenu: React.FC = () => {
     const scroller = scrollerRef.current;
     if (!scroller) return;
 
-    const scrollerRect = scroller.getBoundingClientRect();
-    const scrollerCenter = scrollerRect.left + scrollerRect.width / 2;
+    const scrollerCenter = scroller.scrollLeft + scroller.clientWidth / 2;
 
     let closestIdx = 0;
     let minAbsDist = Infinity;
 
     const offsets = cardRefs.current.map((cardEl, idx) => {
       if (!cardEl) return 0;
-      const rect = cardEl.getBoundingClientRect();
-      const cardCenter = rect.left + rect.width / 2;
-      const step = Math.max(rect.width + 10, 1);
+      const cardCenter = cardEl.offsetLeft + cardEl.offsetWidth / 2;
+      const step = Math.max(cardEl.offsetWidth + 10, 1);
       const normalized = (cardCenter - scrollerCenter) / step;
 
       const absDist = Math.abs(normalized);
@@ -405,7 +375,24 @@ export const MainMenu: React.FC = () => {
 
     setCardOffsets(offsets);
     setSelectedIndex(closestIdx);
+    lastSelectedIndex = closestIdx;
   }, []);
+
+  const centerCard = (index: number, behavior: ScrollBehavior) => {
+    const scroller = scrollerRef.current;
+    const cardEl = cardRefs.current[index];
+    if (!scroller || !cardEl) return;
+    scroller.scrollTo({
+      left: cardEl.offsetLeft + cardEl.offsetWidth / 2 - scroller.clientWidth / 2,
+      behavior,
+    });
+  };
+
+  // Re-centre once the card size is known, and again after rotation or resize.
+  useEffect(() => {
+    centerCard(lastSelectedIndex, 'auto');
+    update3DTransforms();
+  }, [cardBox.width, cardBox.height, update3DTransforms]);
 
   useEffect(() => {
     const scroller = scrollerRef.current;
@@ -430,7 +417,7 @@ export const MainMenu: React.FC = () => {
 
       setCardBox({
         width: Math.max(180, Math.round(width)),
-        height: Math.max(150, Math.round(height)),
+        height: Math.round(Math.min(rect.height - 8, Math.max(150, height))),
       });
       window.requestAnimationFrame(update3DTransforms);
     };
@@ -447,14 +434,7 @@ export const MainMenu: React.FC = () => {
 
   const scrollToIndex = (index: number) => {
     const clamped = Math.max(0, Math.min(modeCards.length - 1, index));
-    const cardEl = cardRefs.current[clamped];
-    if (cardEl) {
-      cardEl.scrollIntoView({
-        behavior: 'smooth',
-        inline: 'center',
-        block: 'nearest',
-      });
-    }
+    centerCard(clamped, 'smooth');
     setSelectedIndex(clamped);
   };
 
@@ -527,7 +507,7 @@ export const MainMenu: React.FC = () => {
                 const Icon = tile.icon;
                 return (
                   <button
-                    key={tile.label}
+                    key={tile.icon === Gift ? 'daily' : tile.label}
                     type="button"
                     title={`${tile.label} · ${tile.sublabel}`}
                     aria-label={`${tile.label} · ${tile.sublabel}`}
@@ -535,7 +515,7 @@ export const MainMenu: React.FC = () => {
                       soundEngine.playUiTap();
                       tile.onClick();
                     }}
-                    className={`press-feedback hit-expand relative w-9 h-9 sm:w-10 sm:h-10 rounded-xl flex items-center justify-center cursor-pointer border transition-transform active:translate-y-[1px] shrink-0 ${
+                    className={`press-feedback hit-expand relative min-w-9 h-9 sm:min-w-10 sm:h-10 min-[780px]:px-2.5 gap-1.5 rounded-xl flex items-center justify-center cursor-pointer border transition-transform active:translate-y-[1px] shrink-0 ${
                       tile.highlight
                         ? 'bg-gradient-to-b from-[#FFF6F1] to-[#FFE8DC] border-[#F05A1A]/45 shadow-[0_3px_8px_-2px_rgba(240,90,26,0.24),0_2px_0_rgba(240,90,26,0.25),inset_0_1px_0_#fff]'
                         : 'bg-gradient-to-b from-white to-[#F7F7F9] border-[#E4E4E8] shadow-[0_3px_8px_-2px_rgba(17,17,17,0.08),0_2px_0_#DCDCE0,inset_0_1px_0_#fff]'
@@ -547,6 +527,9 @@ export const MainMenu: React.FC = () => {
                       }`}
                       strokeWidth={1.85}
                     />
+                    <span className="hidden min-[780px]:inline text-[11px] font-semibold text-[#111111] whitespace-nowrap">
+                      {tile.label}
+                    </span>
                     {tile.highlight && (
                       <span className="absolute top-1 right-1 w-1.5 h-1.5 rounded-full bg-[#F05A1A]" />
                     )}
@@ -576,7 +559,7 @@ export const MainMenu: React.FC = () => {
                 transformStyle: 'preserve-3d',
                 paddingInline: `max(12px, calc(50% - ${cardBox.width / 2}px))`,
               }}
-              className="w-full h-full flex items-center gap-2.5 sm:gap-3.5 overflow-x-auto overflow-y-hidden snap-x snap-mandatory no-scrollbar py-1"
+              className="relative w-full h-full flex items-center gap-2.5 sm:gap-3.5 overflow-x-auto overflow-y-hidden snap-x snap-mandatory no-scrollbar py-1"
             >
               {modeCards.map((card, idx) => {
                 const Icon = card.icon;
@@ -626,18 +609,15 @@ export const MainMenu: React.FC = () => {
                         : theme.idleBorder
                     }`}
                   >
-                    {card.imageUrl ? (
-                      <img
-                        src={card.imageUrl}
-                        alt={card.badge}
-                        referrerPolicy="no-referrer"
-                        className={`absolute inset-0 w-full h-full object-cover pointer-events-none select-none transition-transform duration-300 ${
-                          isSelected ? 'scale-105' : 'scale-100'
-                        } ${isLocked ? 'opacity-40 grayscale' : 'opacity-90'}`}
-                      />
-                    ) : (
-                      <ClubsCrestArt />
-                    )}
+                    <img
+                      src={card.imageUrl}
+                      alt=""
+                      draggable={false}
+                      referrerPolicy="no-referrer"
+                      className={`absolute inset-0 w-full h-full object-cover pointer-events-none select-none transition-transform duration-300 ${
+                        isSelected ? 'scale-105' : 'scale-100'
+                      } ${isLocked ? 'opacity-40 grayscale' : 'opacity-90'}`}
+                    />
 
                     <div
                       className={`absolute inset-0 pointer-events-none bg-gradient-to-t ${
@@ -653,7 +633,7 @@ export const MainMenu: React.FC = () => {
 
                     <div className="relative z-10 flex items-center justify-between gap-2 min-w-0">
                       <span
-                        className={`px-2.5 py-1 text-[12px] sm:text-[13px] font-semibold inline-flex items-center gap-1.5 truncate shadow-sm ${
+                        className={`px-2.5 py-1 text-[12px] sm:text-[13px] font-semibold inline-flex items-center gap-1.5 min-w-0 truncate shadow-sm ${
                           isLocked
                             ? 'rounded-full bg-black/75 text-white/90 border border-white/25'
                             : theme.badgeClass
@@ -673,9 +653,6 @@ export const MainMenu: React.FC = () => {
 
                     <div className="relative z-10 flex items-end justify-between gap-3 min-w-0">
                       <div className="space-y-0.5 min-w-0 flex-1">
-                        {!isLocked && (
-                          <div className={`h-[3px] w-12 rounded-full mb-1.5 ${theme.accentLine}`} />
-                        )}
                         <div className="text-[clamp(22px,4dvw,30px)] h-short:text-[clamp(20px,5.2dvh,26px)] font-bold font-num leading-tight tracking-[-0.02em] truncate text-white drop-shadow">
                           {card.title}
                         </div>
@@ -686,6 +663,14 @@ export const MainMenu: React.FC = () => {
                         >
                           {card.subtitle}
                         </div>
+                        {!isLocked && card.progress !== undefined && (
+                          <div className="!mt-1.5 h-1 w-full max-w-[160px] rounded-full bg-white/20 overflow-hidden">
+                            <div
+                              className={`h-full rounded-full ${theme.accentLine}`}
+                              style={{ width: `${Math.min(100, card.progress * 100)}%` }}
+                            />
+                          </div>
+                        )}
                       </div>
 
                       <span
