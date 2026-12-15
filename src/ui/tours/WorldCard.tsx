@@ -1,5 +1,5 @@
 import React from 'react';
-import { ArrowRight, Lock, Star } from 'lucide-react';
+import { Lock, Star } from 'lucide-react';
 import { WorldDef } from '../../modes/types';
 import { WorldUnlockStatus } from '../../store/useProgressionStore';
 import { TablePreviewCanvas } from '../shop/ShopPreviewCanvas';
@@ -144,23 +144,6 @@ export const WorldCard: React.FC<WorldCardProps> = ({
             </div>
           )}
         </div>
-
-        {showcase && (
-          <span
-            aria-hidden="true"
-            className={`shrink-0 w-9 h-9 sm:w-10 sm:h-10 rounded-full flex items-center justify-center border transition-opacity ${
-              selected
-                ? 'bg-white/18 border-white/35 text-white opacity-100 backdrop-blur-sm'
-                : 'bg-black/25 border-white/15 text-white/60 opacity-65'
-            }`}
-          >
-            {unlocked ? (
-              <ArrowRight className="w-4 h-4" strokeWidth={2.2} />
-            ) : (
-              <Lock className="w-4 h-4" strokeWidth={2} />
-            )}
-          </span>
-        )}
       </div>
     </button>
   );

@@ -1,5 +1,5 @@
 import React, { useCallback, useMemo, useRef, useState } from 'react';
-import { ChevronLeft, ChevronRight, Coins, Crown, Lock, Play, Trophy } from 'lucide-react';
+import { Coins, Crown, Lock, Play, Trophy } from 'lucide-react';
 import { soundEngine } from '../audio/soundEngine';
 import {
   TOURNAMENTS,
@@ -155,11 +155,6 @@ export const TournamentsScreen: React.FC = () => {
     []
   );
 
-  const stepTournament = (dir: -1 | 1) => {
-    soundEngine.playUiTap();
-    carouselRef.current?.step(dir);
-  };
-
   return (
     <div className="h-dvh w-dvw bg-[#EFEFF2] text-[#111111] flex portrait:flex-col-reverse landscape:flex-row safe-area-landscape gap-1.5 sm:gap-2 overflow-hidden">
       <NavRail activeTab="play" />
@@ -172,6 +167,27 @@ export const TournamentsScreen: React.FC = () => {
             soundEngine.playUiTap();
             navigate('menu');
           }}
+          centerContent={
+            <div className="no-scrollbar flex items-center justify-center gap-1.5 sm:gap-2 overflow-x-auto">
+              {tabs.map((item) => (
+                <button
+                  key={item.id}
+                  type="button"
+                  onClick={() => {
+                    soundEngine.playUiTap();
+                    setTab(item.id);
+                  }}
+                  className={`hit-expand min-h-[34px] px-2.5 sm:px-3.5 rounded-full text-[12px] font-bold uppercase whitespace-nowrap cursor-pointer transition-colors ${
+                    tab === item.id
+                      ? 'bg-[#111111] text-white'
+                      : 'bg-white text-[#6E6E74] border border-[#E2E2E7] hover:text-[#111111]'
+                  }`}
+                >
+                  {item.label}
+                </button>
+              ))}
+            </div>
+          }
           rightContent={
             <Chip
               variant="neutral"
@@ -183,35 +199,10 @@ export const TournamentsScreen: React.FC = () => {
           }
         />
 
-        <div className="shrink-0 flex justify-center gap-2 pb-0.5">
-          {tabs.map((item) => (
-            <button
-              key={item.id}
-              type="button"
-              onClick={() => {
-                soundEngine.playUiTap();
-                setTab(item.id);
-              }}
-              className={`hit-expand min-h-[34px] px-3.5 rounded-full text-[12px] font-bold uppercase whitespace-nowrap cursor-pointer transition-colors ${
-                tab === item.id
-                  ? 'bg-[#111111] text-white'
-                  : 'bg-white text-[#6E6E74] border border-[#E2E2E7] hover:text-[#111111]'
-              }`}
-            >
-              {item.label}
-            </button>
-          ))}
-        </div>
-
         {/* TABLES — Real Pool Table Skin Cards */}
         {tab === 'circuit' && (
           <>
-            <div className="relative flex-1 min-h-0 w-full rounded-[22px] bg-gradient-to-b from-white/85 to-[#E6E6EB]/85 border border-[#DFDFE5] shadow-[inset_0_1px_0_rgba(255,255,255,0.9)] flex items-center overflow-hidden">
-              <div
-                aria-hidden="true"
-                className="pointer-events-none absolute left-1/2 top-1/2 -translate-x-1/2 -translate-y-1/2 w-80 h-44 rounded-full bg-white/80 blur-2xl"
-              />
-
+            <div className="relative flex-1 min-h-0 w-full flex items-center">
               <CoverflowCarousel
                 ref={carouselRef}
                 items={TOURNAMENTS}
@@ -387,23 +378,6 @@ export const TournamentsScreen: React.FC = () => {
                   );
                 }}
               />
-
-              <button
-                type="button"
-                aria-label="Previous tournament"
-                onClick={() => stepTournament(-1)}
-                className="hit-expand absolute left-2 top-1/2 -translate-y-1/2 z-[120] w-9 h-9 sm:w-10 sm:h-10 rounded-full bg-white hover:bg-[#F7F7F9] border border-[#E2E2E7] text-[#111111] flex items-center justify-center cursor-pointer shadow-sm transition-colors"
-              >
-                <ChevronLeft className="w-4 h-4" strokeWidth={2.4} />
-              </button>
-              <button
-                type="button"
-                aria-label="Next tournament"
-                onClick={() => stepTournament(1)}
-                className="hit-expand absolute right-2 top-1/2 -translate-y-1/2 z-[120] w-9 h-9 sm:w-10 sm:h-10 rounded-full bg-white hover:bg-[#F7F7F9] border border-[#E2E2E7] text-[#111111] flex items-center justify-center cursor-pointer shadow-sm transition-colors"
-              >
-                <ChevronRight className="w-4 h-4" strokeWidth={2.4} />
-              </button>
             </div>
 
             {/* Position Indicator Dots */}

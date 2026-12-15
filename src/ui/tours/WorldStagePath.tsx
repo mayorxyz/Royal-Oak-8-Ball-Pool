@@ -99,7 +99,7 @@ export const WorldStagePath: React.FC<WorldStagePathProps> = ({
           fullHeight
             ? 'flex-1 min-h-0 overflow-y-auto'
             : 'landscape:flex-1 landscape:min-h-0 landscape:overflow-y-auto'
-        } custom-scroll py-0.5`}
+        } custom-scroll p-1.5`}
       >
         <div
           className={`${

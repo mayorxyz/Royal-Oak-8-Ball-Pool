@@ -1,6 +1,5 @@
 import React, { useCallback, useMemo, useState } from 'react';
 import {
-  ArrowRight,
   Backpack,
   Calendar,
   Coins,
@@ -577,21 +576,6 @@ export const MainMenu: React.FC = () => {
                           </div>
                         )}
                       </div>
-
-                      <span
-                        aria-hidden="true"
-                        className={`shrink-0 w-9 h-9 sm:w-10 sm:h-10 rounded-full flex items-center justify-center border transition-opacity ${
-                          isSelected
-                            ? 'bg-white/18 border-white/35 text-white opacity-100 backdrop-blur-sm'
-                            : 'bg-black/25 border-white/15 text-white/60 opacity-65'
-                        }`}
-                      >
-                        {isLocked ? (
-                          <Lock className="w-4 h-4" strokeWidth={2} />
-                        ) : (
-                          <ArrowRight className="w-4 h-4" strokeWidth={2.2} />
-                        )}
-                      </span>
                     </div>
                   </button>
                 );

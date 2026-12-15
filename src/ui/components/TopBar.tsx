@@ -5,6 +5,7 @@ interface TopBarProps {
   title: string;
   leftMode?: 'back' | 'menu' | 'none';
   onLeftClick?: () => void;
+  centerContent?: React.ReactNode;
   rightContent?: React.ReactNode;
   className?: string;
 }
@@ -13,6 +14,7 @@ export const TopBar: React.FC<TopBarProps> = ({
   title,
   leftMode = 'back',
   onLeftClick,
+  centerContent,
   rightContent,
   className = '',
 }) => {
@@ -40,6 +42,12 @@ export const TopBar: React.FC<TopBarProps> = ({
           {title}
         </h1>
       </div>
+
+      {centerContent && (
+        <div className="flex items-center justify-center gap-1.5 sm:gap-2 shrink-0 min-w-0">
+          {centerContent}
+        </div>
+      )}
 
       {rightContent && (
         <div className="flex items-center justify-end gap-1 sm:gap-1.5 shrink-0 min-w-0">

@@ -1,7 +1,6 @@
 import React, { useCallback, useMemo, useRef, useState } from 'react';
 import {
   ChevronLeft,
-  ChevronRight,
   Coins,
   Lock,
   Star,
@@ -86,11 +85,6 @@ export const ChampionshipScreen: React.FC = () => {
     []
   );
 
-  const stepChampionship = (dir: -1 | 1) => {
-    soundEngine.playUiTap();
-    carouselRef.current?.step(dir);
-  };
-
   const activeChamp = championships[selectedIdx];
 
   return (
@@ -153,13 +147,7 @@ export const ChampionshipScreen: React.FC = () => {
         </header>
 
         {/* Main Pool Table Carousel Stage (Light Arena Backdrop, No Black Box) */}
-        <div className="relative flex-1 min-h-0 w-full rounded-[22px] bg-gradient-to-b from-white/85 to-[#E6E6EB]/85 border border-[#DFDFE5] shadow-[inset_0_1px_0_rgba(255,255,255,0.9)] flex items-center overflow-hidden">
-          {/* Soft overhead arena light */}
-          <div
-            aria-hidden
-            className="pointer-events-none absolute left-1/2 top-1/2 -translate-x-1/2 -translate-y-1/2 w-80 h-44 rounded-full bg-white/80 blur-2xl"
-          />
-
+        <div className="relative flex-1 min-h-0 w-full flex items-center">
           <CoverflowCarousel
             ref={carouselRef}
             items={championships}
@@ -308,23 +296,6 @@ export const ChampionshipScreen: React.FC = () => {
               );
             }}
           />
-
-          <button
-            type="button"
-            aria-label="Previous championship"
-            onClick={() => stepChampionship(-1)}
-            className="hit-expand absolute left-2 top-1/2 -translate-y-1/2 z-[120] w-9 h-9 sm:w-10 sm:h-10 rounded-full bg-white hover:bg-[#F7F7F9] border border-[#E2E2E7] text-[#111111] flex items-center justify-center cursor-pointer shadow-sm transition-colors"
-          >
-            <ChevronLeft className="w-4 h-4" strokeWidth={2.4} />
-          </button>
-          <button
-            type="button"
-            aria-label="Next championship"
-            onClick={() => stepChampionship(1)}
-            className="hit-expand absolute right-2 top-1/2 -translate-y-1/2 z-[120] w-9 h-9 sm:w-10 sm:h-10 rounded-full bg-white hover:bg-[#F7F7F9] border border-[#E2E2E7] text-[#111111] flex items-center justify-center cursor-pointer shadow-sm transition-colors"
-          >
-            <ChevronRight className="w-4 h-4" strokeWidth={2.4} />
-          </button>
         </div>
 
         {/* Active Card Position Indicator */}

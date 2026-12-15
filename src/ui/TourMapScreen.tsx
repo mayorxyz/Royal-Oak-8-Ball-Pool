@@ -1,5 +1,5 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { Coins, Lock, Star } from 'lucide-react';
+import { Coins, Star } from 'lucide-react';
 import { soundEngine } from '../audio/soundEngine';
 import { wallet } from '../economy/wallet';
 import { getGameMode } from '../modes';
@@ -16,13 +16,12 @@ import {
 import { NewRuleModal, StageDetailsPanel, WorldCard, WorldStagePath } from './tours';
 
 export const TourMapScreen: React.FC = () => {
-  const { navigate, startTourStage, selectedMapTourId, setSelectedMapTourId } = useGameStore();
+  const { navigate, startTourStage, selectedMapTourId } = useGameStore();
   const prog = useProgressionStore();
 
   const tourId: TourId = selectedMapTourId;
   const mode = getGameMode(tourId);
   const tourProgress = prog.tours[tourId];
-  const nineBallUnlocked = prog.isNineBallTourUnlocked();
 
   const currentStage = useMemo(
     () =>
@@ -112,24 +111,6 @@ export const TourMapScreen: React.FC = () => {
   const selectedWorldUnlock = prog.getWorldUnlockStatus(tourId, selectedWorld.world);
   const firstClearClaimed = wallet.hasClaimedFirstClear(selectedStage.id, tourId);
 
-  const handleTourSwitch = (tid: TourId) => {
-    if (tid === tourId) return;
-    soundEngine.playUiTap();
-    setSelectedMapTourId(tid);
-    const nextMode = getGameMode(tid);
-    const nextProg = prog.tours[tid];
-    const nextCurrent =
-      nextMode.stages.find(
-        (s) => prog.isStageUnlocked(tid, s.id) && !nextProg[s.id]?.completed
-      ) ??
-      nextMode.stages.find((s) => !nextProg[s.id]?.completed) ??
-      nextMode.stages[nextMode.stages.length - 1];
-    setSelectedWorldNum(nextCurrent.world);
-    setCenteredWorldIdx(Math.max(0, nextCurrent.world - 1));
-    setSelectedStageId(nextCurrent.id);
-    setMobileStep('worlds');
-  };
-
   const handleSelectWorld = (worldNum: number) => {
     soundEngine.playUiTap();
     setSelectedWorldNum(worldNum);
@@ -188,29 +169,6 @@ export const TourMapScreen: React.FC = () => {
         }
         rightContent={
           <div className="flex items-center gap-1.5 sm:gap-2">
-            {/* Ruleset Switcher */}
-            <div className="flex items-center gap-0.5 p-0.5 sm:p-1 rounded-full bg-white border border-[#E2E2E7]">
-              {(['eightBall', 'nineBall'] as TourId[]).map((tid) => {
-                const active = tourId === tid;
-                const locked = tid === 'nineBall' && !nineBallUnlocked;
-                return (
-                  <button
-                    key={tid}
-                    type="button"
-                    onClick={() => handleTourSwitch(tid)}
-                    className={`hit-expand min-h-[34px] px-2.5 sm:px-3 rounded-full text-[12px] font-bold inline-flex items-center gap-1 cursor-pointer transition-colors whitespace-nowrap ${
-                      active
-                        ? 'bg-[#111111] text-white'
-                        : 'text-[#6E6E74] hover:text-[#111111]'
-                    }`}
-                  >
-                    {locked && <Lock className="w-3 h-3" strokeWidth={2.2} />}
-                    <span>{tid === 'eightBall' ? '8-Ball' : '9-Ball'}</span>
-                  </button>
-                );
-              })}
-            </div>
-
             <Chip
               variant="neutral"
               className="hidden min-[420px]:inline-flex py-1 px-2 sm:py-1.5 sm:px-2.5 rounded-full bg-white border border-[#E2E2E7] text-[#111111]"
