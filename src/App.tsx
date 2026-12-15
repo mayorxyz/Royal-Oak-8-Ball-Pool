@@ -1,5 +1,6 @@
 import { useEffect } from 'react';
 import { useGameStore } from './store/useGameStore';
+import { useProgressionStore } from './store/useProgressionStore';
 import { TourMapScreen } from './ui/TourMapScreen';
 import { ChampionshipScreen } from './ui/ChampionshipScreen';
 import { ChallengesScreen } from './ui/ChallengesScreen';
@@ -64,7 +65,11 @@ export default function App() {
   useEffect(() => {
     const pauseOnBackground = () => {
       const store = useGameStore.getState();
-      if (store.screen === 'game' && !store.paused) {
+      if (
+        useProgressionStore.getState().autoPauseOnBlur &&
+        store.screen === 'game' &&
+        !store.paused
+      ) {
         store.setPaused(true);
       }
     };

@@ -15,6 +15,8 @@ interface PowerSliderProps {
   onReleaseShot: (power: number) => void;
 }
 
+type MotionPhase = 'idle' | 'pulling' | 'striking' | 'rebounding' | 'canceling';
+
 export const PowerSlider: React.FC<PowerSliderProps> = ({
   disabled,
   orientation = 'vertical',
@@ -24,46 +26,65 @@ export const PowerSlider: React.FC<PowerSliderProps> = ({
 }) => {
   const trackRef = useRef<HTMLDivElement | null>(null);
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
+
+  // Pointer & target tracking
   const startCoordRef = useRef<number>(0);
   const activeRef = useRef<boolean>(false);
-  const pullRatioRef = useRef<number>(0);
-  const [pullRatio, setPullRatio] = useState(0);
+  const targetRatioRef = useRef<number>(0);
+
+  // Smooth physics animation state (decoupled from React renders for 60fps+)
+  const displayRatioRef = useRef<number>(0);
+  const velocityRef = useRef<number>(0);
+  const phaseRef = useRef<MotionPhase>('idle');
+  const impactFlashRef = useRef<number>(0);
+  const lastFrameTimeRef = useRef<number>(0);
+  const rafRef = useRef<number | null>(null);
+
+  const [displayPct, setDisplayPct] = useState(0);
   const [active, setActive] = useState(false);
-  const [trackSize, setTrackSize] = useState({ width: 40, height: 180 });
+  const [trackSize, setTrackSize] = useState({ width: 36, height: 168 });
 
   const computeRatio = (clientX: number, clientY: number) => {
     const el = trackRef.current;
     if (!el) return 0;
     const rect = el.getBoundingClientRect();
     if (orientation === 'horizontal') {
-      const usable = Math.max(80, rect.width - 42);
+      const usable = Math.max(72, rect.width - 36);
       const delta = Math.max(0, clientX - startCoordRef.current);
       return Math.max(0, Math.min(1, delta / usable));
     }
-    const usable = Math.max(64, rect.height - 42);
+    const usable = Math.max(60, rect.height - 36);
     const delta = Math.max(0, clientY - startCoordRef.current);
     return Math.max(0, Math.min(1, delta / usable));
   };
 
   const finishDrag = (cancel: boolean) => {
     if (!activeRef.current) return;
-    const finalPower = pullRatioRef.current;
+    const finalPower = targetRatioRef.current;
     activeRef.current = false;
-    pullRatioRef.current = 0;
     setActive(false);
-    setPullRatio(0);
-    onPowerChange(0);
+
     if (!cancel && !disabled && finalPower >= 0.06) {
+      // Launch forward strike animation
+      phaseRef.current = 'striking';
+      velocityRef.current = -(4.5 + finalPower * 9.5);
+      onPowerChange(0);
       onReleaseShot(finalPower);
+    } else {
+      // Smoothly ease back to rest
+      phaseRef.current = 'canceling';
+      targetRatioRef.current = 0;
+      onPowerChange(0);
     }
   };
 
+  // Global pointer listeners for reliable drag outside track bounds
   useEffect(() => {
     const onWinMove = (e: PointerEvent) => {
       if (!activeRef.current) return;
       const r = computeRatio(e.clientX, e.clientY);
-      pullRatioRef.current = r;
-      setPullRatio(r);
+      targetRatioRef.current = r;
+      setDisplayPct(Math.round(r * 100));
       onPowerChange(r);
     };
     const onWinUp = () => finishDrag(false);
@@ -79,15 +100,18 @@ export const PowerSlider: React.FC<PowerSliderProps> = ({
     };
   });
 
+  // Track size observer
   useLayoutEffect(() => {
     const el = trackRef.current;
     if (!el) return;
 
     const measure = () => {
       const rect = el.getBoundingClientRect();
-      const w = Math.max(32, Math.round(rect.width));
-      const h = Math.max(32, Math.round(rect.height));
-      setTrackSize((prev) => (prev.width === w && prev.height === h ? prev : { width: w, height: h }));
+      const w = Math.max(28, Math.round(rect.width));
+      const h = Math.max(28, Math.round(rect.height));
+      setTrackSize((prev) =>
+        prev.width === w && prev.height === h ? prev : { width: w, height: h }
+      );
     };
 
     measure();
@@ -96,167 +120,293 @@ export const PowerSlider: React.FC<PowerSliderProps> = ({
     return () => ro.disconnect();
   }, [orientation]);
 
+  // Continuous 60fps canvas renderer + spring/strike physics
   useEffect(() => {
-    const canvas = canvasRef.current;
-    if (!canvas) return;
-    const { width: w, height: h } = trackSize;
-    if (w <= 0 || h <= 0) return;
+    let mounted = true;
+    lastFrameTimeRef.current = performance.now();
 
-    const dpr = Math.min(typeof window !== 'undefined' ? window.devicePixelRatio || 1 : 1, 2);
-    if (canvas.width !== Math.round(w * dpr) || canvas.height !== Math.round(h * dpr)) {
-      canvas.width = Math.round(w * dpr);
-      canvas.height = Math.round(h * dpr);
-    }
+    const render = (now: number) => {
+      if (!mounted) return;
+      const dt = Math.min(0.05, (now - lastFrameTimeRef.current) / 1000);
+      lastFrameTimeRef.current = now;
 
-    const ctx = canvas.getContext('2d');
-    if (!ctx) return;
+      // 1. Update smooth cue position based on current motion phase
+      const phase = phaseRef.current;
+      let current = displayRatioRef.current;
 
-    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-    ctx.clearRect(0, 0, w, h);
-
-    const sprite = getCueSprite(cueSkin, dpr, 'high', true);
-
-    if (orientation === 'horizontal') {
-      // Recessed dark slate channel so all cue skins & power glow read sharply
-      const bg = ctx.createLinearGradient(0, 0, 0, h);
-      bg.addColorStop(0, '#121822');
-      bg.addColorStop(0.5, '#1B2433');
-      bg.addColorStop(1, '#10151E');
-      ctx.fillStyle = bg;
-      ctx.fillRect(0, 0, w, h);
-
-      const restX = 16;
-      const maxTravel = Math.max(40, w - restX - 24);
-      const tipX = restX + pullRatio * maxTravel;
-      const cy = h * 0.5;
-
-      // Subtle charge meter bar opening behind the retreating cue tip
-      if (pullRatio > 0.005) {
-        const powerGrad = ctx.createLinearGradient(restX, 0, tipX, 0);
-        powerGrad.addColorStop(0, 'rgba(240, 90, 26, 0.25)');
-        powerGrad.addColorStop(0.65, 'rgba(240, 90, 26, 0.72)');
-        powerGrad.addColorStop(1, 'rgba(255, 194, 26, 0.95)');
-        ctx.fillStyle = powerGrad;
-        ctx.beginPath();
-        ctx.roundRect(6, 5, Math.max(4, tipX - 6), h - 10, 8);
-        ctx.fill();
+      if (phase === 'pulling') {
+        // Silky exponential follow for tactile weight
+        const lerpFactor = 1 - Math.exp(-28 * dt);
+        current += (targetRatioRef.current - current) * lerpFactor;
+      } else if (phase === 'striking') {
+        // Accelerate forward into the cue ball
+        velocityRef.current -= 42 * dt;
+        current += velocityRef.current * dt;
+        if (current <= 0) {
+          current = 0;
+          impactFlashRef.current = 1;
+          // Small realistic rebound off the cue ball
+          velocityRef.current = Math.min(1.6, Math.abs(velocityRef.current) * 0.14);
+          phaseRef.current = 'rebounding';
+        }
+      } else if (phase === 'rebounding') {
+        // Critically damped spring back to resting zero
+        const stiffness = 180;
+        const damping = 22;
+        const force = -stiffness * current - damping * velocityRef.current;
+        velocityRef.current += force * dt;
+        current += velocityRef.current * dt;
+        if (Math.abs(current) < 0.002 && Math.abs(velocityRef.current) < 0.01) {
+          current = 0;
+          velocityRef.current = 0;
+          targetRatioRef.current = 0;
+          phaseRef.current = 'idle';
+          setDisplayPct(0);
+        }
+      } else if (phase === 'canceling') {
+        const lerpFactor = 1 - Math.exp(-18 * dt);
+        current += (0 - current) * lerpFactor;
+        if (current < 0.002) {
+          current = 0;
+          phaseRef.current = 'idle';
+          setDisplayPct(0);
+        }
       }
 
-      // Scale tick marks
-      ctx.strokeStyle = 'rgba(255, 255, 255, 0.14)';
-      ctx.lineWidth = 1;
-      for (let i = 1; i <= 5; i++) {
-        const tx = restX + (maxTravel * i) / 5;
-        ctx.beginPath();
-        ctx.moveTo(tx, 5);
-        ctx.lineTo(tx, 10);
-        ctx.moveTo(tx, h - 10);
-        ctx.lineTo(tx, h - 5);
-        ctx.stroke();
+      displayRatioRef.current = current;
+      if (impactFlashRef.current > 0) {
+        impactFlashRef.current = Math.max(0, impactFlashRef.current - dt * 5.5);
       }
 
-      // Miniature cue-ball contact edge on the left
-      const ballGrad = ctx.createRadialGradient(4, cy - 2, 1, 5, cy, 10);
-      ballGrad.addColorStop(0, '#FFFFFF');
-      ballGrad.addColorStop(0.7, '#E6E1D5');
-      ballGrad.addColorStop(1, '#9E978B');
-      ctx.fillStyle = ballGrad;
-      ctx.beginPath();
-      ctx.arc(5, cy, 9.5, -Math.PI * 0.55, Math.PI * 0.55);
-      ctx.fill();
+      // 2. Render realistic billiards track & cue
+      const canvas = canvasRef.current;
+      const { width: w, height: h } = trackSize;
+      if (canvas && w > 0 && h > 0) {
+        const dpr = Math.min(typeof window !== 'undefined' ? window.devicePixelRatio || 1 : 1, 2);
+        const targetW = Math.round(w * dpr);
+        const targetH = Math.round(h * dpr);
+        if (canvas.width !== targetW || canvas.height !== targetH) {
+          canvas.width = targetW;
+          canvas.height = targetH;
+        }
 
-      // Draw equipped cue stick horizontally with tip pointing LEFT toward contact ball
-      const drawH = Math.min(42, h * 0.94);
-      const drawW = Math.max(w * 0.92, 230);
-      const scaleX = drawW / CUE_SPRITE_WIDTH;
-      const tipOffsetX = CUE_SPRITE_TIP_X * scaleX;
+        const ctx = canvas.getContext('2d');
+        if (ctx) {
+          ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+          ctx.clearRect(0, 0, w, h);
 
-      ctx.save();
-      ctx.translate(tipX, cy);
-      ctx.scale(-1, 1);
-      ctx.shadowColor = 'rgba(0, 0, 0, 0.55)';
-      ctx.shadowBlur = 5;
-      ctx.shadowOffsetY = 2;
-      ctx.drawImage(sprite, -tipOffsetX, -drawH * 0.5, drawW, drawH);
-      ctx.restore();
+          const sprite = getCueSprite(cueSkin, dpr, 'high', true);
+          const isHoriz = orientation === 'horizontal';
 
-      // Subtle grip notch on cue tip zone
-      ctx.fillStyle = active ? 'rgba(255, 255, 255, 0.92)' : 'rgba(255, 255, 255, 0.45)';
-      ctx.beginPath();
-      ctx.roundRect(tipX + 4, cy - 9, 2.5, 18, 1.5);
-      ctx.fill();
-      return;
-    }
+          // Recessed slate/baize channel background
+          const bg = isHoriz
+            ? ctx.createLinearGradient(0, 0, 0, h)
+            : ctx.createLinearGradient(0, 0, w, 0);
+          bg.addColorStop(0, '#0D131A');
+          bg.addColorStop(0.22, '#16222F');
+          bg.addColorStop(0.5, '#1B2A38');
+          bg.addColorStop(0.78, '#16222F');
+          bg.addColorStop(1, '#0D131A');
+          ctx.fillStyle = bg;
+          ctx.fillRect(0, 0, w, h);
 
-    // Vertical track background
-    const bg = ctx.createLinearGradient(0, 0, w, 0);
-    bg.addColorStop(0, '#121822');
-    bg.addColorStop(0.5, '#1B2433');
-    bg.addColorStop(1, '#10151E');
-    ctx.fillStyle = bg;
-    ctx.fillRect(0, 0, w, h);
+          // Subtle center rail groove
+          ctx.strokeStyle = 'rgba(255, 255, 255, 0.05)';
+          ctx.lineWidth = 1;
+          ctx.beginPath();
+          if (isHoriz) {
+            ctx.moveTo(0, h * 0.5);
+            ctx.lineTo(w, h * 0.5);
+          } else {
+            ctx.moveTo(w * 0.5, 0);
+            ctx.lineTo(w * 0.5, h);
+          }
+          ctx.stroke();
 
-    const restY = 16;
-    const maxTravel = Math.max(40, h - restY - 22);
-    const tipY = restY + pullRatio * maxTravel;
-    const cx = w * 0.5;
+          if (isHoriz) {
+            const restX = 14;
+            const maxTravel = Math.max(36, w - restX - 18);
+            const tipX = restX + current * maxTravel;
+            const cy = h * 0.5;
 
-    // Power meter fill glowing above retreating cue tip
-    if (pullRatio > 0.005) {
-      const powerGrad = ctx.createLinearGradient(0, restY, 0, tipY);
-      powerGrad.addColorStop(0, 'rgba(240, 90, 26, 0.28)');
-      powerGrad.addColorStop(0.65, 'rgba(240, 90, 26, 0.78)');
-      powerGrad.addColorStop(1, 'rgba(255, 194, 26, 0.95)');
-      ctx.fillStyle = powerGrad;
-      ctx.beginPath();
-      ctx.roundRect(4, 6, w - 8, Math.max(4, tipY - 6), 8);
-      ctx.fill();
-    }
+            // Warm power tension glow behind retreating tip
+            if (current > 0.004) {
+              const pGrad = ctx.createLinearGradient(restX, 0, tipX, 0);
+              pGrad.addColorStop(0, 'rgba(240, 90, 26, 0.16)');
+              pGrad.addColorStop(0.6, 'rgba(240, 90, 26, 0.55)');
+              pGrad.addColorStop(1, 'rgba(255, 200, 65, 0.92)');
+              ctx.fillStyle = pGrad;
+              ctx.beginPath();
+              ctx.roundRect(4, 4, Math.max(4, tipX - 4), h - 8, 6);
+              ctx.fill();
+            }
 
-    // Precision tick marks along edges
-    ctx.strokeStyle = 'rgba(255, 255, 255, 0.16)';
-    ctx.lineWidth = 1;
-    for (let i = 1; i <= 5; i++) {
-      const ty = restY + (maxTravel * i) / 5;
-      ctx.beginPath();
-      ctx.moveTo(4, ty);
-      ctx.lineTo(8.5, ty);
-      ctx.moveTo(w - 8.5, ty);
-      ctx.lineTo(w - 4, ty);
-      ctx.stroke();
-    }
+            // Brass precision inlays
+            for (let i = 1; i <= 5; i++) {
+              const tx = restX + (maxTravel * i) / 5;
+              ctx.strokeStyle = i === 5 ? 'rgba(245, 190, 80, 0.45)' : 'rgba(255, 255, 255, 0.14)';
+              ctx.lineWidth = i === 5 ? 1.5 : 1;
+              ctx.beginPath();
+              ctx.moveTo(tx, 3.5);
+              ctx.lineTo(tx, 7.5);
+              ctx.moveTo(tx, h - 7.5);
+              ctx.lineTo(tx, h - 3.5);
+              ctx.stroke();
+            }
 
-    // Miniature cue ball strike cap at top of track
-    const ballGrad = ctx.createRadialGradient(cx - 2, 4, 1, cx, 5, 10);
-    ballGrad.addColorStop(0, '#FFFFFF');
-    ballGrad.addColorStop(0.72, '#E6E1D5');
-    ballGrad.addColorStop(1, '#9E978B');
-    ctx.fillStyle = ballGrad;
-    ctx.beginPath();
-    ctx.arc(cx, 5, 9.5, 0, Math.PI);
-    ctx.fill();
+            // Strike impact flash
+            if (impactFlashRef.current > 0) {
+              const flashGrad = ctx.createRadialGradient(11, cy, 1, 11, cy, 18);
+              flashGrad.addColorStop(0, `rgba(255, 245, 210, ${impactFlashRef.current * 0.85})`);
+              flashGrad.addColorStop(1, 'rgba(255, 180, 60, 0)');
+              ctx.fillStyle = flashGrad;
+              ctx.beginPath();
+              ctx.arc(11, cy, 18, 0, Math.PI * 2);
+              ctx.fill();
+            }
 
-    // Draw equipped cue stick vertically with tip pointing UP toward top contact ball
-    const drawH = Math.min(44, w * 1.15);
-    const drawW = Math.max(h * 0.92, (drawH / CUE_SPRITE_HEIGHT) * CUE_SPRITE_WIDTH * 0.62);
-    const scaleX = drawW / CUE_SPRITE_WIDTH;
-    const tipOffsetX = CUE_SPRITE_TIP_X * scaleX;
+            // Realistic phenolic cue ball with specular highlight
+            const ballR = 8.5;
+            const ballX = 4.5;
+            const ballGrad = ctx.createRadialGradient(ballX - 1.5, cy - 2.5, 1, ballX, cy, ballR);
+            ballGrad.addColorStop(0, '#FFFFFF');
+            ballGrad.addColorStop(0.55, '#F2EFE6');
+            ballGrad.addColorStop(0.85, '#CFC8B8');
+            ballGrad.addColorStop(1, '#8C8476');
+            ctx.fillStyle = ballGrad;
+            ctx.beginPath();
+            ctx.arc(ballX, cy, ballR, -Math.PI * 0.55, Math.PI * 0.55);
+            ctx.fill();
 
-    ctx.save();
-    ctx.translate(cx, tipY);
-    ctx.rotate(-Math.PI / 2);
-    ctx.shadowColor = 'rgba(0, 0, 0, 0.55)';
-    ctx.shadowBlur = 5;
-    ctx.shadowOffsetX = -2;
-    ctx.drawImage(sprite, -tipOffsetX, -drawH * 0.5, drawW, drawH);
-    ctx.restore();
+            // Specular glossy dot
+            ctx.fillStyle = 'rgba(255, 255, 255, 0.85)';
+            ctx.beginPath();
+            ctx.arc(ballX + 1.5, cy - 3, 1.5, 0, Math.PI * 2);
+            ctx.fill();
 
-    // Crisp pull grip indicator near cue tip
-    ctx.fillStyle = active ? 'rgba(255, 255, 255, 0.92)' : 'rgba(255, 255, 255, 0.48)';
-    ctx.beginPath();
-    ctx.roundRect(cx - 9, tipY + 4, 18, 2.5, 1.5);
-    ctx.fill();
-  }, [trackSize, pullRatio, active, orientation, cueSkin]);
+            // Draw cue stick
+            const drawH = Math.min(34, h * 0.88);
+            const drawW = Math.max(w * 0.92, 210);
+            const scaleX = drawW / CUE_SPRITE_WIDTH;
+            const tipOffsetX = CUE_SPRITE_TIP_X * scaleX;
+
+            ctx.save();
+            ctx.translate(tipX, cy);
+            ctx.scale(-1, 1);
+            ctx.shadowColor = 'rgba(0, 0, 0, 0.65)';
+            ctx.shadowBlur = 4;
+            ctx.shadowOffsetY = 2;
+            ctx.drawImage(sprite, -tipOffsetX, -drawH * 0.5, drawW, drawH);
+            ctx.restore();
+
+            // Knurled grip notch
+            ctx.fillStyle = activeRef.current
+              ? 'rgba(255, 255, 255, 0.95)'
+              : 'rgba(255, 255, 255, 0.45)';
+            ctx.beginPath();
+            ctx.roundRect(tipX + 4, cy - 7, 2, 14, 1);
+            ctx.fill();
+          } else {
+            const restY = 14;
+            const maxTravel = Math.max(36, h - restY - 18);
+            const tipY = restY + current * maxTravel;
+            const cx = w * 0.5;
+
+            // Warm power tension glow
+            if (current > 0.004) {
+              const pGrad = ctx.createLinearGradient(0, restY, 0, tipY);
+              pGrad.addColorStop(0, 'rgba(240, 90, 26, 0.18)');
+              pGrad.addColorStop(0.6, 'rgba(240, 90, 26, 0.6)');
+              pGrad.addColorStop(1, 'rgba(255, 200, 65, 0.92)');
+              ctx.fillStyle = pGrad;
+              ctx.beginPath();
+              ctx.roundRect(3.5, 4, w - 7, Math.max(4, tipY - 4), 6);
+              ctx.fill();
+            }
+
+            // Brass precision inlays
+            for (let i = 1; i <= 5; i++) {
+              const ty = restY + (maxTravel * i) / 5;
+              ctx.strokeStyle = i === 5 ? 'rgba(245, 190, 80, 0.45)' : 'rgba(255, 255, 255, 0.14)';
+              ctx.lineWidth = i === 5 ? 1.5 : 1;
+              ctx.beginPath();
+              ctx.moveTo(3, ty);
+              ctx.lineTo(7, ty);
+              ctx.moveTo(w - 7, ty);
+              ctx.lineTo(w - 3, ty);
+              ctx.stroke();
+            }
+
+            // Strike impact flash
+            if (impactFlashRef.current > 0) {
+              const flashGrad = ctx.createRadialGradient(cx, 11, 1, cx, 11, 18);
+              flashGrad.addColorStop(0, `rgba(255, 245, 210, ${impactFlashRef.current * 0.85})`);
+              flashGrad.addColorStop(1, 'rgba(255, 180, 60, 0)');
+              ctx.fillStyle = flashGrad;
+              ctx.beginPath();
+              ctx.arc(cx, 11, 18, 0, Math.PI * 2);
+              ctx.fill();
+            }
+
+            // Realistic phenolic cue ball with specular highlight
+            const ballR = 8.5;
+            const ballY = 4.5;
+            const ballGrad = ctx.createRadialGradient(cx - 2.5, ballY - 1.5, 1, cx, ballY, ballR);
+            ballGrad.addColorStop(0, '#FFFFFF');
+            ballGrad.addColorStop(0.55, '#F2EFE6');
+            ballGrad.addColorStop(0.85, '#CFC8B8');
+            ballGrad.addColorStop(1, '#8C8476');
+            ctx.fillStyle = ballGrad;
+            ctx.beginPath();
+            ctx.arc(cx, ballY, ballR, 0, Math.PI);
+            ctx.fill();
+
+            // Specular glossy dot
+            ctx.fillStyle = 'rgba(255, 255, 255, 0.85)';
+            ctx.beginPath();
+            ctx.arc(cx - 2.5, ballY + 2, 1.5, 0, Math.PI * 2);
+            ctx.fill();
+
+            // Draw cue stick
+            const drawH = Math.min(36, w * 1.08);
+            const drawW = Math.max(h * 0.92, (drawH / CUE_SPRITE_HEIGHT) * CUE_SPRITE_WIDTH * 0.62);
+            const scaleX = drawW / CUE_SPRITE_WIDTH;
+            const tipOffsetX = CUE_SPRITE_TIP_X * scaleX;
+
+            ctx.save();
+            ctx.translate(cx, tipY);
+            ctx.rotate(-Math.PI / 2);
+            ctx.shadowColor = 'rgba(0, 0, 0, 0.65)';
+            ctx.shadowBlur = 4;
+            ctx.shadowOffsetX = -2;
+            ctx.drawImage(sprite, -tipOffsetX, -drawH * 0.5, drawW, drawH);
+            ctx.restore();
+
+            // Knurled grip notch
+            ctx.fillStyle = activeRef.current
+              ? 'rgba(255, 255, 255, 0.95)'
+              : 'rgba(255, 255, 255, 0.48)';
+            ctx.beginPath();
+            ctx.roundRect(cx - 7, tipY + 4, 14, 2, 1);
+            ctx.fill();
+          }
+
+          // Inner recessed bezel shadow
+          ctx.strokeStyle = 'rgba(0, 0, 0, 0.55)';
+          ctx.lineWidth = 2;
+          ctx.strokeRect(0.5, 0.5, w - 1, h - 1);
+        }
+      }
+
+      rafRef.current = requestAnimationFrame(render);
+    };
+
+    rafRef.current = requestAnimationFrame(render);
+    return () => {
+      mounted = false;
+      if (rafRef.current !== null) cancelAnimationFrame(rafRef.current);
+    };
+  }, [trackSize, orientation, cueSkin]);
 
   const handlePointerDown = (e: React.PointerEvent<HTMLDivElement>) => {
     if (disabled) return;
@@ -270,24 +420,27 @@ export const PowerSlider: React.FC<PowerSliderProps> = ({
     const rect = e.currentTarget.getBoundingClientRect();
     startCoordRef.current =
       orientation === 'horizontal'
-        ? Math.min(e.clientX, rect.left + 26)
-        : Math.min(e.clientY, rect.top + 24);
+        ? Math.min(e.clientX, rect.left + 22)
+        : Math.min(e.clientY, rect.top + 20);
+
     activeRef.current = true;
+    phaseRef.current = 'pulling';
+    velocityRef.current = 0;
     setActive(true);
+
     const r = computeRatio(e.clientX, e.clientY);
-    pullRatioRef.current = r;
-    setPullRatio(r);
+    targetRatioRef.current = r;
+    setDisplayPct(Math.round(r * 100));
     onPowerChange(r);
   };
 
-  const pct = Math.round(pullRatio * 100);
-  const isCancelZone = active && pullRatio < 0.06;
+  const isCancelZone = active && displayPct < 6;
 
   if (orientation === 'horizontal') {
     return (
-      <div className="w-full flex items-center gap-2.5 select-none touch-none-canvas">
-        <span className="w-14 shrink-0 text-[12px] font-num font-semibold text-[#111111] text-center leading-none">
-          {active ? (isCancelZone ? 'Cancel' : `${pct}%`) : 'Power'}
+      <div className="w-full flex items-center gap-2 select-none touch-none-canvas">
+        <span className="w-12 shrink-0 text-[11px] font-num font-bold tracking-tight text-[#1A1A1A] text-center leading-none">
+          {active ? (isCancelZone ? 'Cancel' : `${displayPct}%`) : 'Power'}
         </span>
 
         <div
@@ -297,8 +450,8 @@ export const PowerSlider: React.FC<PowerSliderProps> = ({
             e.stopPropagation();
             if (!activeRef.current || disabled) return;
             const r = computeRatio(e.clientX, e.clientY);
-            pullRatioRef.current = r;
-            setPullRatio(r);
+            targetRatioRef.current = r;
+            setDisplayPct(Math.round(r * 100));
             onPowerChange(r);
           }}
           onPointerUp={(e) => {
@@ -309,18 +462,20 @@ export const PowerSlider: React.FC<PowerSliderProps> = ({
             e.stopPropagation();
             finishDrag(true);
           }}
-          className={`relative flex-1 h-12 rounded-[16px] border overflow-hidden transition-colors touch-none-canvas shadow-soft ${
+          className={`relative flex-1 h-10 rounded-[13px] border-[1.5px] overflow-hidden transition-all duration-150 touch-none-canvas shadow-[inset_0_2px_5px_rgba(0,0,0,0.6),0_2px_6px_rgba(0,0,0,0.18)] ${
             disabled
-              ? 'border-[#ECECEE] opacity-45 cursor-not-allowed'
-              : 'border-[#2B3445] hover:border-[#F05A1A] cursor-ew-resize'
+              ? 'border-[#DCDCE0] opacity-45 cursor-not-allowed'
+              : active
+              ? 'border-[#E09F3E] ring-2 ring-[#F05A1A]/25 cursor-ew-resize'
+              : 'border-[#4A2E1B] hover:border-[#8C583A] cursor-ew-resize'
           }`}
         >
           <canvas ref={canvasRef} className="block w-full h-full pointer-events-none" />
 
           {!active && (
-            <div className="absolute inset-0 flex items-center justify-end pr-3.5 pointer-events-none">
-              <span className="px-2 py-0.5 rounded-full bg-black/50 text-[11px] font-medium text-white/85">
-                Pull cue right
+            <div className="absolute inset-0 flex items-center justify-end pr-3 pointer-events-none">
+              <span className="px-2 py-0.5 rounded-full bg-black/55 border border-white/10 text-[10px] font-medium tracking-wide text-white/85">
+                Pull right
               </span>
             </div>
           )}
@@ -330,9 +485,9 @@ export const PowerSlider: React.FC<PowerSliderProps> = ({
   }
 
   return (
-    <div className="h-full w-11 flex flex-col items-center gap-1 select-none py-0.5 touch-none-canvas">
-      <span className="text-[11px] font-num font-semibold text-[#111111] shrink-0 leading-none">
-        {active ? (isCancelZone ? 'Cancel' : `${pct}%`) : 'Power'}
+    <div className="w-9 flex flex-col items-center gap-1 select-none py-0.5 touch-none-canvas">
+      <span className="text-[10px] font-num font-bold tracking-tight text-[#1A1A1A] shrink-0 leading-none">
+        {active ? (isCancelZone ? 'Cancel' : `${displayPct}%`) : 'Power'}
       </span>
 
       <div
@@ -342,8 +497,8 @@ export const PowerSlider: React.FC<PowerSliderProps> = ({
           e.stopPropagation();
           if (!activeRef.current || disabled) return;
           const r = computeRatio(e.clientX, e.clientY);
-          pullRatioRef.current = r;
-          setPullRatio(r);
+          targetRatioRef.current = r;
+          setDisplayPct(Math.round(r * 100));
           onPowerChange(r);
         }}
         onPointerUp={(e) => {
@@ -354,10 +509,12 @@ export const PowerSlider: React.FC<PowerSliderProps> = ({
           e.stopPropagation();
           finishDrag(true);
         }}
-        className={`relative w-10 flex-1 min-h-[110px] rounded-[16px] border overflow-hidden transition-colors touch-none-canvas shadow-soft ${
+        className={`relative w-8.5 h-[clamp(120px,38dvh,280px)] rounded-[13px] border-[1.5px] overflow-hidden transition-all duration-150 touch-none-canvas shadow-[inset_0_2px_5px_rgba(0,0,0,0.6),0_2px_6px_rgba(0,0,0,0.18)] ${
           disabled
-            ? 'border-[#ECECEE] opacity-45 cursor-not-allowed'
-            : 'border-[#2B3445] hover:border-[#F05A1A] cursor-ns-resize'
+            ? 'border-[#DCDCE0] opacity-45 cursor-not-allowed'
+            : active
+            ? 'border-[#E09F3E] ring-2 ring-[#F05A1A]/25 cursor-ns-resize'
+            : 'border-[#4A2E1B] hover:border-[#8C583A] cursor-ns-resize'
         }`}
       >
         <canvas ref={canvasRef} className="block w-full h-full pointer-events-none" />

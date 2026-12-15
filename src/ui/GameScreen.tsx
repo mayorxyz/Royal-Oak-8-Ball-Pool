@@ -99,10 +99,10 @@ const PlayerAvatarTimer: React.FC<PlayerAvatarTimerProps> = ({
   const urgent = showTimer && isActive && Math.ceil(remainingSec) <= 5;
 
   return (
-    <div className="relative w-8 h-8 flex items-center justify-center shrink-0">
+    <div className="relative w-7 h-7 h-large:w-8 h-large:h-8 flex items-center justify-center shrink-0">
       {showTimer && isActive && (
         <svg
-          className="absolute inset-0 -rotate-90 w-8 h-8 pointer-events-none"
+          className="absolute inset-0 -rotate-90 w-7 h-7 h-large:w-8 h-large:h-8 pointer-events-none"
           viewBox="0 0 32 32"
         >
           <circle
@@ -127,7 +127,7 @@ const PlayerAvatarTimer: React.FC<PlayerAvatarTimerProps> = ({
         </svg>
       )}
       <div
-        className={`w-6 h-6 rounded-full flex items-center justify-center text-[11px] font-bold transition-colors ${
+        className={`w-5 h-5 h-large:w-6 h-large:h-6 rounded-full flex items-center justify-center text-[10px] h-large:text-[11px] font-bold transition-colors ${
           isActive
             ? 'bg-[#F05A1A] text-white'
             : 'bg-[#F4F4F6] text-[#111111]'
@@ -1983,7 +1983,7 @@ export const GameScreen: React.FC = () => {
     game.playKind !== 'practice' && game.isBreak && game.shotsTaken === 0;
 
   const powerColumn = (
-    <div className="z-10 h-full w-11 flex flex-col items-center justify-center shrink-0">
+    <div className="z-10 h-full w-11 flex flex-col items-center justify-center gap-1 py-0.5 shrink-0">
       <PowerSlider
         disabled={controlsDisabled}
         cueSkin={cueSkin}
@@ -1994,22 +1994,10 @@ export const GameScreen: React.FC = () => {
           fireShot(p);
         }}
       />
-    </div>
-  );
-
-  const precisionColumn = (
-    <div className="z-10 h-full w-11 flex flex-col items-center justify-between gap-2 py-0.5 shrink-0">
-      <FineAimControl
-        disabled={controlsDisabled}
-        sensitivity={prog.settings.fineAimSensitivity}
-        onAdjustAngle={(d) => {
-          aimAngleRef.current += d;
-        }}
-      />
-
       <SpinSelector
         spinX={game.spinX}
         spinY={game.spinY}
+        ballSkin={ballSkin}
         disabled={controlsDisabled}
         onChange={(x, y) => game.setSpin(x, y)}
       />
@@ -2019,8 +2007,8 @@ export const GameScreen: React.FC = () => {
   const renderCenterAction = () => {
     if (game.turnPhase === 'ball_in_hand' && !paused && game.playKind !== 'practice') {
       return (
-        <div className="px-2.5 py-1 rounded-full bg-[#FFF1EA] border border-[#F05A1A]/35 text-[11px] font-semibold text-[#F05A1A] inline-flex items-center gap-1.5 whitespace-nowrap max-w-[200px] sm:max-w-[280px]">
-          <Hand className="w-3.5 h-3.5 shrink-0" strokeWidth={2} />
+        <div className="px-2 py-0.5 h-large:px-2.5 h-large:py-1 rounded-full bg-[#FFF1EA] border border-[#F05A1A]/35 text-[10px] h-large:text-[11px] font-semibold text-[#F05A1A] inline-flex items-center gap-1 h-large:gap-1.5 whitespace-nowrap max-w-[170px] h-large:max-w-[280px]">
+          <Hand className="w-3 h-3 h-large:w-3.5 h-large:h-3.5 shrink-0" strokeWidth={2} />
           <span className="truncate">
             {behindKitchenLine ? 'Break behind line · Drag cue or aim' : game.foulMessage ?? 'Ball in hand · Drag cue or aim'}
           </span>
@@ -2184,7 +2172,7 @@ export const GameScreen: React.FC = () => {
 
   const p1Badge = (
     <div
-      className={`flex items-center gap-1.5 px-2 py-1 rounded-full bg-white/95 shadow-soft min-w-0 transition-colors ${
+      className={`flex items-center gap-1 px-1.5 py-0.5 h-large:gap-1.5 h-large:px-2 h-large:py-1 rounded-full bg-white/95 shadow-soft min-w-0 transition-colors ${
         p1Active ? 'border-[1.5px] border-[#F05A1A]' : 'border border-[#ECECEE]'
       }`}
     >
@@ -2199,12 +2187,12 @@ export const GameScreen: React.FC = () => {
         remainingSec={game.shotTimerRemainingSec}
         limitSec={game.shotTimeLimitSec}
       />
-      <span className="text-[12px] font-semibold text-[#111111] truncate max-w-[60px] sm:max-w-[82px] leading-none">
+      <span className="text-[11px] h-large:text-[12px] font-semibold text-[#111111] truncate max-w-[48px] h-large:max-w-[82px] leading-none">
         {game.playerNames[0]}
       </span>
       {showShotClock && p1Active && (
         <span
-          className={`text-[12px] font-semibold font-num leading-none shrink-0 ${
+          className={`text-[11px] h-large:text-[12px] font-semibold font-num leading-none shrink-0 ${
             clockUrgent ? 'text-[#F05A1A]' : 'text-[#8A8A8E]'
           }`}
         >
@@ -2227,7 +2215,7 @@ export const GameScreen: React.FC = () => {
 
   const p2Badge = isOpponentMatch ? (
     <div
-      className={`flex items-center gap-1.5 px-2 py-1 rounded-full bg-white/95 shadow-soft min-w-0 transition-colors ${
+      className={`flex items-center gap-1 px-1.5 py-0.5 h-large:gap-1.5 h-large:px-2 h-large:py-1 rounded-full bg-white/95 shadow-soft min-w-0 transition-colors ${
         p2Active ? 'border-[1.5px] border-[#F05A1A]' : 'border border-[#ECECEE]'
       }`}
     >
@@ -2244,14 +2232,14 @@ export const GameScreen: React.FC = () => {
       )}
       {showShotClock && p2Active && !isBotTurn(1) && (
         <span
-          className={`text-[12px] font-semibold font-num leading-none shrink-0 ${
+          className={`text-[11px] h-large:text-[12px] font-semibold font-num leading-none shrink-0 ${
             clockUrgent ? 'text-[#F05A1A]' : 'text-[#8A8A8E]'
           }`}
         >
           {Math.max(0, Math.ceil(game.shotTimerRemainingSec))}s
         </span>
       )}
-      <span className="text-[12px] font-semibold text-[#111111] truncate max-w-[60px] sm:max-w-[82px] leading-none">
+      <span className="text-[11px] h-large:text-[12px] font-semibold text-[#111111] truncate max-w-[48px] h-large:max-w-[82px] leading-none">
         {game.playerNames[1]}
       </span>
       <PlayerAvatarTimer
@@ -2288,9 +2276,9 @@ export const GameScreen: React.FC = () => {
         setPaused(true);
       }}
       aria-label="Pause match"
-      className="press-feedback w-11 h-11 rounded-full bg-white border border-[#ECECEE] flex items-center justify-center text-[#111111] cursor-pointer shadow-soft shrink-0"
+      className="press-feedback w-9 h-9 h-large:w-11 h-large:h-11 rounded-full bg-white border border-[#ECECEE] flex items-center justify-center text-[#111111] cursor-pointer shadow-soft shrink-0"
     >
-      <Pause className="w-5 h-5" strokeWidth={1.75} />
+      <Pause className="w-4 h-4 h-large:w-5 h-large:h-5" strokeWidth={1.75} />
     </button>
   );
 
@@ -2323,7 +2311,7 @@ export const GameScreen: React.FC = () => {
         </header>
       ) : (
         /* Landscape Compact Single-Row Top Strip ABOVE the Table */
-        <header className="z-20 w-full min-h-[44px] flex items-center justify-between gap-1.5 sm:gap-2 shrink-0">
+        <header className="z-20 w-full min-h-[36px] h-large:min-h-[44px] flex items-center justify-between gap-1 h-large:gap-2 shrink-0">
           <div className="flex items-center min-w-0">{p1Badge}</div>
 
           <div className="flex items-center justify-center min-w-0 shrink">
@@ -2339,7 +2327,7 @@ export const GameScreen: React.FC = () => {
 
       {/* Table Canvas Row */}
       <div className="flex-1 min-h-0 flex items-stretch gap-1.5 sm:gap-2 overflow-hidden">
-        {!isPortrait && (leftHanded ? precisionColumn : powerColumn)}
+        {!isPortrait && !leftHanded && powerColumn}
 
         <div ref={containerRef} className="z-0 relative flex-1 h-full min-w-0 overflow-hidden">
           <canvas
@@ -2402,7 +2390,7 @@ export const GameScreen: React.FC = () => {
           />
         </div>
 
-        {!isPortrait && (leftHanded ? powerColumn : precisionColumn)}
+        {!isPortrait && leftHanded && powerColumn}
       </div>
 
       {/* Portrait Bottom Thumb Control Deck */}
@@ -2418,12 +2406,6 @@ export const GameScreen: React.FC = () => {
               }}
             />
 
-            <SpinSelector
-              spinX={game.spinX}
-              spinY={game.spinY}
-              disabled={controlsDisabled}
-              onChange={(x, y) => game.setSpin(x, y)}
-            />
           </div>
 
           <PowerSlider
@@ -2437,6 +2419,16 @@ export const GameScreen: React.FC = () => {
               fireShot(p);
             }}
           />
+
+          <div className="flex justify-center">
+            <SpinSelector
+              spinX={game.spinX}
+              spinY={game.spinY}
+              ballSkin={ballSkin}
+              disabled={controlsDisabled}
+              onChange={(x, y) => game.setSpin(x, y)}
+            />
+          </div>
         </div>
       )}
 
@@ -2492,8 +2484,8 @@ export const GameScreen: React.FC = () => {
             }}
           >
             {prog.settings.muted
-              ? 'Sound: Off (tap to unmute)'
-              : 'Sound: On (tap to mute)'}
+              ? 'Sound: Off '
+              : 'Sound: On '}
           </Button>
           <Button
             variant="secondary"

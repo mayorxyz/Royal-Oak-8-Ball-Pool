@@ -3,31 +3,17 @@ import {
   ChevronLeft,
   Coins,
   Disc,
-  Gift,
-  Palette,
   Sparkles,
-  Trophy,
-  Zap,
 } from 'lucide-react';
 import { soundEngine } from '../audio/soundEngine';
 import {
   getDailySpinWheel,
-  getUpcomingSpinPreview,
   pickWeightedSpinSlice,
   SpinSlice,
 } from '../economy/luckySpin';
 import { useGameStore } from '../store/useGameStore';
 import { useProgressionStore } from '../store/useProgressionStore';
 import { Button, Chip, Modal, NavRail } from './components';
-
-function sliceIcon(kind: SpinSlice['kind']) {
-  if (kind === 'coins') return Coins;
-  if (kind === 'boost_2x') return Zap;
-  if (kind === 'spin_token') return Disc;
-  if (kind === 'mystery_crate') return Gift;
-  if (kind === 'spotlight_skin') return Palette;
-  return Trophy;
-}
 
 function polarToSvg(cx: number, cy: number, r: number, angleDeg: number): [number, number] {
   const rad = (angleDeg * Math.PI) / 180;
@@ -52,11 +38,6 @@ export const LuckySpinScreen: React.FC = () => {
   const prog = useProgressionStore();
 
   const wheel = useMemo(() => getDailySpinWheel(), []);
-  const tomorrowWheel = useMemo(() => getUpcomingSpinPreview(), []);
-  const totalWeight = useMemo(
-    () => wheel.slices.reduce((sum, s) => sum + Math.max(1, s.weight), 0),
-    [wheel]
-  );
 
   const [rotationDeg, setRotationDeg] = useState<number>(0);
   const [spinning, setSpinning] = useState<boolean>(false);
@@ -203,10 +184,10 @@ export const LuckySpinScreen: React.FC = () => {
           </div>
         </header>
 
-        {/* Split Stage: Left Interactive 3D Wheel + Right Theme & Rewards Board */}
+        {/* Interactive Wheel Stage */}
         <div className="flex-1 min-h-0 flex portrait:flex-col portrait:overflow-y-auto landscape:grid landscape:grid-cols-12 landscape:overflow-hidden gap-2.5 custom-scroll">
-          {/* Left Wheel Stage (6 cols in landscape, full width in portrait) */}
-          <section className="landscape:col-span-6 landscape:h-full portrait:shrink-0 min-h-0 rounded-[22px] bg-white border border-[#E2E2E7] p-3 flex flex-col items-center justify-between gap-2 landscape:overflow-hidden">
+          {/* Wheel Stage */}
+          <section className="landscape:col-span-12 landscape:h-full portrait:shrink-0 min-h-0 rounded-[22px] bg-white border border-[#E2E2E7] p-3 flex flex-col items-center justify-between gap-2 landscape:overflow-hidden">
             <div className="relative landscape:flex-1 min-h-0 w-full flex items-center justify-center py-1">
               {/* Top Pointer Peg with Tick Nudge */}
               <div
@@ -347,77 +328,6 @@ export const LuckySpinScreen: React.FC = () => {
               </button>
             </div>
           </section>
-
-          {/* Right Theme & Rewards Column (6 cols in landscape, full width in portrait) */}
-          <div className="landscape:col-span-6 landscape:h-full portrait:shrink-0 min-h-0 flex flex-col gap-2 landscape:overflow-hidden">
-            {/* Dark Theme Banner */}
-            <div className="rounded-[20px] bg-[#121318] text-white p-3.5 h-compact:p-2.5 flex items-center justify-between gap-3 shrink-0 border border-black/10">
-              <div className="min-w-0">
-                <div className="flex items-center gap-2">
-                  <span className="px-2.5 py-0.5 rounded-full bg-[#F05A1A] text-white text-[12px] font-bold">
-                    Today&apos;s Wheel
-                  </span>
-                  <span className="text-[12px] text-white/70 font-num">{wheel.dayKey}</span>
-                </div>
-                <h2 className="text-[clamp(15px,2.1dvw,18px)] font-bold truncate mt-1">
-                  {wheel.themeTitle}
-                </h2>
-                <p className="text-[12px] text-white/70 truncate">{wheel.themeSubtitle}</p>
-              </div>
-            </div>
-
-            {/* 8-Slice Reward Breakdown */}
-            <section className="landscape:flex-1 min-h-0 rounded-[20px] bg-white border border-[#E2E2E7] p-3 flex flex-col justify-between gap-2 landscape:overflow-hidden">
-              <div className="flex items-center justify-between shrink-0 gap-2">
-                <span className="text-[13px] font-bold text-[#111111] truncate">
-                  8 Rewards on Today&apos;s Board
-                </span>
-                <span className="text-[12px] font-medium text-[#7A7A82] shrink-0">
-                  Rotates daily
-                </span>
-              </div>
-
-              <div className="landscape:flex-1 min-h-0 grid grid-cols-2 gap-2 landscape:overflow-y-auto custom-scroll pr-0.5">
-                {wheel.slices.map((slice, idx) => {
-                  const Icon = sliceIcon(slice.kind);
-                  const pct = Math.max(1, Math.round((slice.weight / totalWeight) * 100));
-                  const isActive = idx === activeSliceIndex;
-                  return (
-                    <div
-                      key={slice.id}
-                      className={`rounded-[13px] px-2.5 py-2 flex items-center justify-between gap-2 border transition-colors ${
-                        isActive
-                          ? 'bg-[#FFF7F2] border-[#F05A1A]/45'
-                          : 'bg-[#F8F8FA] border-[#ECECEE]'
-                      }`}
-                    >
-                      <div className="flex items-center gap-2 min-w-0">
-                        <span
-                          className="w-7 h-7 rounded-full flex items-center justify-center shrink-0 border border-black/10"
-                          style={{ backgroundColor: slice.color, color: slice.textColor }}
-                        >
-                          <Icon className="w-3.5 h-3.5" strokeWidth={1.9} />
-                        </span>
-                        <div className="min-w-0">
-                          <div className="text-[12px] font-bold text-[#111111] truncate">
-                            {slice.label}
-                          </div>
-                          <div className="text-[12px] font-num text-[#7A7A82]">{pct}%</div>
-                        </div>
-                      </div>
-                    </div>
-                  );
-                })}
-              </div>
-
-              <div className="pt-1.5 border-t border-[#ECECEE] flex items-center justify-between gap-2 text-[12px] shrink-0">
-                <span className="text-[#7A7A82]">Tomorrow&apos;s theme</span>
-                <span className="font-bold text-[#111111] truncate">
-                  {tomorrowWheel.themeTitle}
-                </span>
-              </div>
-            </section>
-          </div>
         </div>
       </div>
 

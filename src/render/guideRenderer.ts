@@ -244,7 +244,7 @@ export function drawAimGuidelines(
     mainRgb,
     mainAlpha,
     0.85,
-    1.6,
+    2.4,
     [6, 6]
   );
 

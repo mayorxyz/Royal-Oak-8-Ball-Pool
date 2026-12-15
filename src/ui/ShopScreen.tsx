@@ -54,7 +54,6 @@ export const ShopScreen: React.FC = () => {
     balls: prog.equippedBallSetId,
   });
   const [purchaseTarget, setPurchaseTarget] = useState<ShopSkinItem | null>(null);
-  const [stageTilt, setStageTilt] = useState({ rx: 0, ry: 0, active: false });
 
   const shelfRef = useRef<HTMLDivElement>(null);
   const itemRefs = useRef<Record<string, HTMLButtonElement | null>>({});
@@ -114,9 +113,23 @@ export const ShopScreen: React.FC = () => {
   const activeList =
     tab === 'cues' ? filteredCues : tab === 'tables' ? filteredTables : filteredBalls;
 
-  const activeCue = CUE_SKINS.find((c) => c.id === selectedIds.cues) ?? equippedCue;
-  const activeTable = TABLE_SKINS.find((t) => t.id === selectedIds.tables) ?? TABLE_SKINS[0];
-  const activeBalls = BALL_SET_SKINS.find((b) => b.id === selectedIds.balls) ?? BALL_SET_SKINS[0];
+  const activeCue = useMemo(() => {
+    const match = CUE_SKINS.find((c) => c.id === selectedIds.cues);
+    if (match && filteredCues.some((c) => c.id === match.id)) return match;
+    return filteredCues[0] ?? match ?? equippedCue;
+  }, [selectedIds.cues, filteredCues, equippedCue]);
+
+  const activeTable = useMemo(() => {
+    const match = TABLE_SKINS.find((t) => t.id === selectedIds.tables);
+    if (match && filteredTables.some((t) => t.id === match.id)) return match;
+    return filteredTables[0] ?? match ?? TABLE_SKINS[0];
+  }, [selectedIds.tables, filteredTables]);
+
+  const activeBalls = useMemo(() => {
+    const match = BALL_SET_SKINS.find((b) => b.id === selectedIds.balls);
+    if (match && filteredBalls.some((b) => b.id === match.id)) return match;
+    return filteredBalls[0] ?? match ?? BALL_SET_SKINS[0];
+  }, [selectedIds.balls, filteredBalls]);
 
   useEffect(() => {
     prewarmCueSprite(activeCue);
@@ -204,26 +217,13 @@ export const ShopScreen: React.FC = () => {
 
   const affordable = prog.coins >= detail.price;
 
-  const handleStageMove = (e: React.PointerEvent<HTMLDivElement>) => {
-    const rect = e.currentTarget.getBoundingClientRect();
-    const nx = (e.clientX - rect.left) / rect.width - 0.5;
-    const ny = (e.clientY - rect.top) / rect.height - 0.5;
-    setStageTilt({
-      rx: -ny * 7,
-      ry: nx * 9,
-      active: true,
-    });
-  };
-
-  const resetStageTilt = () => setStageTilt({ rx: 0, ry: 0, active: false });
-
   return (
-    <div className="h-dvh w-dvw bg-gradient-to-b from-[#EAECEF] to-[#DDE0E7] flex portrait:flex-col-reverse landscape:flex-row safe-area-landscape gap-2 overflow-hidden">
+    <div className="h-dvh w-dvw bg-[#EFEFF2] text-[#111111] flex portrait:flex-col-reverse landscape:flex-row safe-area-landscape gap-1.5 sm:gap-2 overflow-hidden">
       <NavRail activeTab="home" />
 
-      <div className="flex-1 min-w-0 min-h-0 flex flex-col gap-2 overflow-hidden">
+      <div className="flex-1 min-w-0 min-h-0 flex flex-col gap-1.5 sm:gap-2 overflow-hidden">
         {/* Top Header */}
-        <header className="flex items-center justify-between gap-2 px-0.5 shrink-0">
+        <header className="flex items-center justify-between gap-2 px-1 pt-0.5 shrink-0">
           <div className="flex items-center gap-2 min-w-0">
             <button
               type="button"
@@ -232,16 +232,16 @@ export const ShopScreen: React.FC = () => {
                 soundEngine.playUiTap();
                 navigate('menu');
               }}
-              className="press-feedback w-11 h-11 rounded-full bg-white border border-[#E2E2E8] text-[#111111] flex items-center justify-center cursor-pointer shadow-[0_3px_8px_rgba(0,0,0,0.07),inset_0_1px_0_#fff] shrink-0"
+              className="press-feedback w-9 h-9 sm:w-10 sm:h-10 rounded-full bg-white hover:bg-[#F7F7F9] border border-[#E2E2E7] text-[#111111] flex items-center justify-center cursor-pointer shrink-0 transition-colors"
             >
               <ChevronLeft className="w-5 h-5" strokeWidth={2.2} />
             </button>
             <div className="min-w-0">
-              <h1 className="text-[clamp(16px,2.2dvw,20px)] font-bold text-[#111111] tracking-tight leading-none truncate">
+              <h1 className="text-[clamp(15px,2.1dvw,19px)] font-black tracking-tight uppercase text-[#111111] leading-none truncate">
                 Pro Shop
               </h1>
-              <p className="hidden sm:block text-[12px] text-[#78787E] mt-1 leading-none truncate">
-                Custom cues, championship felt &amp; ball sets
+              <p className="hidden md:block text-[11px] text-[#6E6E74] mt-0.5 leading-none truncate">
+                Tournament cues, slate tables &amp; phenolic ball sets
               </p>
             </div>
           </div>
@@ -253,28 +253,26 @@ export const ShopScreen: React.FC = () => {
                 soundEngine.playUiTap();
                 navigate('inventory');
               }}
-              className="press-feedback hit-expand min-h-[40px] px-2.5 sm:px-3 rounded-full bg-white border border-[#E2E2E8] text-[12px] font-semibold text-[#111111] inline-flex items-center gap-1.5 cursor-pointer shadow-[0_2px_6px_rgba(0,0,0,0.05)]"
+              className="press-feedback hit-expand min-h-[34px] px-2.5 sm:px-3 rounded-full bg-white hover:bg-[#F7F7F9] border border-[#E2E2E7] text-[11px] sm:text-[12px] font-bold text-[#111111] inline-flex items-center gap-1.5 cursor-pointer transition-colors"
             >
-              <Backpack className="w-3.5 h-3.5 text-[#F05A1A]" strokeWidth={1.85} />
-              <span>Inventory</span>
+              <Backpack className="w-3.5 h-3.5 text-[#F05A1A]" strokeWidth={2} />
+              <span>Bag</span>
             </button>
             <Chip
               variant="neutral"
-              className="py-1.5 px-2.5 rounded-full bg-white border border-[#E2E2E8] shadow-[0_2px_6px_rgba(0,0,0,0.05)]"
+              className="py-1 px-2 sm:py-1.5 sm:px-2.5 rounded-full bg-white border border-[#E2E2E7] text-[#111111]"
             >
-              <Coins className="w-3.5 h-3.5 text-[#F05A1A]" strokeWidth={1.85} />
-              <span className="font-num font-semibold text-[12px]">{prog.coins}</span>
+              <Coins className="w-3.5 h-3.5 text-[#F05A1A]" strokeWidth={2.1} />
+              <span className="font-num font-bold text-[11px] sm:text-[12px]">{prog.coins}</span>
             </Chip>
           </div>
         </header>
 
-        {/* Two-Pane Workspace: Left 3D Stage & Depth Shelf + Right Spec Inspector */}
-        <div className="flex-1 min-h-0 flex portrait:flex-col portrait:overflow-y-auto landscape:grid landscape:grid-cols-12 landscape:overflow-hidden gap-2.5 custom-scroll">
-          {/* Left Stage & Shelf (8 cols in landscape, full width in portrait) */}
-          <div className="landscape:col-span-8 landscape:h-full portrait:shrink-0 min-h-0 flex flex-col gap-2 landscape:overflow-hidden">
-            {/* Category Switcher + Filter & Sort Controls */}
-            <div className="shrink-0 flex items-center justify-between gap-2 flex-wrap">
-              <div className="flex items-center gap-1 bg-white/90 border border-white rounded-[15px] p-1 shadow-[0_4px_12px_-4px_rgba(17,17,17,0.1)]">
+        {/* Split Layout: Top Realistic Gear Cards -> Transparent Preview Stage -> Bottom Spec & Action */}
+        <div className="flex-1 min-h-0 flex flex-col justify-between gap-1.5 sm:gap-2 overflow-hidden">
+          <div className="shrink-0 flex flex-col gap-1.5">
+            <div className="flex items-center justify-between gap-1.5 flex-wrap px-0.5">
+              <div className="flex items-center gap-1 bg-white border border-[#E2E2E7] rounded-full p-0.5">
                 {(
                   [
                     { id: 'cues', label: 'Cues', count: CUE_SKINS.length },
@@ -291,34 +289,34 @@ export const ShopScreen: React.FC = () => {
                         soundEngine.playUiTap();
                         setTab(c.id);
                       }}
-                      className={`hit-expand min-h-[38px] px-2.5 sm:px-3 rounded-[11px] inline-flex items-center gap-1.5 text-[12px] font-bold cursor-pointer transition-all ${
+                      className={`hit-expand min-h-[32px] px-2.5 sm:px-3 rounded-full inline-flex items-center gap-1 text-[11px] sm:text-[12px] font-bold cursor-pointer transition-colors ${
                         active
-                          ? 'bg-[#111111] text-white shadow-xs'
-                          : 'text-[#78787E] hover:bg-[#F4F4F7] hover:text-[#111111]'
+                          ? 'bg-[#111111] text-white'
+                          : 'text-[#6E6E74] hover:text-[#111111]'
                       }`}
                     >
                       <span>{c.label}</span>
-                      <span className="font-num opacity-75">{c.count}</span>
+                      <span className="font-num opacity-70">{c.count}</span>
                     </button>
                   );
                 })}
               </div>
 
-              <div className="flex items-center gap-1.5 shrink-0">
+              <div className="flex items-center gap-1 shrink-0">
                 <button
                   type="button"
                   onClick={cycleFilter}
-                  className="press-feedback hit-expand min-h-[38px] px-2.5 rounded-[12px] bg-white border border-[#E2E2E8] text-[12px] font-semibold text-[#111111] inline-flex items-center gap-1.5 capitalize cursor-pointer shadow-[0_2px_6px_rgba(0,0,0,0.05)]"
+                  className="press-feedback hit-expand min-h-[32px] px-2.5 rounded-full bg-white hover:bg-[#F7F7F9] border border-[#E2E2E7] text-[11px] font-bold text-[#111111] inline-flex items-center gap-1 capitalize cursor-pointer"
                 >
-                  <Filter className="w-3.5 h-3.5 text-[#F05A1A] shrink-0" strokeWidth={1.85} />
+                  <Filter className="w-3 h-3 text-[#F05A1A] shrink-0" strokeWidth={2.1} />
                   <span>{filter}</span>
                 </button>
                 <button
                   type="button"
                   onClick={cycleSort}
-                  className="press-feedback hit-expand min-h-[38px] px-2.5 rounded-[12px] bg-white border border-[#E2E2E8] text-[12px] font-semibold text-[#111111] inline-flex items-center gap-1.5 cursor-pointer shadow-[0_2px_6px_rgba(0,0,0,0.05)]"
+                  className="press-feedback hit-expand min-h-[32px] px-2.5 rounded-full bg-white hover:bg-[#F7F7F9] border border-[#E2E2E7] text-[11px] font-bold text-[#111111] inline-flex items-center gap-1 cursor-pointer"
                 >
-                  <ArrowUpDown className="w-3.5 h-3.5 shrink-0" strokeWidth={1.85} />
+                  <ArrowUpDown className="w-3 h-3 shrink-0" strokeWidth={2.1} />
                   <span>
                     {sortMode === 'price_asc' ? 'Low' : sortMode === 'price_desc' ? 'High' : 'Sort'}
                   </span>
@@ -327,215 +325,265 @@ export const ShopScreen: React.FC = () => {
                   type="button"
                   aria-label="Previous item"
                   onClick={() => stepItem(-1)}
-                  className="hidden sm:flex press-feedback w-11 h-11 rounded-full bg-white border border-[#E2E2E8] text-[#111111] items-center justify-center cursor-pointer shadow-[0_2px_6px_rgba(0,0,0,0.05)]"
+                  className="press-feedback w-8 h-8 rounded-full bg-white hover:bg-[#F7F7F9] border border-[#E2E2E7] text-[#111111] flex items-center justify-center cursor-pointer"
                 >
-                  <ChevronLeft className="w-5 h-5" strokeWidth={2} />
+                  <ChevronLeft className="w-4 h-4" strokeWidth={2.2} />
                 </button>
                 <button
                   type="button"
                   aria-label="Next item"
                   onClick={() => stepItem(1)}
-                  className="hidden sm:flex press-feedback w-11 h-11 rounded-full bg-white border border-[#E2E2E8] text-[#111111] items-center justify-center cursor-pointer shadow-[0_2px_6px_rgba(0,0,0,0.05)]"
+                  className="press-feedback w-8 h-8 rounded-full bg-white hover:bg-[#F7F7F9] border border-[#E2E2E7] text-[#111111] flex items-center justify-center cursor-pointer"
                 >
-                  <ChevronRight className="w-5 h-5" strokeWidth={2} />
+                  <ChevronRight className="w-4 h-4" strokeWidth={2.2} />
                 </button>
               </div>
             </div>
 
-            {/* 3D Tilt Live Preview Stage */}
+            {/* Realistic Gear Cards Strip */}
             <div
-              onPointerMove={handleStageMove}
-              onPointerLeave={resetStageTilt}
-              style={{
-                transform: `perspective(1050px) rotateX(${stageTilt.rx}deg) rotateY(${stageTilt.ry}deg)`,
-              }}
-              className="landscape:flex-1 portrait:min-h-[155px] min-h-0 rounded-[22px] bg-gradient-to-br from-[#23252E] via-[#15161C] to-[#0D0E12] p-3 border border-white/15 shadow-[0_16px_32px_-12px_rgba(17,17,17,0.38),inset_0_1px_1px_rgba(255,255,255,0.2)] flex items-center justify-center overflow-hidden transition-transform duration-200 ease-out will-change-transform"
+              ref={shelfRef}
+              {...swipeGuard}
+              className="flex items-stretch gap-2.5 overflow-x-auto no-scrollbar py-0.5 px-0.5"
             >
-              <div
-                style={{
-                  transform: stageTilt.active ? 'translateZ(14px) scale(1.02)' : 'translateZ(0)',
-                }}
-                className="w-full h-full flex items-center justify-center transition-transform duration-200"
-              >
+              {activeList.length === 0 ? (
+                <div className="w-full py-2.5 rounded-[14px] bg-white border border-[#E2E2E7] text-center text-[12px] text-[#78787E]">
+                  No items match the current filter.
+                </div>
+              ) : (
+                activeList.map((entry) => {
+                  const price = getPrice(entry);
+                  const owned =
+                    tab === 'cues'
+                      ? prog.ownedCueIds.includes(entry.id)
+                      : tab === 'tables'
+                      ? prog.ownedTableIds.includes(entry.id)
+                      : prog.ownedBallSetIds.includes(entry.id);
+                  const equipped =
+                    tab === 'cues'
+                      ? prog.equippedCueId === entry.id
+                      : tab === 'tables'
+                      ? prog.equippedTableId === entry.id
+                      : prog.equippedBallSetId === entry.id;
+                  const selected = detail.item.id === entry.id;
+
+                  const cueItem = entry as CueSkin;
+                  const tableItem = entry as TableClothSkin;
+                  const ballItem = entry as BallSetSkin;
+
+                  const avgPower =
+                    tab === 'cues'
+                      ? Math.round(
+                          ((cueItem.power + cueItem.aim + cueItem.spin) / 3) * 100
+                        )
+                      : 0;
+
+                  return (
+                    <button
+                      key={entry.id}
+                      ref={(el) => {
+                        itemRefs.current[entry.id] = el;
+                      }}
+                      type="button"
+                      onClick={() => selectItem(entry.id)}
+                      className={`w-[166px] sm:w-[180px] shrink-0 rounded-[16px] p-2.5 text-left flex flex-col justify-between gap-2 cursor-pointer transition-all border ${
+                        selected
+                          ? 'bg-white text-[#111111] border-[#F05A1A] ring-2 ring-[#F05A1A]/25 shadow-[0_6px_16px_-6px_rgba(17,17,17,0.16)]'
+                          : 'bg-white/90 hover:bg-white text-[#111111] border-[#E2E2E7]'
+                      }`}
+                    >
+                      {/* Top Status & Price */}
+                      <div className="flex items-center justify-between gap-1 w-full">
+                        {equipped ? (
+                          <Chip variant="accent">Equipped</Chip>
+                        ) : owned ? (
+                          <Chip variant="neutral">Owned</Chip>
+                        ) : (
+                          <span className="px-1.5 py-0.5 rounded-md bg-[#F4F4F7] text-[10px] font-num font-extrabold text-[#111111]">
+                            {price === 0 ? 'FREE' : `${price}c`}
+                          </span>
+                        )}
+                        <span className="text-[10px] font-bold uppercase tracking-wider text-[#78787E]">
+                          {entry.rarity}
+                        </span>
+                      </div>
+
+                      {/* Realistic Cue Stick Artwork */}
+                      {tab === 'cues' && (
+                        <div className="h-7 w-full rounded-[10px] bg-gradient-to-b from-[#F5F5F7] to-[#EAEAEF] border border-[#E2E2E8] px-2 flex items-center">
+                          <div className="w-full h-[7px] flex items-center shadow-[0_1.5px_2px_rgba(0,0,0,0.28)]">
+                            {/* Leather Tip */}
+                            <span
+                              className="w-[4px] h-[5px] rounded-l-full shrink-0"
+                              style={{ backgroundColor: cueItem.tipColor }}
+                            />
+                            {/* Ferrule */}
+                            <span
+                              className="w-[5px] h-[5.5px] shrink-0"
+                              style={{ backgroundColor: cueItem.ferruleColor }}
+                            />
+                            {/* Tapered Shaft */}
+                            <span
+                              className="flex-1 h-[6px] rounded-r-[1px]"
+                              style={{
+                                background: `linear-gradient(180deg, rgba(255,255,255,0.45) 0%, ${cueItem.shaftColor} 45%, rgba(0,0,0,0.25) 100%)`,
+                              }}
+                            />
+                            {/* Brass / Steel Joint */}
+                            <span
+                              className="w-[4px] h-[6.5px] shrink-0"
+                              style={{ backgroundColor: cueItem.jointColor }}
+                            />
+                            {/* Butt & Grip */}
+                            <span
+                              className="w-[38px] h-[7px] rounded-r-full shrink-0"
+                              style={{
+                                background: `linear-gradient(180deg, rgba(255,255,255,0.28) 0%, ${cueItem.buttColor} 45%, rgba(0,0,0,0.38) 100%)`,
+                              }}
+                            />
+                          </div>
+                        </div>
+                      )}
+
+                      {/* Realistic Miniature Billiards Table */}
+                      {tab === 'tables' && (
+                        <div className="relative h-7 w-full rounded-[10px] bg-gradient-to-b from-[#8A4F26] to-[#4A2710] p-[3px] shadow-[inset_0_1px_1px_rgba(255,255,255,0.28),0_2px_4px_rgba(0,0,0,0.22)] flex items-center">
+                          <div
+                            className="relative w-full h-full rounded-[7px] border border-black/30 overflow-hidden flex items-center justify-center"
+                            style={{
+                              backgroundColor: tableItem.feltPrimary,
+                              backgroundImage:
+                                'radial-gradient(ellipse at 50% 35%, rgba(255,255,255,0.18), rgba(0,0,0,0.28))',
+                            }}
+                          >
+                            {/* Center Baize Spot */}
+                            <span className="w-1.5 h-1.5 rounded-full bg-white/45" />
+                            {/* Corner & Side Pockets */}
+                            <span className="w-1.5 h-1.5 rounded-full bg-[#0B0D0C] border border-amber-300/60" />
+                            <span className="w-1.5 h-1.5 rounded-full bg-[#0B0D0C] border border-amber-300/60" />
+                          </div>
+                        </div>
+                      )}
+
+                      {/* Realistic Glossy Phenolic Balls */}
+                      {tab === 'balls' && (
+                        <div className="h-7 w-full rounded-[10px] bg-gradient-to-b from-[#F5F5F7] to-[#EAEAEF] border border-[#E2E2E8] px-2 flex items-center justify-between">
+                          {[0, 1, 2, 3, 4, 8].map((bIdx) => {
+                            const baseCol = ballItem.colors[bIdx] ?? '#FFFFFF';
+                            return (
+                              <span
+                                key={bIdx}
+                                className="w-4 h-4 rounded-full border border-black/25 shrink-0 shadow-[0_1.5px_2.5px_rgba(0,0,0,0.32)]"
+                                style={{
+                                  background: `radial-gradient(circle at 32% 28%, rgba(255,255,255,0.82), transparent 36%), radial-gradient(circle at 70% 75%, rgba(0,0,0,0.38), transparent 55%), ${baseCol}`,
+                                }}
+                              />
+                            );
+                          })}
+                        </div>
+                      )}
+
+                      {/* Title & Detail */}
+                      <div className="min-w-0 w-full">
+                        <div className="text-[12px] font-extrabold truncate leading-tight">
+                          {entry.name}
+                        </div>
+                        <div className="mt-0.5 text-[10px] font-semibold text-[#6E6E74] truncate">
+                          {tab === 'cues'
+                            ? `Power · Aim · Spin (${avgPower})`
+                            : tab === 'tables'
+                            ? `${tableItem.feltStyle} · ${tableItem.pocketType}`
+                            : `${ballItem.finish} phenolic`}
+                        </div>
+                      </div>
+                    </button>
+                  );
+                })
+              )}
+            </div>
+          </div>
+
+          {/* Transparent Stage: Only the Cue, Table, or Ball Set */}
+          <div className="relative flex-1 min-h-[115px] w-full flex items-center justify-center overflow-hidden pointer-events-none select-none">
+            <div className="relative w-full h-full max-w-[460px] flex items-center justify-center">
+              <div className="w-full h-full flex items-center justify-center drop-shadow-[0_14px_20px_rgba(17,17,17,0.2)]">
                 {tab === 'cues' && <CuePreviewCanvas cue={activeCue} />}
                 {tab === 'tables' && (
-                  <div className="w-full max-w-[300px]">
+                  <div className="w-full max-w-[280px]">
                     <TablePreviewCanvas table={activeTable} compact />
                   </div>
                 )}
                 {tab === 'balls' && <BallSetPreviewCanvas ballSet={activeBalls} />}
               </div>
             </div>
-
-            {/* Depth-Scaled Horizontal Item Shelf */}
-            <div className="rounded-[18px] bg-white/95 border border-white p-1.5 sm:p-2 shadow-[0_10px_24px_-10px_rgba(17,17,17,0.14)] shrink-0">
-              <div
-                ref={shelfRef}
-                {...swipeGuard}
-                className="flex items-center gap-2 overflow-x-auto no-scrollbar py-1 px-1"
-              >
-                {activeList.length === 0 ? (
-                  <div className="w-full py-3 text-center text-[12px] text-[#8A8A8E]">
-                    No items match the current filter.
-                  </div>
-                ) : (
-                  activeList.map((entry) => {
-                    const price = getPrice(entry);
-                    const owned =
-                      tab === 'cues'
-                        ? prog.ownedCueIds.includes(entry.id)
-                        : tab === 'tables'
-                        ? prog.ownedTableIds.includes(entry.id)
-                        : prog.ownedBallSetIds.includes(entry.id);
-                    const equipped =
-                      tab === 'cues'
-                        ? prog.equippedCueId === entry.id
-                        : tab === 'tables'
-                        ? prog.equippedTableId === entry.id
-                        : prog.equippedBallSetId === entry.id;
-                    const selected = detail.item.id === entry.id;
-
-                    const swatch =
-                      tab === 'cues' ? (
-                        <span
-                          className="w-6 h-2 rounded-full border border-black/15 shrink-0"
-                          style={{ backgroundColor: (entry as CueSkin).buttColor }}
-                        />
-                      ) : tab === 'tables' ? (
-                        <span
-                          className="w-4 h-4 rounded-full border border-black/15 shrink-0"
-                          style={{ backgroundColor: (entry as TableClothSkin).feltPrimary }}
-                        />
-                      ) : (
-                        <div className="flex items-center -space-x-1">
-                          {[1, 2, 3].map((idx) => (
-                            <span
-                              key={idx}
-                              className="w-3.5 h-3.5 rounded-full border border-white"
-                              style={{
-                                backgroundColor: (entry as BallSetSkin).colors[idx],
-                              }}
-                            />
-                          ))}
-                        </div>
-                      );
-
-                    return (
-                      <button
-                        key={entry.id}
-                        ref={(el) => {
-                          itemRefs.current[entry.id] = el;
-                        }}
-                        type="button"
-                        onClick={() => selectItem(entry.id)}
-                        className={`w-[144px] sm:w-[154px] min-h-[68px] shrink-0 rounded-[15px] p-2.5 text-left flex flex-col justify-between gap-1.5 cursor-pointer transition-all duration-200 will-change-transform border ${
-                          selected
-                            ? 'bg-[#111111] text-white border-[#F05A1A] ring-2 ring-[#F05A1A]/35 scale-100 opacity-100 shadow-md z-10'
-                            : 'bg-[#F6F7F9] text-[#111111] border-[#E6E6EC] scale-[0.95] opacity-85 hover:opacity-100 hover:scale-[0.98]'
-                        }`}
-                      >
-                        <div className="flex items-center justify-between gap-1 w-full">
-                          {swatch}
-                          {equipped ? (
-                            <Chip variant="accent">Eqp</Chip>
-                          ) : owned ? (
-                            <Chip variant="neutral">Owned</Chip>
-                          ) : (
-                            <span
-                              className={`text-[12px] font-num font-bold ${
-                                selected ? 'text-white' : 'text-[#111111]'
-                              }`}
-                            >
-                              {price === 0 ? 'Free' : price}
-                            </span>
-                          )}
-                        </div>
-                        <div className="min-w-0 w-full">
-                          <div className="text-[12px] font-bold truncate leading-tight">
-                            {entry.name}
-                          </div>
-                          <div
-                            className={`text-[12px] capitalize truncate ${
-                              selected ? 'text-white/70' : 'text-[#78787E]'
-                            }`}
-                          >
-                            {entry.rarity}
-                          </div>
-                        </div>
-                      </button>
-                    );
-                  })
-                )}
-              </div>
-            </div>
           </div>
 
-          {/* Right Inspector Rail (4 cols in landscape, full width in portrait) */}
-          <aside className="landscape:col-span-4 landscape:h-full portrait:shrink-0 min-h-0 rounded-[22px] bg-gradient-to-b from-white via-[#FAFAFC] to-[#F2F3F7] border border-white/90 p-3.5 shadow-[0_16px_32px_-12px_rgba(17,17,17,0.14),inset_0_1px_1px_#fff] flex flex-col justify-between gap-2.5 landscape:overflow-hidden">
-            <div className="space-y-2.5 min-h-0 landscape:overflow-y-auto custom-scroll pr-0.5">
-              <div className="flex items-center justify-between gap-2 flex-wrap">
-                <RarityChip rarity={detail.item.rarity} />
-                <span className="px-2.5 py-1 rounded-full bg-[#F2F3F7] border border-[#E3E4EC] text-[12px] font-bold font-num text-[#111111] inline-flex items-center gap-1">
-                  {detail.price === 0 ? (
-                    'Free'
-                  ) : (
-                    <>
-                      <Coins className="w-3.5 h-3.5 text-[#F05A1A]" strokeWidth={1.85} />
-                      <span>{detail.price}</span>
-                    </>
-                  )}
-                </span>
-              </div>
-
-              <div>
-                <h2 className="text-[clamp(15px,2.1dvw,17px)] font-bold text-[#111111] leading-snug">
+          {/* Bottom Spec Strip & Buy / Equip Action */}
+          <div className="shrink-0 rounded-[18px] bg-white border border-[#E2E2E7] p-2.5 sm:p-3 flex flex-col sm:flex-row sm:items-center justify-between gap-2.5">
+            <div className="flex-1 min-w-0 flex flex-col sm:flex-row sm:items-center gap-2 sm:gap-4">
+              <div className="min-w-0 sm:max-w-[240px]">
+                <div className="flex items-center gap-1.5">
+                  <RarityChip rarity={detail.item.rarity} />
+                  <span className="text-[11px] font-num font-extrabold text-[#111111] inline-flex items-center gap-0.5">
+                    {detail.price === 0 ? (
+                      'Free'
+                    ) : (
+                      <>
+                        <Coins className="w-3 h-3 text-[#F05A1A]" strokeWidth={2.1} />
+                        <span>{detail.price}</span>
+                      </>
+                    )}
+                  </span>
+                </div>
+                <h2 className="mt-1 text-[14px] sm:text-[15px] font-extrabold text-[#111111] truncate leading-tight">
                   {detail.item.name}
                 </h2>
-                <p className="text-[12px] text-[#78787E] mt-1 leading-snug">
+                <p className="text-[11px] text-[#6E6E74] truncate leading-snug">
                   {detail.item.description}
                 </p>
               </div>
 
-              {detail.category === 'cues' && (
-                <CueComparisonBars cue={detail.item} equippedCue={equippedCue} />
-              )}
+              <div className="flex-1 min-w-0">
+                {detail.category === 'cues' && (
+                  <CueComparisonBars cue={detail.item} equippedCue={equippedCue} />
+                )}
 
-              {detail.category === 'tables' && (
-                <div className="rounded-[15px] bg-[#F2F3F7] border border-[#E3E4EC] p-2.5 space-y-1.5 text-[12px] shadow-[inset_0_2px_4px_rgba(17,17,17,0.04)]">
-                  <div className="flex items-center justify-between">
-                    <span className="text-[#78787E]">Pockets</span>
-                    <span className="font-bold text-[#111111] capitalize">
-                      {detail.item.pocketType}
-                    </span>
+                {detail.category === 'tables' && (
+                  <div className="rounded-[12px] bg-[#F5F5F7] border border-[#E6E6EB] px-3 py-2 flex items-center justify-between gap-3 text-[11px]">
+                    <div>
+                      <span className="text-[#6E6E74]">Pockets: </span>
+                      <span className="font-bold text-[#111111] capitalize">
+                        {detail.item.pocketType}
+                      </span>
+                    </div>
+                    <div className="truncate">
+                      <span className="text-[#6E6E74]">Center: </span>
+                      <span className="font-bold text-[#111111]">
+                        {detail.item.centerLogo ?? 'Clean felt'}
+                      </span>
+                    </div>
                   </div>
-                  <div className="flex items-center justify-between">
-                    <span className="text-[#78787E]">Center mark</span>
-                    <span className="font-bold text-[#111111] truncate max-w-[145px]">
-                      {detail.item.centerLogo ?? 'Clean felt'}
-                    </span>
-                  </div>
-                </div>
-              )}
+                )}
 
-              {detail.category === 'balls' && (
-                <div className="rounded-[15px] bg-[#F2F3F7] border border-[#E3E4EC] p-2.5 space-y-1.5 text-[12px] shadow-[inset_0_2px_4px_rgba(17,17,17,0.04)]">
-                  <div className="flex items-center justify-between">
-                    <span className="text-[#78787E]">Finish</span>
-                    <span className="font-bold text-[#111111] capitalize">
-                      {detail.item.finish}
-                    </span>
+                {detail.category === 'balls' && (
+                  <div className="rounded-[12px] bg-[#F5F5F7] border border-[#E6E6EB] px-3 py-2 flex items-center justify-between gap-3 text-[11px]">
+                    <div>
+                      <span className="text-[#6E6E74]">Finish: </span>
+                      <span className="font-bold text-[#111111] capitalize">
+                        {detail.item.finish}
+                      </span>
+                    </div>
+                    <div>
+                      <span className="text-[#6E6E74]">Cue ball: </span>
+                      <span className="font-bold text-[#111111]">
+                        {detail.item.cueBallMark === 'red-dot' ? 'Pro red dot' : 'Classic'}
+                      </span>
+                    </div>
                   </div>
-                  <div className="flex items-center justify-between">
-                    <span className="text-[#78787E]">Cue ball</span>
-                    <span className="font-bold text-[#111111]">
-                      {detail.item.cueBallMark === 'red-dot' ? 'Pro red dot' : 'Classic'}
-                    </span>
-                  </div>
-                </div>
-              )}
+                )}
+              </div>
             </div>
 
-            {/* Tactile 3D Buy / Equip CTA */}
             <button
               type="button"
               disabled={detail.equipped || (!detail.owned && !affordable)}
@@ -552,32 +600,32 @@ export const ShopScreen: React.FC = () => {
                   } as ShopSkinItem);
                 }
               }}
-              className={`w-full min-h-[46px] shrink-0 rounded-[14px] px-4 text-[13px] font-bold flex items-center justify-center gap-2 transition-all duration-150 select-none ${
+              className={`w-full sm:w-auto sm:min-w-[144px] min-h-[40px] sm:min-h-[44px] shrink-0 rounded-[12px] px-4 text-[12px] sm:text-[13px] font-extrabold uppercase tracking-wide flex items-center justify-center gap-1.5 transition-all select-none ${
                 detail.equipped
-                  ? 'cursor-default bg-[#E9EAEE] text-[#6E6E76] border border-[#DCDCE2] shadow-[0_2px_0_#D0D0D8]'
+                  ? 'cursor-default bg-[#ECECEF] text-[#78787E] border border-[#E0E0E6]'
                   : detail.owned
-                  ? 'cursor-pointer bg-gradient-to-b from-[#2A2C35] to-[#111216] text-white border border-white/15 shadow-[0_5px_0_#07080A,0_8px_16px_-4px_rgba(17,17,17,0.35)] hover:brightness-105 active:translate-y-[3px] active:shadow-[0_2px_0_#07080A]'
+                  ? 'cursor-pointer bg-[#111111] hover:bg-[#222226] text-white'
                   : affordable
-                  ? 'cursor-pointer bg-gradient-to-b from-[#FF6E2E] to-[#E64D0E] text-white border border-[#FF854D]/60 shadow-[0_5px_0_#A83304,0_10px_20px_-4px_rgba(240,90,26,0.45),inset_0_1px_1px_rgba(255,255,255,0.45)] hover:brightness-105 active:translate-y-[3px] active:shadow-[0_2px_0_#A83304]'
-                  : 'cursor-not-allowed bg-[#E8E8EC] text-[#8A8A8E] border border-[#DCDCE2] shadow-[0_3px_0_#CFCFD6]'
+                  ? 'cursor-pointer bg-[#F05A1A] hover:bg-[#DF4E12] text-white'
+                  : 'cursor-not-allowed bg-[#ECECEF] text-[#8E8E96] border border-[#E0E0E6]'
               }`}
             >
               {detail.equipped ? (
-                <Check className="w-4 h-4" strokeWidth={2.2} />
+                <Check className="w-4 h-4" strokeWidth={2.4} />
               ) : !detail.owned ? (
-                <Coins className="w-4 h-4" strokeWidth={2} />
+                <Coins className="w-3.5 h-3.5" strokeWidth={2.2} />
               ) : null}
               <span className="truncate">
                 {detail.equipped
                   ? 'Equipped'
                   : detail.owned
-                  ? 'Equip Item'
+                  ? 'Equip'
                   : affordable
                   ? `Buy · ${detail.price}`
                   : `Need ${detail.price - prog.coins}`}
               </span>
             </button>
-          </aside>
+          </div>
         </div>
       </div>
 

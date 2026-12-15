@@ -1,23 +1,65 @@
 import React, { useEffect, useRef, useState } from 'react';
-import { RotateCcw } from 'lucide-react';
+import { getBallSetSkin, type BallSetSkin } from '../data/skins';
+import { getFullBallSprite } from '../render/textures';
 import { Modal } from './components/Modal';
 
 interface SpinSelectorProps {
   spinX: number;
   spinY: number;
   disabled?: boolean;
+  ballSkin?: BallSetSkin;
   onChange: (x: number, y: number) => void;
 }
+
+const DEFAULT_BALL_SKIN = getBallSetSkin('balls_classic');
+
+/** Renders the equipped cue ball with the same sprite pipeline as the table. */
+const CueBallSprite: React.FC<{ skin: BallSetSkin; size: number; className?: string }> = ({
+  skin,
+  size,
+  className,
+}) => {
+  const canvasRef = useRef<HTMLCanvasElement | null>(null);
+
+  useEffect(() => {
+    const canvas = canvasRef.current;
+    if (!canvas) return;
+    const dpr = typeof window !== 'undefined' ? window.devicePixelRatio || 1 : 1;
+    const sprite = getFullBallSprite(skin, 0, size / 2, dpr);
+    canvas.width = sprite.width;
+    canvas.height = sprite.height;
+    const ctx = canvas.getContext('2d');
+    if (!ctx) return;
+    ctx.clearRect(0, 0, canvas.width, canvas.height);
+    ctx.drawImage(sprite, 0, 0);
+  }, [skin, size]);
+
+  return (
+    <canvas
+      ref={canvasRef}
+      aria-hidden
+      className={className}
+      style={{ width: size + 4, height: size + 4, display: 'block' }}
+    />
+  );
+};
 
 export const SpinSelector: React.FC<SpinSelectorProps> = ({
   spinX,
   spinY,
   disabled,
+  ballSkin = DEFAULT_BALL_SKIN,
   onChange,
 }) => {
   const [open, setOpen] = useState(false);
   const padRef = useRef<HTMLDivElement | null>(null);
   const draggingRef = useRef(false);
+
+  const finishDrag = () => {
+    if (!draggingRef.current) return;
+    draggingRef.current = false;
+    setOpen(false);
+  };
 
   const updateFromPointer = (clientX: number, clientY: number) => {
     const el = padRef.current;
@@ -44,7 +86,7 @@ export const SpinSelector: React.FC<SpinSelectorProps> = ({
       }
     };
     const stopDrag = () => {
-      draggingRef.current = false;
+      finishDrag();
     };
     window.addEventListener('pointermove', onWinMove);
     window.addEventListener('pointerup', stopDrag);
@@ -67,9 +109,12 @@ export const SpinSelector: React.FC<SpinSelectorProps> = ({
         onPointerDown={(e) => e.stopPropagation()}
         onClick={() => setOpen(true)}
         aria-label="Cue ball spin selector"
-        className="press-feedback w-11 h-11 shrink-0 rounded-full bg-white border border-[#ECECEE] hover:border-[#111111] shadow-soft flex items-center justify-center disabled:opacity-45 cursor-pointer"
+        className="press-feedback w-11 h-11 shrink-0 rounded-full bg-white border border-[#ECECEE] hover:border-[#111111] flex items-center justify-center disabled:opacity-45 cursor-pointer"
       >
-        <div className="relative w-8 h-8 rounded-full bg-[#F4F4F6] border border-[#ECECEE]">
+        <div className="relative w-8 h-8 rounded-full flex items-center justify-center">
+          <div className="absolute inset-0 flex items-center justify-center rounded-full">
+            <CueBallSprite skin={ballSkin} size={32} />
+          </div>
           <div
             className="absolute w-2.5 h-2.5 rounded-full bg-[#F05A1A] border border-white -translate-x-1/2 -translate-y-1/2"
             style={{ left: `${dotOffsetPctX}%`, top: `${dotOffsetPctY}%` }}
@@ -80,28 +125,9 @@ export const SpinSelector: React.FC<SpinSelectorProps> = ({
       <Modal
         open={open}
         onClose={() => setOpen(false)}
-        title="Cue strike point"
-        maxWidthClass="max-w-xs"
+        hideHeader
+        maxWidthClass="max-w-[184px]!"
         zLayer="modal"
-        headerBadge={
-          <button
-            type="button"
-            onClick={() => onChange(0, 0)}
-            className="press-feedback min-h-[38px] hit-expand inline-flex items-center gap-1 text-[12px] font-semibold text-[#F05A1A] px-2.5 py-1 rounded-full bg-[#FFF1EA] cursor-pointer"
-          >
-            <RotateCcw className="w-3.5 h-3.5" strokeWidth={1.75} />
-            Center
-          </button>
-        }
-        footer={
-          <button
-            type="button"
-            onClick={() => setOpen(false)}
-            className="press-feedback w-full min-h-[44px] rounded-full bg-[#111111] text-[13px] font-semibold text-white cursor-pointer"
-          >
-            Done
-          </button>
-        }
       >
         <div
           ref={padRef}
@@ -123,26 +149,23 @@ export const SpinSelector: React.FC<SpinSelectorProps> = ({
           }}
           onPointerUp={(e) => {
             e.stopPropagation();
-            draggingRef.current = false;
+            finishDrag();
           }}
           onPointerCancel={(e) => {
             e.stopPropagation();
-            draggingRef.current = false;
+            finishDrag();
           }}
-          className="relative mx-auto w-28 h-28 rounded-full bg-[#F4F4F6] border border-[#ECECEE] touch-none-canvas cursor-crosshair"
+          className="relative mx-auto w-28 h-28 select-none touch-none-canvas cursor-crosshair"
         >
-          <div className="absolute inset-x-4 top-1/2 h-px bg-[#D9D9DD] pointer-events-none" />
-          <div className="absolute inset-y-4 left-1/2 w-px bg-[#D9D9DD] pointer-events-none" />
-          <div className="absolute inset-4 rounded-full border border-dashed border-[#B5B5BA] pointer-events-none" />
+          <div className="absolute inset-0 flex items-center justify-center pointer-events-none">
+            <CueBallSprite skin={ballSkin} size={112} />
+          </div>
           <div
             className="absolute w-4 h-4 rounded-full bg-[#F05A1A] border-2 border-white -translate-x-1/2 -translate-y-1/2 pointer-events-none"
             style={{ left: `${dotOffsetPctX}%`, top: `${dotOffsetPctY}%` }}
-          />
-        </div>
-
-        <div className="flex items-center justify-between text-[12px] text-[#8A8A8E] font-num">
-          <span>L/R: {spinX > 0 ? `+${spinX.toFixed(1)}` : spinX.toFixed(1)}</span>
-          <span>T/B: {spinY > 0 ? `+${spinY.toFixed(1)}` : spinY.toFixed(1)}</span>
+          >
+            <div className="absolute inset-[3px] rounded-full bg-white/35" />
+          </div>
         </div>
       </Modal>
     </>

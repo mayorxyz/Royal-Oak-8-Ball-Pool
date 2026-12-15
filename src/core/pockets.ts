@@ -24,7 +24,7 @@ function makeSegment(x1: number, y1: number, x2: number, y2: number, isJaw: bool
 }
 
 // Recess the pocket centers slightly from the playing surface toward the frame.
-const POCKET_FRAME_OFFSET = 16;
+const POCKET_FRAME_OFFSET = 7;
 
 export const POCKETS: Pocket[] = [
   {

@@ -371,6 +371,27 @@ export const SettingsScreen: React.FC = () => {
                   Lock again
                 </button>
               </div>
+
+              {prog.isDevAllUnlocked() && (
+                <div className="p-3.5 flex items-center justify-between gap-3">
+                  <div>
+                    <div className="text-[14px] font-semibold text-[#111111]">
+                      Pause when game loses focus
+                    </div>
+                    <div className="text-[12px] text-[#8A8A8E]">
+                      Turn off to keep the game open while selecting other screen controls
+                    </div>
+                  </div>
+                  <OrangeToggle
+                    checked={prog.autoPauseOnBlur}
+                    onChange={() => {
+                      soundEngine.playUiTap();
+                      prog.toggleAutoPauseOnBlur();
+                    }}
+                    label="Pause game when it loses focus"
+                  />
+                </div>
+              )}
             </Card>
 
             {/* Reset Save */}

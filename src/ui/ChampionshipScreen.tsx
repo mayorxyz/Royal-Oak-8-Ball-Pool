@@ -4,7 +4,6 @@ import {
   ChevronRight,
   Coins,
   Lock,
-  Play,
   Star,
   Trophy,
 } from 'lucide-react';
@@ -18,7 +17,10 @@ import { TablePreviewCanvas } from './shop/ShopPreviewCanvas';
 export const ChampionshipScreen: React.FC = () => {
   const { navigate, startChampionship } = useGameStore();
   const prog = useProgressionStore();
-  const championships = useMemo(() => getChampionships(), []);
+  const championships = useMemo(
+    () => getChampionships().filter((c) => c.name !== 'Steel Ball Championship'),
+    []
+  );
   const swipeGuard = useSwipeGuard();
 
   const scrollerRef = useRef<HTMLDivElement>(null);
@@ -28,7 +30,7 @@ export const ChampionshipScreen: React.FC = () => {
   const [cardOffsets, setCardOffsets] = useState<number[]>([]);
   const [scrollerBox, setScrollerBox] = useState<{ width: number; height: number }>({
     width: 640,
-    height: 280,
+    height: 260,
   });
 
   const unlockedCount = championships.filter(
@@ -39,15 +41,20 @@ export const ChampionshipScreen: React.FC = () => {
     0
   );
 
-  const isCompactPortrait = scrollerBox.width < 520;
+  const isCompactPortrait = scrollerBox.width < 520 && scrollerBox.height >= 360;
+  const isHorizontalMobile = scrollerBox.height < 380;
+
   const cardWidth = useMemo(() => {
-    if (scrollerBox.width <= 0) return 260;
+    if (scrollerBox.width <= 0) return 300;
     if (isCompactPortrait) {
-      return Math.round(Math.max(220, Math.min(292, scrollerBox.width * 0.78)));
+      return Math.round(Math.max(236, Math.min(310, scrollerBox.width * 0.8)));
     }
-    const heightBound = scrollerBox.height > 0 ? scrollerBox.height * 0.92 : 280;
-    return Math.round(Math.max(204, Math.min(286, scrollerBox.width * 0.34, heightBound)));
-  }, [scrollerBox.width, scrollerBox.height, isCompactPortrait]);
+    const heightRatio = isHorizontalMobile ? 1.42 : 1.22;
+    const heightDriven = scrollerBox.height > 0 ? scrollerBox.height * 0.88 * heightRatio : 320;
+    return Math.round(
+      Math.max(244, Math.min(368, scrollerBox.width * (isHorizontalMobile ? 0.45 : 0.36), heightDriven))
+    );
+  }, [scrollerBox.width, scrollerBox.height, isCompactPortrait, isHorizontalMobile]);
 
   const sidePadding = Math.max(12, Math.round(scrollerBox.width / 2 - cardWidth / 2));
 
@@ -65,7 +72,7 @@ export const ChampionshipScreen: React.FC = () => {
       if (!cardEl) return 0;
       const rect = cardEl.getBoundingClientRect();
       const cardCenter = rect.left + rect.width / 2;
-      const step = Math.max(rect.width + 14, 1);
+      const step = Math.max(rect.width + 16, 1);
       const normalized = (cardCenter - scrollerCenter) / step;
 
       const absDist = Math.abs(normalized);
@@ -120,13 +127,15 @@ export const ChampionshipScreen: React.FC = () => {
     scrollToIndex(selectedIdx + dir);
   };
 
+  const activeChamp = championships[selectedIdx];
+
   return (
-    <div className="h-dvh w-dvw bg-[#EFEFF2] flex portrait:flex-col-reverse landscape:flex-row safe-area-landscape gap-2 overflow-hidden">
+    <div className="h-dvh w-dvw bg-[#EFEFF2] text-[#111111] flex portrait:flex-col-reverse landscape:flex-row safe-area-landscape gap-1.5 sm:gap-2 overflow-hidden">
       <NavRail activeTab="play" />
 
-      <div className="flex-1 min-w-0 min-h-0 flex flex-col gap-2 overflow-hidden">
-        {/* Header Bar */}
-        <header className="flex items-center justify-between gap-2 px-0.5 shrink-0">
+      <div className="flex-1 min-w-0 min-h-0 flex flex-col gap-1.5 sm:gap-2 overflow-hidden">
+        {/* Crisp Game HUD Header */}
+        <header className="flex items-center justify-between gap-2 px-1 pt-0.5 shrink-0">
           <div className="flex items-center gap-2 min-w-0">
             <button
               type="button"
@@ -135,16 +144,18 @@ export const ChampionshipScreen: React.FC = () => {
                 soundEngine.playUiTap();
                 navigate('menu');
               }}
-              className="press-feedback w-11 h-11 rounded-full bg-white border border-[#E4E4E8] text-[#111111] flex items-center justify-center cursor-pointer shadow-xs shrink-0"
+              className="press-feedback w-9 h-9 sm:w-10 sm:h-10 rounded-full bg-white hover:bg-[#F7F7F9] border border-[#E2E2E7] text-[#111111] flex items-center justify-center cursor-pointer shadow-xs shrink-0 transition-colors"
             >
               <ChevronLeft className="w-5 h-5" strokeWidth={2.2} />
             </button>
             <div className="min-w-0">
-              <h1 className="text-[clamp(16px,2.2dvw,20px)] font-bold text-[#111111] tracking-tight leading-none truncate">
+              <h1 className="text-[clamp(15px,2.1dvw,19px)] font-black tracking-tight uppercase text-[#111111] leading-none truncate">
                 Championships
               </h1>
-              <p className="hidden sm:block text-[12px] text-[#7E7E84] mt-1 leading-none truncate">
-                Swipe or scroll left &amp; right to select a championship
+              <p className="hidden md:block text-[11px] text-[#6E6E74] mt-0.5 leading-none truncate">
+                {activeChamp
+                  ? `Tap ${activeChamp.name} table to start match`
+                  : 'Select a championship table'}
               </p>
             </div>
           </div>
@@ -152,35 +163,41 @@ export const ChampionshipScreen: React.FC = () => {
           <div className="flex items-center gap-1.5 shrink-0">
             <Chip
               variant="neutral"
-              className="py-1.5 px-2.5 rounded-full bg-white border border-[#E4E4E8]"
+              className="py-1 px-2 sm:py-1.5 sm:px-2.5 rounded-full bg-white border border-[#E2E2E7] text-[#111111] shadow-2xs"
             >
-              <Trophy className="w-3.5 h-3.5 text-[#F05A1A]" strokeWidth={1.85} />
-              <span className="font-num font-semibold text-[12px]">
+              <Trophy className="w-3.5 h-3.5 text-[#D9820B]" strokeWidth={2} />
+              <span className="font-num font-bold text-[11px] sm:text-[12px]">
                 {unlockedCount}/{championships.length}
               </span>
             </Chip>
             <Chip
               variant="neutral"
-              className="py-1.5 px-2.5 rounded-full bg-white border border-[#E4E4E8]"
+              className="py-1 px-2 sm:py-1.5 sm:px-2.5 rounded-full bg-white border border-[#E2E2E7] text-[#111111] shadow-2xs"
             >
-              <Star className="w-3.5 h-3.5 text-[#F05A1A] fill-[#F05A1A]" strokeWidth={1.85} />
-              <span className="font-num font-semibold text-[12px]">{totalStars}</span>
+              <Star className="w-3.5 h-3.5 text-[#F05A1A] fill-[#F05A1A]" strokeWidth={2} />
+              <span className="font-num font-bold text-[11px] sm:text-[12px]">{totalStars}</span>
             </Chip>
             <Chip
               variant="neutral"
-              className="py-1.5 px-2.5 rounded-full bg-white border border-[#E4E4E8]"
+              className="py-1 px-2 sm:py-1.5 sm:px-2.5 rounded-full bg-white border border-[#E2E2E7] text-[#111111] shadow-2xs"
             >
-              <Coins className="w-3.5 h-3.5 text-[#F05A1A]" strokeWidth={1.85} />
-              <span className="font-num font-semibold text-[12px]">{prog.coins}</span>
+              <Coins className="w-3.5 h-3.5 text-[#F05A1A]" strokeWidth={2} />
+              <span className="font-num font-bold text-[11px] sm:text-[12px]">{prog.coins}</span>
             </Chip>
           </div>
         </header>
 
-        {/* Horizontal 3D Depth Scroll Track */}
+        {/* Light Arcade Stage with Table-Shaped Cards */}
         <div
-          className="relative flex-1 min-h-0 w-full rounded-[22px] bg-white/70 border border-[#E4E4E8] flex items-center overflow-hidden"
+          className="relative flex-1 min-h-0 w-full rounded-[22px] bg-gradient-to-b from-white/85 to-[#E6E6EB]/85 border border-[#DFDFE5] shadow-[inset_0_1px_0_rgba(255,255,255,0.9)] flex items-center overflow-hidden"
           style={{ perspective: '1050px' }}
         >
+          {/* Soft overhead arena light */}
+          <div
+            aria-hidden
+            className="pointer-events-none absolute left-1/2 top-1/2 -translate-x-1/2 -translate-y-1/2 w-80 h-44 rounded-full bg-white/80 blur-2xl"
+          />
+
           <div
             ref={scrollerRef}
             onScroll={update3DTransforms}
@@ -189,9 +206,9 @@ export const ChampionshipScreen: React.FC = () => {
               transformStyle: 'preserve-3d',
               paddingInline: `${sidePadding}px`,
             }}
-            className="w-full h-full flex items-center gap-3.5 overflow-x-auto snap-x snap-mandatory no-scrollbar py-2.5"
+            className="w-full h-full flex items-center gap-3.5 overflow-x-auto snap-x snap-mandatory no-scrollbar py-2"
           >
-            {championships.filter((c) => c.name !== 'Steel Ball Championship').map((champ, idx) => {
+            {championships.map((champ, idx) => {
               const rec = prog.getChampionshipRecord(champ.id);
               const lockReason = prog.getChampionshipUnlockReason(champ.id);
               const unlocked = rec.unlocked;
@@ -203,10 +220,21 @@ export const ChampionshipScreen: React.FC = () => {
               const absOffset = Math.min(Math.abs(offset), 2.5);
               const isSelected = idx === selectedIdx && absOffset < 0.45;
 
-              const scale = Math.max(0.76, 1 - absOffset * 0.14);
-              const rotateY = Math.max(-22, Math.min(22, -offset * 13));
-              const translateZ = -absOffset * 42;
-              const opacity = Math.max(0.62, 1 - absOffset * 0.22);
+              const scale = Math.max(0.78, 1 - absOffset * 0.13);
+              const rotateY = Math.max(-20, Math.min(20, -offset * 12));
+              const translateZ = -absOffset * 38;
+              const opacity = Math.max(0.64, 1 - absOffset * 0.2);
+
+              const handleCardActivate = () => {
+                soundEngine.playUiTap();
+                if (!isSelected) {
+                  scrollToIndex(idx);
+                  return;
+                }
+                if (unlocked) {
+                  startChampionship(champ.id);
+                }
+              };
 
               return (
                 <div
@@ -214,10 +242,13 @@ export const ChampionshipScreen: React.FC = () => {
                   ref={(el) => {
                     cardRefs.current[idx] = el;
                   }}
-                  onClick={() => {
-                    soundEngine.playUiTap();
-                    if (!isSelected) {
-                      scrollToIndex(idx);
+                  role="button"
+                  tabIndex={0}
+                  onClick={handleCardActivate}
+                  onKeyDown={(e) => {
+                    if (e.key === 'Enter' || e.key === ' ') {
+                      e.preventDefault();
+                      handleCardActivate();
                     }
                   }}
                   style={{
@@ -226,84 +257,125 @@ export const ChampionshipScreen: React.FC = () => {
                     opacity,
                     zIndex: Math.round(20 - absOffset * 5),
                   }}
-                  className={`h-full max-h-[380px] portrait:max-h-[430px] shrink-0 snap-center rounded-[20px] p-3 h-compact:p-2.5 h-short:p-2 flex flex-col justify-between gap-1.5 h-short:gap-1 transition-[box-shadow,border-color] duration-200 will-change-transform cursor-pointer border overflow-hidden ${
+                  className={`group relative h-full max-h-[340px] landscape:max-h-[262px] shrink-0 snap-center rounded-[28px] p-2.5 sm:p-3 flex flex-col justify-between transition-[box-shadow,border-color,transform] duration-200 will-change-transform overflow-hidden select-none ${
+                    unlocked ? 'cursor-pointer' : 'cursor-not-allowed'
+                  } ${
                     isSelected
-                      ? 'bg-[#141519] text-white border-[#F05A1A] ring-2 ring-[#F05A1A]/35 shadow-lg'
-                      : 'bg-[#1B1C22] text-white border-white/10 shadow-sm'
+                      ? 'bg-gradient-to-b from-[#784321] via-[#5A3015] to-[#3E1F0C] border-2 border-[#F05A1A] ring-3 ring-[#F05A1A]/25 shadow-[0_14px_28px_rgba(17,17,17,0.28)]'
+                      : 'bg-gradient-to-b from-[#5E361C] to-[#3B200F] border border-[#8D5A38]/60 shadow-[0_8px_18px_rgba(17,17,17,0.16)]'
                   }`}
                 >
-                  {/* Top Meta Row */}
-                  <div className="flex items-center justify-between gap-2 shrink-0">
-                    <span className="px-2 py-0.5 rounded-full bg-[#F05A1A] text-white text-[12px] h-short:text-[11px] font-bold font-num">
-                      #{champ.index} · {champ.gameType === 'nineBall' ? '9-Ball' : '8-Ball'}
-                    </span>
-                    <span className="text-[12px] h-short:text-[11px] font-num font-bold text-white/90 inline-flex items-center gap-1">
-                      <Star
-                        className="w-3.5 h-3.5 h-short:w-3 h-short:h-3 text-[#F05A1A] fill-[#F05A1A]"
-                        strokeWidth={1.85}
-                      />
-                      {rec.stars}/{target}
-                    </span>
-                  </div>
+                  {/* Brass-Trimmed Corner & Side Pockets */}
+                  <span
+                    aria-hidden
+                    className="pointer-events-none absolute top-1.5 left-1.5 w-3.5 h-3.5 rounded-full bg-[#121614] border-[1.5px] border-[#D8A34A] shadow-inner"
+                  />
+                  <span
+                    aria-hidden
+                    className="pointer-events-none absolute top-1.5 right-1.5 w-3.5 h-3.5 rounded-full bg-[#121614] border-[1.5px] border-[#D8A34A] shadow-inner"
+                  />
+                  <span
+                    aria-hidden
+                    className="pointer-events-none absolute top-1 left-1/2 -translate-x-1/2 w-4 h-2.5 rounded-b-full bg-[#121614] border-x border-b border-[#D8A34A]"
+                  />
+                  <span
+                    aria-hidden
+                    className="pointer-events-none absolute bottom-1.5 left-1.5 w-3.5 h-3.5 rounded-full bg-[#121614] border-[1.5px] border-[#D8A34A] shadow-inner"
+                  />
+                  <span
+                    aria-hidden
+                    className="pointer-events-none absolute bottom-1.5 right-1.5 w-3.5 h-3.5 rounded-full bg-[#121614] border-[1.5px] border-[#D8A34A] shadow-inner"
+                  />
+                  <span
+                    aria-hidden
+                    className="pointer-events-none absolute bottom-1 left-1/2 -translate-x-1/2 w-4 h-2.5 rounded-t-full bg-[#121614] border-x border-t border-[#D8A34A]"
+                  />
 
-                  {/* Table Visual */}
-                  <div className="relative flex-1 min-h-0 flex items-center justify-center rounded-[14px] overflow-hidden bg-black/40 border border-white/10 p-1 h-short:p-0.5">
-                    <div className="w-full max-w-full">
+                  {/* Baize Felt Surface with Table Markings & Championship Info */}
+                  <div className="relative flex-1 min-h-0 w-full rounded-[18px] bg-gradient-to-b from-[#1B633F] via-[#155233] to-[#104128] border-2 border-[#2D8257] shadow-[inset_0_3px_12px_rgba(0,0,0,0.55)] overflow-hidden flex flex-col justify-between p-2.5 sm:p-3 text-white">
+                    {/* Subtle Table Texture Layer */}
+                    <div
+                      aria-hidden
+                      className="pointer-events-none absolute inset-0 opacity-20 flex items-center justify-center scale-125"
+                    >
                       <TablePreviewCanvas table={champ.tableSkin} compact />
                     </div>
+
+                    {/* Subtle Baize Table Markings */}
+                    <div
+                      aria-hidden
+                      className="pointer-events-none absolute inset-3 rounded-[12px] border border-white/10"
+                    />
+                    <div
+                      aria-hidden
+                      className="pointer-events-none absolute inset-y-3 left-1/2 -translate-x-1/2 w-px bg-white/10"
+                    />
+
+                    {/* Top Felt Row: Stage + Ruleset & Star Progress */}
+                    <div className="relative z-10 flex items-center justify-between gap-2">
+                      <span className="px-2 py-0.5 rounded-md bg-black/30 border border-white/15 text-[10px] sm:text-[11px] font-num font-extrabold tracking-wider uppercase text-amber-200">
+                        #{champ.index} · {champ.gameType === 'nineBall' ? '9-Ball' : '8-Ball'}
+                      </span>
+
+                      <span className="px-2 py-0.5 rounded-md bg-black/30 border border-white/15 text-[11px] font-num font-extrabold text-white inline-flex items-center gap-1">
+                        <Star
+                          className="w-3 h-3 text-amber-300 fill-amber-300"
+                          strokeWidth={2}
+                        />
+                        {rec.stars}/{target}
+                      </span>
+                    </div>
+
+                    {/* Center Stylized Championship Title & Table Metadata */}
+                    <div className="relative z-10 my-auto text-center px-1">
+                      <div className="text-[10px] font-bold uppercase tracking-[0.16em] text-emerald-100/80">
+                        {champ.tableSkin.name}
+                      </div>
+                      <h3
+                        className="mt-0.5 text-[clamp(16px,2.4vw,22px)] font-black tracking-tight uppercase leading-tight text-white drop-shadow-[0_2px_4px_rgba(0,0,0,0.65)] line-clamp-2"
+                        style={{ fontFamily: 'Georgia, "Times New Roman", serif' }}
+                      >
+                        {champ.name}
+                      </h3>
+                      <div className="mt-1 inline-block text-[10px] font-bold uppercase tracking-widest text-amber-200">
+                        {maxed ? 'Championship Cleared' : `${champ.tableSkin.rarity} Table`}
+                      </div>
+                    </div>
+
+                    {/* Bottom Felt Row: Tap Prompt & Progress Bar */}
+                    <div className="relative z-10 space-y-1">
+                      <div className="flex items-center justify-between text-[10px] font-num font-bold text-white/90">
+                        <span>
+                          {unlocked
+                            ? isSelected
+                              ? maxed
+                                ? 'Tap table · Coin match'
+                                : 'Tap table to play'
+                              : 'Tap to center'
+                            : 'Locked'}
+                        </span>
+                        <span>{pct}%</span>
+                      </div>
+                      <div className="h-1.5 w-full rounded-full bg-black/40 overflow-hidden border border-white/10">
+                        <div
+                          className="h-full rounded-full bg-[#F05A1A] transition-all duration-300"
+                          style={{ width: `${pct}%` }}
+                        />
+                      </div>
+                    </div>
+
+                    {/* Lock Overlay */}
                     {!unlocked && (
-                      <div className="absolute inset-0 bg-black/60 flex flex-col items-center justify-center gap-1 px-3 text-center">
-                        <Lock className="w-4 h-4 text-white" strokeWidth={2.2} />
-                        <span className="text-[12px] font-medium text-white/90 line-clamp-2">
-                          {lockReason ?? 'Locked'}
+                      <div className="absolute inset-0 z-20 bg-[#0E1C14]/82 backdrop-blur-[1.5px] flex flex-col items-center justify-center gap-1 px-4 text-center">
+                        <div className="w-8 h-8 rounded-full bg-white/12 border border-white/20 flex items-center justify-center">
+                          <Lock className="w-4 h-4 text-amber-300" strokeWidth={2.2} />
+                        </div>
+                        <span className="text-[11px] font-bold text-white line-clamp-2">
+                          {lockReason ?? 'Locked Championship'}
                         </span>
                       </div>
                     )}
                   </div>
-
-                  {/* Title, Table Name & Progress */}
-                  <div className="space-y-1.5 shrink-0">
-                    <div className="min-w-0">
-                      <h3 className="text-[14px] h-short:text-[13px] font-bold text-white truncate leading-tight">
-                        {champ.name}
-                      </h3>
-                      <p className="text-[12px] h-short:text-[11px] text-white/65 truncate">
-                        {champ.tableSkin.name} · {maxed ? 'Cleared' : champ.tableSkin.rarity}
-                      </p>
-                    </div>
-
-                    <div className="h-1.5 h-short:h-1 w-full rounded-full bg-white/10 overflow-hidden">
-                      <div
-                        className="h-full rounded-full bg-[#F05A1A] transition-all duration-300"
-                        style={{ width: `${pct}%` }}
-                      />
-                    </div>
-                  </div>
-
-                  {/* Primary Action */}
-                  {unlocked ? (
-                    <button
-                      type="button"
-                      onClick={(e) => {
-                        e.stopPropagation();
-                        soundEngine.playUiTap();
-                        if (!isSelected) {
-                          scrollToIndex(idx);
-                        } else {
-                          startChampionship(champ.id);
-                        }
-                      }}
-                      className="w-full min-h-[44px] h-short:min-h-[34px] shrink-0 rounded-[12px] px-3 bg-[#F05A1A] hover:bg-[#E14F12] text-white font-bold text-[13px] h-short:text-[12px] flex items-center justify-center gap-1.5 cursor-pointer transition-colors"
-                    >
-                      <Play className="w-3.5 h-3.5 fill-white" strokeWidth={2} />
-                      <span>{maxed ? 'Play (Coins only)' : 'Play match'}</span>
-                    </button>
-                  ) : (
-                    <div className="w-full min-h-[44px] h-short:min-h-[32px] shrink-0 rounded-[12px] bg-white/5 border border-white/10 px-3 flex items-center justify-center gap-1.5 text-[12px] h-short:text-[11px] font-medium text-white/65">
-                      <Lock className="w-3.5 h-3.5 shrink-0" strokeWidth={2} />
-                      <span className="truncate">{lockReason ?? 'Locked'}</span>
-                    </div>
-                  )}
                 </div>
               );
             })}
@@ -314,7 +386,7 @@ export const ChampionshipScreen: React.FC = () => {
             aria-label="Previous championship"
             disabled={selectedIdx === 0}
             onClick={() => stepChampionship(-1)}
-            className="absolute left-1.5 top-1/2 -translate-y-1/2 z-30 w-9 h-9 rounded-full bg-white/90 backdrop-blur border border-[#E4E4E8] text-[#111111] flex items-center justify-center cursor-pointer shadow-[0_2px_8px_rgba(17,17,17,0.14)] disabled:opacity-30 disabled:cursor-default"
+            className="absolute left-1.5 top-1/2 -translate-y-1/2 z-30 w-8 h-8 sm:w-9 sm:h-9 rounded-full bg-white hover:bg-[#F7F7F9] border border-[#E2E2E7] text-[#111111] flex items-center justify-center cursor-pointer shadow-sm transition-colors disabled:opacity-25 disabled:cursor-default"
           >
             <ChevronLeft className="w-4 h-4" strokeWidth={2.4} />
           </button>
@@ -323,7 +395,7 @@ export const ChampionshipScreen: React.FC = () => {
             aria-label="Next championship"
             disabled={selectedIdx === championships.length - 1}
             onClick={() => stepChampionship(1)}
-            className="absolute right-1.5 top-1/2 -translate-y-1/2 z-30 w-9 h-9 rounded-full bg-white/90 backdrop-blur border border-[#E4E4E8] text-[#111111] flex items-center justify-center cursor-pointer shadow-[0_2px_8px_rgba(17,17,17,0.14)] disabled:opacity-30 disabled:cursor-default"
+            className="absolute right-1.5 top-1/2 -translate-y-1/2 z-30 w-8 h-8 sm:w-9 sm:h-9 rounded-full bg-white hover:bg-[#F7F7F9] border border-[#E2E2E7] text-[#111111] flex items-center justify-center cursor-pointer shadow-sm transition-colors disabled:opacity-25 disabled:cursor-default"
           >
             <ChevronRight className="w-4 h-4" strokeWidth={2.4} />
           </button>

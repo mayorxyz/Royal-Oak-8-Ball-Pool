@@ -149,6 +149,7 @@ interface NonWalletPersistedData {
   unlockedAchievements: string[];
   settings: PlayerSettings;
   debugEconomy: boolean;
+  autoPauseOnBlur: boolean;
   devUnlockBackup: DevUnlockBackup | null;
 }
 
@@ -308,6 +309,7 @@ function getDefaultNonWalletData(): NonWalletPersistedData {
       autoCallPocket: true,
     },
     debugEconomy: false,
+    autoPauseOnBlur: true,
     devUnlockBackup: null,
   };
 }
@@ -551,6 +553,10 @@ function loadFromStorage(): NonWalletPersistedData {
             : defaults.settings.renderQuality,
       },
       debugEconomy: Boolean(parsed.debugEconomy),
+      autoPauseOnBlur:
+        typeof parsed.autoPauseOnBlur === 'boolean'
+          ? parsed.autoPauseOnBlur
+          : defaults.autoPauseOnBlur,
       devUnlockBackup: normalizeDevUnlockBackup(parsed.devUnlockBackup),
     };
   } catch {
@@ -796,6 +802,7 @@ export interface ProgressionStore extends NonWalletPersistedData, WalletMirrorSt
   updateSettings: (partial: Partial<PlayerSettings>) => void;
   toggleMute: () => void;
   toggleDebugEconomy: () => void;
+  toggleAutoPauseOnBlur: () => void;
   isDevAllUnlocked: () => boolean;
   unlockAllDev: () => void;
   lockAllDev: () => void;
@@ -868,6 +875,7 @@ function extractNonWallet(s: NonWalletPersistedData): NonWalletPersistedData {
     unlockedAchievements: s.unlockedAchievements,
     settings: s.settings,
     debugEconomy: s.debugEconomy,
+    autoPauseOnBlur: s.autoPauseOnBlur,
     devUnlockBackup: s.devUnlockBackup,
   };
 }
@@ -2386,6 +2394,13 @@ export const useProgressionStore = create<ProgressionStore>((set, get) => ({
   toggleDebugEconomy: () => {
     const state = get();
     const next = { ...extractNonWallet(state), debugEconomy: !state.debugEconomy };
+    saveToStorage(next);
+    set(next);
+  },
+
+  toggleAutoPauseOnBlur: () => {
+    const state = get();
+    const next = { ...extractNonWallet(state), autoPauseOnBlur: !state.autoPauseOnBlur };
     saveToStorage(next);
     set(next);
   },
