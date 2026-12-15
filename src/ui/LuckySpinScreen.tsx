@@ -287,42 +287,26 @@ export const LuckySpinScreen: React.FC = () => {
                   className={spinning ? 'animate-pulse' : ''}
                 />
               </svg>
-            </div>
 
-            {/* Spin Status + Action Bar */}
-            <div className="w-full rounded-[16px] bg-[#F6F6F9] border border-[#E6E6EB] px-3 py-2 flex items-center justify-between gap-2.5 shrink-0">
-              <div className="text-[12px] text-[#6E6E73] leading-snug min-w-0">
-                {canFree ? (
-                  <span className="font-semibold text-[#111111]">
-                    1 free daily spin ready
-                  </span>
-                ) : prog.inventory.spinTokens > 0 ? (
-                  <span className="font-semibold text-[#111111]">
-                    Bonus token ready ({prog.inventory.spinTokens} left)
-                  </span>
-                ) : (
-                  <span>Daily spin claimed · Earn tokens in Events &amp; Clubs</span>
-                )}
-              </div>
-
+              {/* Spin button mounted in the wheel hub */}
               <button
                 type="button"
                 disabled={!canSpin}
                 onClick={handleSpin}
-                className={`press-feedback shrink-0 min-h-[44px] px-4 rounded-[12px] text-[13px] font-bold inline-flex items-center justify-center gap-1.5 transition-all cursor-pointer disabled:cursor-not-allowed disabled:opacity-45 ${
+                aria-label="Spin the lucky wheel"
+                className={`press-feedback absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 z-10 w-[clamp(54px,11vmin,78px)] h-[clamp(54px,11vmin,78px)] rounded-full flex flex-col items-center justify-center gap-0.5 border-[3px] border-white cursor-pointer transition-all disabled:cursor-not-allowed disabled:opacity-60 ${
                   hasAvailableSpin
-                    ? 'bg-[#F05A1A] hover:bg-[#E14F12] text-white shadow-sm'
-                    : 'bg-[#E5E5EA] text-[#6E6E73]'
+                    ? 'bg-gradient-to-b from-[#FF7A3D] to-[#E14F12] text-white shadow-[0_4px_14px_rgba(240,90,26,0.55),inset_0_1px_0_rgba(255,255,255,0.5)]'
+                    : 'bg-[#2A2A2E] text-white/70 shadow-[0_4px_12px_rgba(0,0,0,0.45)]'
                 }`}
               >
-                <Sparkles className="w-4 h-4" strokeWidth={2} />
-                <span>
+                <span className="text-[clamp(7px,1.05vmin,9px)] font-black uppercase leading-none tracking-wide text-center px-1">
                   {spinning
-                    ? 'Spinning...'
+                    ? 'Spinning'
                     : canFree
-                    ? 'Spin Free'
+                    ? 'Free Spin'
                     : prog.inventory.spinTokens > 0
-                    ? `Spin (${prog.inventory.spinTokens})`
+                    ? `Spin ${prog.inventory.spinTokens}`
                     : 'Claimed'}
                 </span>
               </button>

@@ -14,12 +14,12 @@ class SoundEngine {
     if (!this.ctx) {
       this.ctx = new AudioCtx();
 
-      // Compressor stops the break shot from clipping
+      // Compressor prevents clipping on hard break shots and glues the sounds together
       const comp = this.ctx.createDynamicsCompressor();
       comp.threshold.value = -12;
-      comp.ratio.value = 5;
+      comp.ratio.value = 6;
       comp.attack.value = 0.002;
-      comp.release.value = 0.12;
+      comp.release.value = 0.1;
       comp.connect(this.ctx.destination);
       this.out = comp;
 
@@ -77,7 +77,7 @@ class SoundEngine {
     source.buffer = this.noiseBuffer;
     filter.type = filterType;
     filter.frequency.value = freq;
-    filter.Q.value = 0.9;
+    filter.Q.value = 1.5; // Tighter Q for a crisp "pop" rather than a wide hiss
     gain.gain.setValueAtTime(Math.max(0.001, volume), start);
     gain.gain.exponentialRampToValueAtTime(0.0001, start + duration);
     source.connect(filter);
@@ -101,49 +101,70 @@ class SoundEngine {
 
   public playCueStrike(powerRatio: number): void {
     const p = Math.max(0, Math.min(1, powerRatio));
-    const vol = 0.18 + p * 0.6;
-    this.noise('bandpass', 1800 + p * 1200, 0.018, vol * 0.8); // leather tip
-    this.tone(1250, 1100, 0.035, vol * 0.35); // ball ring
-    this.tone(210 + p * 60, 90, 0.07, vol * 0.6, 0, 'triangle'); // cue body
+    const vol = 0.2 + p * 0.5;
+    
+    // Leather tip on hard resin: a sharp, crisp mid-range crack
+    this.noise('bandpass', 2500 + p * 1000, 0.012, vol * 0.6); 
+    
+    // Subtle wood body resonance of the cue
+    this.tone(180, 140, 0.04, vol * 0.3, 0, 'triangle'); 
   }
 
   public playBallHit(speed: number): void {
     const perfNow = performance.now();
-    if (perfNow - this.lastBallClickAt < 9) return;
+    // Debounce to prevent machine-gun effect on rapid multi-ball breaks
+    if (perfNow - this.lastBallClickAt < 10) return;
     this.lastBallClickAt = perfNow;
 
-    const norm = Math.max(0.03, Math.min(1, speed / 1900));
-    const vol = Math.pow(norm, 0.65) * 0.7;
-    const pitch = 0.95 + Math.random() * 0.1; // no two clicks identical
+    const norm = Math.max(0.05, Math.min(1, speed / 1800));
+    const vol = Math.pow(norm, 0.65) * 0.8;
+    const pitch = 0.98 + Math.random() * 0.04; // Subtle organic variation
 
-    this.noise('highpass', 3500, 0.006, vol * 0.9);
-    this.tone(2350 * pitch, 2300 * pitch, 0.04, vol * 0.5);
-    this.tone(4150 * pitch, 4050 * pitch, 0.022, vol * 0.3 * (0.4 + norm));
-    this.tone(6400 * pitch, 6300 * pitch, 0.012, vol * 0.2 * norm);
+    // 1. The Initial "Crack" (Transient)
+    // Very short, sharp bandpass noise. This is the physical impact of hard resin.
+    this.noise('bandpass', 3200 * pitch, 0.006, vol * 0.7, 0);
+
+    // 2. The "Clack" Resonance (Body)
+    // The true sound of phenolic resin: mid-high frequency, decaying very fast.
+    // Triangle wave gives it a slightly hollow, hard-plastic character without being metallic.
+    this.tone(2100 * pitch, 1700 * pitch, 0.035, vol * 0.65, 0, 'triangle');
+
+    // 3. The "Ping" (High-end hardness)
+    // Only on medium-to-hard hits. Adds the perception of extreme density/hardness.
+    if (norm > 0.3) {
+      this.tone(4200 * pitch, 3800 * pitch, 0.018, vol * 0.25, 0, 'sine');
+    }
   }
 
   public playCushionHit(speed: number): void {
     const perfNow = performance.now();
-    if (perfNow - this.lastCushionAt < 30) return;
+    if (perfNow - this.lastCushionAt < 25) return;
     this.lastCushionAt = perfNow;
 
-    const norm = Math.max(0.04, Math.min(1, speed / 1700));
-    const vol = Math.pow(norm, 0.7) * 0.6;
+    const norm = Math.max(0.05, Math.min(1, speed / 1600));
+    const vol = Math.pow(norm, 0.7) * 0.65;
 
-    this.noise('lowpass', 500 + norm * 700, 0.05, vol); // rubber slap
-    this.tone(130 + norm * 40, 65, 0.1, vol * 0.8); // wooden rail
+    // Rubber cushion: needs to sound like a tight "thwack", not a dull thud.
+    this.noise('bandpass', 600 + norm * 400, 0.035, vol * 0.7); 
+    
+    // Wooden rail resonance behind the rubber
+    this.tone(180 + norm * 40, 120, 0.08, vol * 0.5, 0, 'sine'); 
   }
 
   public playPocketDrop(): void {
-    this.noise('lowpass', 900, 0.07, 0.35); // leather catch
-    this.tone(165, 70, 0.13, 0.4);
-    // Ball settling in the pocket
-    [0.09, 0.15, 0.19].forEach((delay, i) => {
-      const vol = 0.18 / (i + 1);
-      this.noise('bandpass', 1400, 0.015, vol, delay);
-      this.tone(240, 150, 0.045, vol, delay);
+    // Initial felt/leather catch (crisp, not muddy)
+    this.noise('bandpass', 1200, 0.04, 0.35); 
+    this.tone(220, 140, 0.1, 0.4, 0, 'sine');
+    
+    // Ball clunking against the wood/metal of the pocket mechanism
+    [0.08, 0.14, 0.19].forEach((delay, i) => {
+      const vol = 0.25 / (i + 1);
+      this.noise('bandpass', 1500, 0.015, vol, delay);
+      this.tone(350, 250, 0.04, vol, delay, 'triangle');
     });
-    this.noise('lowpass', 260, 0.3, 0.12, 0.2); // roll down the return
+    
+    // Roll down the return (deeper, rumbly)
+    this.noise('lowpass', 250, 0.25, 0.15, 0.2); 
   }
 
   public playFoul(): void {

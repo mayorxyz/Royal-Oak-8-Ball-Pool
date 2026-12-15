@@ -60,7 +60,7 @@ function traceRayInternal(
   let wallNx = 0;
   let wallNy = 0;
 
-  // 1. Check pocket mouth capture circles (stops cleanly at pocket rim/capture)
+  // 1. Check pocket mouth capture circles
   for (let i = 0; i < POCKETS.length; i++) {
     const p = POCKETS[i];
     const ocx = ox - p.x;
@@ -80,7 +80,7 @@ function traceRayInternal(
     }
   }
 
-  // 2. Check exact cushion & pocket-jaw segments (capsule of BALL_RADIUS)
+  // 2. Check exact cushion & pocket-jaw segments
   for (let s = 0; s < CUSHION_SEGMENTS.length; s++) {
     const seg = CUSHION_SEGMENTS[s];
     const abx = seg.x2 - seg.x1;
@@ -88,7 +88,6 @@ function traceRayInternal(
     const abLenSq = abx * abx + aby * aby;
     if (abLenSq === 0) continue;
 
-    // Flat inward face offset by BALL_RADIUS * normal
     const denom = dx * seg.nx + dy * seg.ny;
     if (denom < -1e-6) {
       const planeOx = seg.x1 + seg.nx * BALL_RADIUS;
@@ -140,7 +139,7 @@ function traceRayInternal(
     }
   }
 
-  // 3. Check active object balls (2 * BALL_RADIUS sphere sweep)
+  // 3. Check active object balls
   for (let i = 0; i < balls.length; i++) {
     const b = balls[i];
     if (b.id === ignoreBallId || b.pocketed || b.sinking) continue;
@@ -192,15 +191,14 @@ export function traceAimRay(
   );
 }
 
-function strokeFadingLine(
+function strokeBoldSolidLine(
   ctx: CanvasRenderingContext2D,
   x1: number,
   y1: number,
   x2: number,
   y2: number,
   rgb: string,
-  startAlpha: number,
-  fadeStartRatio: number,
+  alpha: number,
   lineWidth: number,
   dash?: number[]
 ): void {
@@ -209,24 +207,21 @@ function strokeFadingLine(
     !Number.isFinite(y1) ||
     !Number.isFinite(x2) ||
     !Number.isFinite(y2) ||
-    !Number.isFinite(fadeStartRatio) ||
     !Number.isFinite(lineWidth)
   ) {
     return;
   }
   if (Math.hypot(x2 - x1, y2 - y1) < 1.5) return;
-  const grad = ctx.createLinearGradient(x1, y1, x2, y2);
-  grad.addColorStop(0, `rgba(${rgb}, ${startAlpha})`);
-  grad.addColorStop(Math.max(0.01, Math.min(0.99, fadeStartRatio)), `rgba(${rgb}, ${(startAlpha * 0.9).toFixed(3)})`);
-  grad.addColorStop(1, `rgba(${rgb}, 0)`);
 
   ctx.save();
   ctx.beginPath();
   if (dash) ctx.setLineDash(dash);
   ctx.moveTo(x1, y1);
   ctx.lineTo(x2, y2);
-  ctx.strokeStyle = grad;
+  ctx.strokeStyle = `rgba(${rgb}, ${alpha})`;
   ctx.lineWidth = lineWidth;
+  ctx.lineCap = 'round';
+  ctx.lineJoin = 'round';
   ctx.stroke();
   ctx.restore();
 }
@@ -261,8 +256,9 @@ export function drawAimGuidelines(
   const spinX = Number.isFinite(options.spinX) ? (options.spinX as number) : 0;
   const hideCueBallPathGuide = options.hideCueBallPathGuide ?? false;
   const showCushionBounce = !hideCueBallPathGuide && (options.showCushionBounce ?? true);
-  const rawBounceLen = options.bounceLength ?? Math.max(110, Math.min(220, safeDeflectionLen * 1.55));
-  const bounceMaxLen = Number.isFinite(rawBounceLen) ? rawBounceLen : 110;
+  
+  const rawBounceLen = options.bounceLength ?? maxGuideDistance;
+  const bounceMaxLen = Number.isFinite(rawBounceLen) ? rawBounceLen : 2000;
 
   const hit = traceAimRay(cueBall, angle, balls, maxGuideDistance);
   if (!Number.isFinite(hit.ghostX) || !Number.isFinite(hit.ghostY)) return;
@@ -275,10 +271,10 @@ export function drawAimGuidelines(
   ctx.save();
 
   const mainRgb = isLegalTarget ? '255, 255, 255' : '239, 68, 68';
-  const mainAlpha = isLegalTarget ? 0.72 : 0.82;
+  const mainAlpha = 0.95;
 
-  // Main aim ray fading out cleanly over its final 15%
-  strokeFadingLine(
+  // 1. Main aim ray: THICK, BOLD, SOLID (extends fully to the hit point)
+  strokeBoldSolidLine(
     ctx,
     cueBall.x,
     cueBall.y,
@@ -286,19 +282,17 @@ export function drawAimGuidelines(
     hit.ghostY,
     mainRgb,
     mainAlpha,
-    0.85,
-    2.4,
-    [6, 6]
+    4.0
   );
 
   if (hit.hitBall) {
-    // Ghost cue ball at contact
+    // 2. Ghost cue ball at contact: Bold and clear
     ctx.beginPath();
     ctx.arc(hit.ghostX, hit.ghostY, BALL_RADIUS, 0, Math.PI * 2);
-    ctx.strokeStyle = isLegalTarget ? 'rgba(255, 255, 255, 0.75)' : 'rgba(239, 68, 68, 0.88)';
-    ctx.lineWidth = 1.7;
+    ctx.strokeStyle = isLegalTarget ? 'rgba(255, 255, 255, 0.95)' : 'rgba(239, 68, 68, 0.95)';
+    ctx.lineWidth = 3.0;
     ctx.stroke();
-    ctx.fillStyle = isLegalTarget ? 'rgba(255, 255, 255, 0.10)' : 'rgba(239, 68, 68, 0.14)';
+    ctx.fillStyle = isLegalTarget ? 'rgba(255, 255, 255, 0.25)' : 'rgba(239, 68, 68, 0.30)';
     ctx.fill();
 
     if (isLegalTarget && !firstContactOnly && safeDeflectionLen > 8) {
@@ -312,24 +306,29 @@ export function drawAimGuidelines(
       const dy = Math.sin(angle);
       const alignment = Math.max(0.1, dx * ux + dy * uy);
 
-      // Shorter & dimmer object-ball predicted path fading out
-      const targetLineLen = safeDeflectionLen * 0.82 * (0.45 + 0.55 * alignment);
+      // ==========================================================
+      // 3. Object-ball predicted path: REDUCED LENGTH
+      // Adjust the '0.4' (40%) or '200' (max pixels) below to make it shorter/longer
+      // ==========================================================
+      const targetLineLen = Math.min(safeDeflectionLen * 0.4, 200);
       const objEndX = hit.hitBall.x + ux * targetLineLen;
       const objEndY = hit.hitBall.y + uy * targetLineLen;
-      strokeFadingLine(
+      
+      strokeBoldSolidLine(
         ctx,
         hit.hitBall.x,
         hit.hitBall.y,
         objEndX,
         objEndY,
-        '250, 204, 21',
-        0.58,
-        0.65,
-        1.9
+        '250, 204, 21', // Bright gold
+        0.90,
+        4.0
       );
 
       if (!hideCueBallPathGuide) {
-        // Cue ball deflection tangent respecting follow/draw (spinY) and sidespin squirt (spinX)
+        // ==========================================================
+        // 4. Cue ball deflection tangent: REDUCED LENGTH (matches object ball)
+        // ==========================================================
         const tx = -uy;
         const ty = ux;
         const sign = dx * tx + dy * ty >= 0 ? 1 : -1;
@@ -337,7 +336,9 @@ export function drawAimGuidelines(
         const tangentY = ty * sign;
 
         const cutFactor = Math.sqrt(Math.max(0, 1 - alignment * alignment));
-        const baseDefLen = safeDeflectionLen * 0.68 * (0.28 + 0.72 * cutFactor);
+        
+        // Use the same reduced length for visual balance
+        const baseDefLen = Math.min(safeDeflectionLen * 0.4, 200);
 
         const perpX = -dy;
         const perpY = dx;
@@ -351,46 +352,48 @@ export function drawAimGuidelines(
           perpY * (spinX * 0.14);
         const cueDefNorm = Math.hypot(cueDefX, cueDefNormOrOne(cueDefY)) || 1;
 
-        strokeFadingLine(
+        strokeBoldSolidLine(
           ctx,
           hit.ghostX,
           hit.ghostY,
           hit.ghostX + (cueDefX / cueDefNorm) * baseDefLen,
           hit.ghostY + (cueDefY / cueDefNorm) * baseDefLen,
           '255, 255, 255',
-          0.52,
-          0.6,
-          1.45,
-          [4, 4]
+          0.85,
+          3.5
         );
       }
     } else if (!isLegalTarget) {
-      const cr = 5;
+      // 5. Illegal target indicator: Thick, bold red X
+      const cr = 7;
       ctx.beginPath();
       ctx.moveTo(hit.ghostX - cr, hit.ghostY - cr);
       ctx.lineTo(hit.ghostX + cr, hit.ghostY + cr);
       ctx.moveTo(hit.ghostX + cr, hit.ghostY - cr);
       ctx.lineTo(hit.ghostX - cr, hit.ghostY + cr);
-      ctx.strokeStyle = 'rgba(239, 68, 68, 0.9)';
-      ctx.lineWidth = 2;
+      ctx.strokeStyle = 'rgba(239, 68, 68, 0.95)';
+      ctx.lineWidth = 4.0;
+      ctx.lineCap = 'round';
       ctx.stroke();
     }
   } else if (hit.hitPocket) {
-    // Cue ray ends directly at pocket capture rim
+    // 6. Pocket capture indicator: Bold dashed circle
     ctx.beginPath();
     ctx.arc(hit.ghostX, hit.ghostY, BALL_RADIUS * 0.85, 0, Math.PI * 2);
-    ctx.strokeStyle = 'rgba(255, 255, 255, 0.42)';
-    ctx.lineWidth = 1.3;
-    ctx.setLineDash([3, 3]);
+    ctx.strokeStyle = 'rgba(255, 255, 255, 0.90)';
+    ctx.lineWidth = 3.0;
+    ctx.setLineDash([6, 4]);
+    ctx.lineCap = 'round';
     ctx.stroke();
     ctx.setLineDash([]);
   } else if (hit.hitWall) {
+    // 7. Wall hit indicator: Bold solid dot
     ctx.beginPath();
-    ctx.arc(hit.ghostX, hit.ghostY, 3.2, 0, Math.PI * 2);
-    ctx.fillStyle = 'rgba(255, 255, 255, 0.55)';
+    ctx.arc(hit.ghostX, hit.ghostY, 5.0, 0, Math.PI * 2);
+    ctx.fillStyle = 'rgba(255, 255, 255, 0.95)';
     ctx.fill();
 
-    // One cushion bounce segment off cushion normal (nx, ny)
+    // 8. Cushion bounce segment: Bold, solid reflection line
     if (showCushionBounce && !firstContactOnly && bounceMaxLen > 12) {
       const dx = Math.cos(angle);
       const dy = Math.sin(angle);
@@ -411,24 +414,22 @@ export function drawAimGuidelines(
         cueBall.id
       );
 
-      strokeFadingLine(
+      strokeBoldSolidLine(
         ctx,
         hit.ghostX,
         hit.ghostY,
         bounceHit.ghostX,
         bounceHit.ghostY,
         '255, 255, 255',
-        0.52,
-        0.65,
-        1.4,
-        [5, 5]
+        0.85,
+        3.5
       );
 
       if (bounceHit.hitBall) {
         ctx.beginPath();
         ctx.arc(bounceHit.ghostX, bounceHit.ghostY, BALL_RADIUS, 0, Math.PI * 2);
-        ctx.strokeStyle = 'rgba(255, 255, 255, 0.35)';
-        ctx.lineWidth = 1.2;
+        ctx.strokeStyle = 'rgba(255, 255, 255, 0.90)';
+        ctx.lineWidth = 2.5;
         ctx.stroke();
       }
     }
