@@ -468,7 +468,7 @@ export const ShopScreen: React.FC = () => {
 
                       {/* Realistic Miniature Billiards Table */}
                       {tab === 'tables' && (
-                        <div className="relative h-7 w-full rounded-[10px] bg-gradient-to-b from-[#8A4F26] to-[#4A2710] p-[3px] shadow-[inset_0_1px_1px_rgba(255,255,255,0.28),0_2px_4px_rgba(0,0,0,0.22)] flex items-center">
+                        <div className="relative h-13 w-full rounded-[10px] bg-gradient-to-b from-[#8A4F26] to-[#4A2710] p-[3px] shadow-[inset_0_1px_1px_rgba(255,255,255,0.28),0_2px_4px_rgba(0,0,0,0.22)] flex items-center">
                           <div
                             className="relative w-full h-full rounded-[7px] border border-black/30 overflow-hidden flex items-center justify-center"
                             style={{

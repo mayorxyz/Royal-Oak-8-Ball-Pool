@@ -350,7 +350,7 @@ export const EventsScreen: React.FC = () => {
         {/* Active Card Position Indicator */}
         <div
           aria-hidden="true"
-          className="shrink-0 flex items-center justify-center gap-1.5 py-0.5 pointer-events-none"
+          className="hidden shrink-0 items-center justify-center gap-1.5 py-0.5 pointer-events-none"
         >
           {events.map((ev, idx) => (
             <span

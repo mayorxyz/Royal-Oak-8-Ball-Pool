@@ -347,7 +347,7 @@ export const TourMapScreen: React.FC = () => {
 
               <div
                 aria-hidden="true"
-                className="shrink-0 flex items-center justify-center gap-1.5 py-0.5 pointer-events-none"
+                className="hidden shrink-0 items-center justify-center gap-1.5 py-0.5 pointer-events-none"
               >
                 {mode.worlds.map((w, idx) => (
                   <span
