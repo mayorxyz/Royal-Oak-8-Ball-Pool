@@ -1,7 +1,21 @@
+/**
+ * ============================================================================
+ * IN-GAME & PREVIEW TABLE RENDERER (`src/render/table.ts`)
+ * ============================================================================
+ * Draws the baked pool table sprite (`drawTableSurface`) and scaled shop/tour
+ * mini previews (`drawMiniTablePreview`).
+ *
+ * Related table & pocket files:
+ *   - Table designs & cloth/rail textures: `src/data/tables/`
+ *   - Table rails, cloth & cushions baking: `src/render/tableSprites.ts`
+ *   - Pocket leather/metal visuals:        `src/render/pockets.ts`
+ */
+
 import { OUTER_HEIGHT, OUTER_WIDTH, RAIL_THICKNESS } from '../engine/constants';
-import { TableClothSkin } from '../data/skins';
+import type { TableClothSkin } from '../data/tables';
 import type { WorldTableSkin } from '../data/worldTables';
-import { getFullTableSprite, getMiniTableSprite, type RenderQuality } from './textures';
+import type { RenderQuality } from './renderUtils';
+import { getFullTableSprite, getMiniTableSprite } from './tableSprites';
 
 /**
  * Draws the full 2:1 regulation table sprite starting at the playing-surface origin (0, 0),

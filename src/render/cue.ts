@@ -1,7 +1,18 @@
+/**
+ * ============================================================================
+ * IN-GAME & PREVIEW CUE RENDERER (`src/render/cue.ts`)
+ * ============================================================================
+ * Draws the equipped cue stick in gameplay (`drawCueStick`) with world-locked
+ * 3D cylindrical shading, metallic collar glints, and shop previews (`drawCueSideProfile`).
+ *
+ * Related cue files:
+ *   - Cue definitions & material specs: `src/data/cues/`
+ *   - Cue sprite baking:                `src/render/cueSprites.ts`
+ */
+
 import { BALL_RADIUS } from '../engine/constants';
 import { Ball } from '../engine/types';
-import { CueSkin } from '../data/skins';
-import { getCueTexture } from '../data/skinTextures';
+import { getCueTexture, type CueSkin } from '../data/cues';
 import {
   CUE_SEGMENT_BOUNDS,
   CUE_SPRITE_BUTT_X,
@@ -9,8 +20,8 @@ import {
   CUE_SPRITE_TIP_X,
   CUE_SPRITE_WIDTH,
   getCueSprite,
-  type RenderQuality,
-} from './textures';
+} from './cueSprites';
+import type { RenderQuality } from './renderUtils';
 
 /**
  * Overhead parlor light direction (from surface toward fixed top-left lamp).

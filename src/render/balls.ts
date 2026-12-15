@@ -1,3 +1,15 @@
+/**
+ * ============================================================================
+ * IN-GAME & PREVIEW BALL RENDERER (`src/render/balls.ts`)
+ * ============================================================================
+ * Draws 3D quaternion-projected rolling balls, cast shadows, pocket drop
+ * animations (`drawBall`), and 16-ball shop rows (`drawBallSetRow`).
+ *
+ * Related ball files:
+ *   - Ball set designs & material specs: `src/data/balls/`
+ *   - Ball sprites & equirect textures:  `src/render/ballSprites.ts`
+ */
+
 import {
   BALL_DIAMETER,
   BALL_RADIUS,
@@ -7,17 +19,15 @@ import {
 import { Ball } from '../engine/types';
 import { createIdentityMat3 } from '../core/ballOrientation';
 import { POCKETS } from '../core/pockets';
-import { makeSphereRenderer, type SphereRenderer } from '../data/ballDesigns';
-import { BallSetSkin } from '../data/skins';
+import { makeSphereRenderer, type BallSetSkin, type SphereRenderer } from '../data/balls';
 import {
   getBallEquirectImageData,
   getBallFaceSprite,
   getBallLightingSprite,
   getFlatBallSprite,
   getFullBallSprite,
-  getSafeDpr,
-  type RenderQuality,
-} from './textures';
+} from './ballSprites';
+import { getSafeDpr, type RenderQuality } from './renderUtils';
 
 /** Camera-free pocket "thud": a tiny decaying rim nudge as the ball drops. */
 export const POCKET_SINK_FX = { thud: true };

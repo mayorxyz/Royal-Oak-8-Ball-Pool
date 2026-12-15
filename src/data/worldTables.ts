@@ -1,5 +1,5 @@
 import type { CarvingSpec, PatternSpec } from './designPatterns';
-import type { Rarity, TableClothSkin } from './skins';
+import type { Rarity, TableClothSkin } from './skinShared';
 
 export type FeltPattern = 'plain' | 'worsted' | 'brushed';
 
