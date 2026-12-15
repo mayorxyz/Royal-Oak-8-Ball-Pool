@@ -132,7 +132,7 @@ export const LobbyTopBar: React.FC = () => {
             soundEngine.playUiTap();
             navigate('stats');
           }}
-          aria-label="Open Profile & Stats"
+          aria-label="Open Achievements"
           className="lobby-press min-h-[44px] flex items-center gap-1.5 px-1.5 py-1 rounded-[10px] hover:bg-white/5 cursor-pointer shrink-0"
         >
           <div className="relative p-[1.5px] rounded-[9px] bg-gradient-to-b from-[#6984B8] to-[#27385B] shadow">

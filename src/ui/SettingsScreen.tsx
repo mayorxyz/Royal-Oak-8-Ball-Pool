@@ -1,12 +1,18 @@
 import React, { useState } from 'react';
 import {
+  Activity,
   ArrowDownLeft,
   ArrowUpRight,
   Backpack,
+  ChevronDown,
   ChevronRight,
+  CircleDot,
   Coins,
+  Flame,
+  Hash,
   LineChart,
   Lock,
+  Percent,
   Settings2,
   ShieldCheck,
   Sparkles,
@@ -121,12 +127,68 @@ const GlassCard: React.FC<{ className?: string; children: React.ReactNode }> = (
 
 export const SettingsScreen: React.FC = () => {
   const navigate = useGameStore((s) => s.navigate);
+  const recentMatches = useGameStore((s) => s.recentMatches);
   const prog = useProgressionStore();
   const [confirmReset, setConfirmReset] = useState(false);
+  const [metricsOpen, setMetricsOpen] = useState(false);
 
   const cue = getCueSkin(prog.equippedCueId);
   const table = getTableSkin(prog.equippedTableId);
   const totalSkins = prog.ownedCueIds.length + prog.ownedTableIds.length + prog.ownedBallSetIds.length;
+
+  const winRate =
+    prog.stats.gamesPlayed > 0
+      ? Math.round((prog.stats.wins / prog.stats.gamesPlayed) * 100)
+      : 0;
+  const totalShots = recentMatches.reduce((acc, m) => acc + m.shots, 0);
+  const accuracy =
+    totalShots > 0 ? Math.round((prog.stats.ballsPocketed / (totalShots * 1.5)) * 100) : 0;
+  const avgShots = recentMatches.length > 0 ? Math.round(totalShots / recentMatches.length) : 0;
+
+  const performanceMetrics = [
+    {
+      icon: Trophy,
+      label: 'Total Wins',
+      value: prog.stats.wins,
+      iconBg: 'bg-[#F05A1A]/12 text-[#F05A1A]',
+      valueColor: 'text-[#F05A1A]',
+    },
+    {
+      icon: Percent,
+      label: 'Win Rate',
+      value: `${winRate}%`,
+      iconBg: 'bg-emerald-500/12 text-emerald-600',
+      valueColor: winRate >= 50 ? 'text-emerald-600' : 'text-[#111111]',
+    },
+    {
+      icon: CircleDot,
+      label: 'Balls Potted',
+      value: prog.stats.ballsPocketed,
+      iconBg: 'bg-blue-500/12 text-blue-600',
+      valueColor: 'text-[#111111]',
+    },
+    {
+      icon: Hash,
+      label: 'Avg Shots',
+      value: avgShots || '-',
+      iconBg: 'bg-violet-500/12 text-violet-600',
+      valueColor: 'text-[#111111]',
+    },
+    {
+      icon: Target,
+      label: 'Est. Accuracy',
+      value: `${accuracy}%`,
+      iconBg: 'bg-amber-500/12 text-amber-600',
+      valueColor: 'text-[#F05A1A]',
+    },
+    {
+      icon: Flame,
+      label: 'Best Streak',
+      value: prog.stats.bestStreak,
+      iconBg: 'bg-rose-500/12 text-rose-600',
+      valueColor: 'text-[#111111]',
+    },
+  ];
 
   return (
     <div className="h-dvh w-dvw bg-gradient-to-br from-[#F2F2F4] via-[#F7F7F9] to-[#EFEFF2] flex flex-col safe-area-landscape overflow-hidden relative">
@@ -188,7 +250,63 @@ export const SettingsScreen: React.FC = () => {
 
             {/* Scrollable Preferences */}
             <div className="flex-1 min-h-0 overflow-y-auto custom-scroll px-4 py-3 space-y-4 bg-gradient-to-b from-transparent to-white/30">
-              
+
+              {/* Performance Metrics Section */}
+              <div>
+                <button
+                  type="button"
+                  onClick={() => {
+                    soundEngine.playUiTap();
+                    setMetricsOpen((open) => !open);
+                  }}
+                  aria-expanded={metricsOpen}
+                  className="w-full flex items-center justify-between mb-2 px-1 press-feedback rounded-lg"
+                >
+                  <div className="flex items-center gap-1.5">
+                    <Activity className="w-3 h-3 text-[#F05A1A]" />
+                    <h3 className="text-[10px] font-black uppercase tracking-widest text-[#8A8A8E]">
+                      Performance Metrics
+                    </h3>
+                  </div>
+                  <div className="flex items-center gap-1.5">
+                    <span className="text-[9px] font-bold font-num text-[#8A8A8E]">
+                      {prog.stats.gamesPlayed} matches
+                    </span>
+                    <ChevronDown
+                      className={`w-3.5 h-3.5 text-[#8A8A8E] transition-transform duration-200 ${
+                        metricsOpen ? 'rotate-0' : '-rotate-90'
+                      }`}
+                    />
+                  </div>
+                </button>
+                {metricsOpen && (
+                  <GlassCard className="p-2.5 grid grid-cols-2 sm:grid-cols-3 gap-2">
+                    {performanceMetrics.map((stat) => (
+                      <div
+                        key={stat.label}
+                        className="rounded-xl bg-white/80 border border-[#ECECEE]/80 shadow-sm p-2.5 flex flex-col justify-between min-h-[64px] transition-transform hover:-translate-y-0.5"
+                      >
+                        <div className="flex items-center gap-1.5 min-w-0">
+                          <span
+                            className={`w-5 h-5 rounded-md flex items-center justify-center shrink-0 ${stat.iconBg}`}
+                          >
+                            <stat.icon className="w-3 h-3" strokeWidth={2.2} />
+                          </span>
+                          <span className="text-[9px] font-bold uppercase tracking-wide text-[#8A8A8E] truncate">
+                            {stat.label}
+                          </span>
+                        </div>
+                        <span
+                          className={`text-xl font-black font-num leading-none ${stat.valueColor}`}
+                        >
+                          {stat.value}
+                        </span>
+                      </div>
+                    ))}
+                  </GlassCard>
+                )}
+              </div>
+
               {/* Gameplay Section */}
               <div>
                 <div className="flex items-center gap-1.5 mb-2 px-1">

@@ -100,6 +100,7 @@ export const SpinSelector: React.FC<SpinSelectorProps> = ({
     };
   });
 
+  // Perfectly centered at 50%, 50% when spinX and spinY are 0
   const dotOffsetPctX = 50 + spinX * 32;
   const dotOffsetPctY = 50 - spinY * 32;
 
@@ -111,14 +112,15 @@ export const SpinSelector: React.FC<SpinSelectorProps> = ({
         onPointerDown={(e) => e.stopPropagation()}
         onClick={() => setOpen(true)}
         aria-label="Cue ball spin selector"
-        className="press-feedback w-11 h-11 shrink-0 rounded-full bg-white border border-[#ECECEE] hover:border-[#111111] flex items-center justify-center disabled:opacity-80 cursor-pointer"
+        className="press-feedback relative w-11 h-11 shrink-0 rounded-full bg-white border border-[#ECECEE] hover:border-[#111111] flex items-center justify-center disabled:opacity-80 cursor-pointer transition-colors shadow-sm"
       >
         <div className="relative w-8 h-8 rounded-full flex items-center justify-center">
           <div className="absolute inset-0 flex items-center justify-center rounded-full">
             <CueBallSprite skin={ballSkin} size={32} />
           </div>
+          {/* Spin indicator dot perfectly centered */}
           <div
-            className="absolute w-2.5 h-2.5 rounded-full bg-[#F05A1A] border border-white -translate-x-1/2 -translate-y-1/2"
+            className="absolute w-2.5 h-2.5 rounded-full bg-[#F05A1A] border border-white shadow-sm -translate-x-1/2 -translate-y-1/2 pointer-events-none transition-transform duration-75"
             style={{ left: `${dotOffsetPctX}%`, top: `${dotOffsetPctY}%` }}
           />
         </div>
@@ -131,42 +133,49 @@ export const SpinSelector: React.FC<SpinSelectorProps> = ({
         maxWidthClass="max-w-[184px]!"
         zLayer="modal"
       >
-        <div
-          ref={padRef}
-          onPointerDown={(e) => {
-            e.stopPropagation();
-            try {
-              e.currentTarget.setPointerCapture(e.pointerId);
-            } catch {
-              // Window fallback handles release
-            }
-            draggingRef.current = true;
-            updateFromPointer(e.clientX, e.clientY);
-          }}
-          onPointerMove={(e) => {
-            e.stopPropagation();
-            if (draggingRef.current) {
-              updateFromPointer(e.clientX, e.clientY);
-            }
-          }}
-          onPointerUp={(e) => {
-            e.stopPropagation();
-            finishDrag();
-          }}
-          onPointerCancel={(e) => {
-            e.stopPropagation();
-            finishDrag();
-          }}
-          className="relative mx-auto w-28 h-28 select-none touch-none-canvas cursor-crosshair"
-        >
-          <div className="absolute inset-0 flex items-center justify-center pointer-events-none">
-            <CueBallSprite skin={ballSkin} size={112} />
-          </div>
+        <div className="flex flex-col items-center gap-3 py-2">
           <div
-            className="absolute w-4 h-4 rounded-full bg-[#F05A1A] border-2 border-white -translate-x-1/2 -translate-y-1/2 pointer-events-none"
-            style={{ left: `${dotOffsetPctX}%`, top: `${dotOffsetPctY}%` }}
+            ref={padRef}
+            onPointerDown={(e) => {
+              e.stopPropagation();
+              try {
+                e.currentTarget.setPointerCapture(e.pointerId);
+              } catch {
+                // Window fallback handles release
+              }
+              draggingRef.current = true;
+              updateFromPointer(e.clientX, e.clientY);
+            }}
+            onPointerMove={(e) => {
+              e.stopPropagation();
+              if (draggingRef.current) {
+                updateFromPointer(e.clientX, e.clientY);
+              }
+            }}
+            onPointerUp={(e) => {
+              e.stopPropagation();
+              finishDrag();
+            }}
+            onPointerCancel={(e) => {
+              e.stopPropagation();
+              finishDrag();
+            }}
+            className="relative mx-auto w-28 h-28 select-none touch-none cursor-crosshair rounded-full bg-white/60 backdrop-blur-sm border border-white/80 shadow-inner"
           >
-            <div className="absolute inset-[3px] rounded-full bg-white/35" />
+            <div className="absolute inset-0 flex items-center justify-center pointer-events-none">
+              <CueBallSprite skin={ballSkin} size={112} />
+            </div>
+            {/* Centered spin indicator dot in modal */}
+            <div
+              className="absolute w-5 h-5 rounded-full bg-[#F05A1A] border-2 border-white shadow-md -translate-x-1/2 -translate-y-1/2 pointer-events-none transition-transform duration-75"
+              style={{ left: `${dotOffsetPctX}%`, top: `${dotOffsetPctY}%` }}
+            >
+              <div className="absolute inset-[4px] rounded-full bg-white/40" />
+            </div>
+          </div>
+          
+          <div className="text-[10px] font-bold text-[#8A8A8E] uppercase tracking-wider">
+            Drag to adjust spin
           </div>
         </div>
       </Modal>

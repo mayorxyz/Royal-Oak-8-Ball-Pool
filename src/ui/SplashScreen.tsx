@@ -1,9 +1,85 @@
 import React, { useEffect, useState } from 'react';
-import { Play } from 'lucide-react';
+import { Play, Star, Trophy } from 'lucide-react';
+import eightBallImg from '../assets/images/mode_eight_ball_1796914279724.jpg';
+import nineBallImg from '../assets/images/mode_nine_ball_1796914280527.jpg';
+import championshipsImg from '../assets/images/mode_championships_1796914280754.jpg';
+import tournamentsImg from '../assets/images/mode_tournaments_1796914281814.jpg';
+import eventsImg from '../assets/images/mode_events_1796914281671.jpg';
 import { soundEngine } from '../audio/soundEngine';
 import { useGameStore } from '../store/useGameStore';
 import { handleFirstUserInteraction } from '../utils/platform';
 import { Button } from './components';
+
+interface FanCard {
+  img: string;
+  border: string;
+  glow: string;
+  scrim: string;
+  x: number;
+  rot: number;
+  scale: number;
+  z: number;
+  delay: number;
+}
+
+// Same border / scrim language as the home mode carousel.
+const FAN: FanCard[] = [
+  {
+    img: eventsImg,
+    border: 'border-[#C084FC]/50',
+    glow: 'rgba(192,132,252,0.30)',
+    scrim: 'from-[#1E0836]/95 via-black/30 to-[#581C87]/45',
+    x: -148,
+    rot: -14,
+    scale: 0.8,
+    z: 1,
+    delay: 220,
+  },
+  {
+    img: tournamentsImg,
+    border: 'border-[#F05A1A]/50',
+    glow: 'rgba(240,90,26,0.30)',
+    scrim: 'from-[#230907]/95 via-black/30 to-[#7F1D1D]/40',
+    x: 148,
+    rot: 14,
+    scale: 0.8,
+    z: 1,
+    delay: 280,
+  },
+  {
+    img: championshipsImg,
+    border: 'border-[#F59E0B]/60',
+    glow: 'rgba(245,158,11,0.34)',
+    scrim: 'from-[#1C1204]/95 via-black/30 to-[#451A03]/45',
+    x: -78,
+    rot: -7,
+    scale: 0.9,
+    z: 2,
+    delay: 140,
+  },
+  {
+    img: nineBallImg,
+    border: 'border-[#3B82F6]/60',
+    glow: 'rgba(59,130,246,0.34)',
+    scrim: 'from-[#091534]/95 via-black/25 to-[#1E3A8A]/45',
+    x: 78,
+    rot: 7,
+    scale: 0.9,
+    z: 2,
+    delay: 200,
+  },
+  {
+    img: eightBallImg,
+    border: 'border-[#10B981] ring-2 ring-[#10B981]/40',
+    glow: 'rgba(16,185,129,0.40)',
+    scrim: 'from-[#031F16]/95 via-black/20 to-[#064E3B]/45',
+    x: 0,
+    rot: 0,
+    scale: 1,
+    z: 3,
+    delay: 60,
+  },
+];
 
 export const SplashScreen: React.FC = () => {
   const navigate = useGameStore((s) => s.navigate);
@@ -44,32 +120,96 @@ export const SplashScreen: React.FC = () => {
     return () => window.removeEventListener('keydown', onKey);
   });
 
+  const pct = Math.round(progress * 100);
+  const ready = pct >= 100;
+
   return (
     <div className="h-dvh w-dvw bg-[#F2F2F4] flex items-center justify-center safe-area-landscape overflow-hidden">
-      <div className="w-full max-w-md flex flex-col items-center text-center gap-4 h-compact:gap-3 animate-card-enter">
-        {/* Centered Dark Logo Emblem */}
-        <div className="w-full bg-[#111111] text-white rounded-[24px] px-6 py-6 h-compact:py-4 flex flex-col items-center">
-          <div className="w-16 h-16 h-compact:w-12 h-compact:h-12 rounded-full bg-[#1C1C1E] border border-white/10 flex items-center justify-center mb-3 h-compact:mb-2">
-            <div className="w-10 h-10 h-compact:w-8 h-compact:h-8 rounded-full bg-white flex items-center justify-center text-[#111111] font-bold text-[18px] h-compact:text-[15px] font-num">
-              8
-            </div>
-          </div>
+      <style>{`
+        @keyframes splash-fan-in {
+          0% { opacity: 0; transform: translateX(0) rotate(0deg) scale(0.7); }
+          100% { opacity: 1; transform: translateX(var(--fx)) rotate(var(--fr)) scale(var(--fs)); }
+        }
+        .splash-fan { opacity: 0; animation: splash-fan-in 620ms cubic-bezier(.2,.85,.3,1) forwards; }
+        @keyframes splash-ready {
+          0%, 100% { box-shadow: 0 0 0 0 rgba(240,90,26,0.4); }
+          50% { box-shadow: 0 0 0 10px rgba(240,90,26,0); }
+        }
+        .splash-ready { animation: splash-ready 1.8s ease-out infinite; }
+      `}</style>
 
-          <h1 className="text-[clamp(22px,3.5dvw,26px)] font-bold tracking-[-0.02em] text-white">
+      <div className="w-full max-w-md flex flex-col items-center text-center gap-4 h-compact:gap-2 px-4 animate-card-enter">
+        {/* Title row, same type as the home header */}
+        <div>
+          <h1 className="text-[clamp(22px,4.2dvw,28px)] font-semibold text-[#111111] leading-none tracking-[-0.02em]">
             Royal Oak Pool
           </h1>
-          <p className="text-[13px] text-[#9A9A9A] mt-1">
-            8-ball & 9-ball · 120Hz pocket physics
+          <p className="text-[12px] text-[#8A8A8E] mt-1.5 leading-none">
+            8-ball &amp; 9-ball · 120Hz pocket physics
           </p>
+        </div>
 
-          {/* Progress Bar under logo */}
-          <div className="w-full max-w-[260px] mt-4 h-compact:mt-3">
-            <div className="h-2 w-full rounded-full bg-white/15 overflow-hidden">
+        {/* Fanned mode cards */}
+        <div className="relative w-full h-[210px] h-compact:h-[130px]">
+          {FAN.map((c, i) => (
+            <div
+              key={i}
+              className="absolute left-1/2 top-0 -ml-[70px] h-compact:-ml-[48px] w-[140px] h-compact:w-[96px] h-[196px] h-compact:h-[122px] splash-fan"
+              style={
+                {
+                  zIndex: c.z,
+                  animationDelay: `${c.delay}ms`,
+                  '--fx': `${c.x}px`,
+                  '--fr': `${c.rot}deg`,
+                  '--fs': c.scale,
+                } as React.CSSProperties
+              }
+            >
               <div
-                className="h-full rounded-full bg-[#F05A1A] transition-[width] duration-75"
-                style={{ width: `${Math.round(progress * 100)}%` }}
-              />
+                className={`relative w-full h-full overflow-hidden rounded-[22px] h-compact:rounded-[16px] border-2 bg-[#111111] ${c.border}`}
+                style={{ boxShadow: `0 18px 30px -10px rgba(0,0,0,0.5), 0 8px 20px -4px ${c.glow}` }}
+              >
+                <img
+                  src={c.img}
+                  alt=""
+                  draggable={false}
+                  className="absolute inset-0 w-full h-full object-cover opacity-90 pointer-events-none select-none"
+                />
+                <div
+                  className={`absolute inset-0 bg-gradient-to-t ${c.scrim} pointer-events-none`}
+                />
+                <div className="absolute inset-0 rounded-[inherit] shadow-[inset_0_1px_1px_rgba(255,255,255,0.28),inset_0_-12px_24px_rgba(0,0,0,0.48)] pointer-events-none" />
+                {c.z === 3 && (
+                  <>
+                    <span className="absolute top-2.5 left-2.5 h-compact:hidden px-2 py-0.5 text-[11px] font-semibold rounded-md bg-[#065F46]/90 border border-[#34D399]/55 text-white">
+                      8-Ball Tour
+                    </span>
+                    <span className="absolute bottom-3 left-3 h-compact:hidden text-[11px] font-semibold font-num text-white/95 inline-flex items-center gap-1">
+                      <Star className="w-3.5 h-3.5 text-[#34D399]" strokeWidth={1.9} />
+                      Tour
+                    </span>
+                    <Trophy
+                      className="absolute bottom-3 right-3 h-compact:hidden w-4 h-4 text-[#FBBF24]"
+                      strokeWidth={1.9}
+                    />
+                  </>
+                )}
+              </div>
             </div>
+          ))}
+        </div>
+
+        {/* Progress */}
+        <div className="w-full max-w-[260px]">
+          <div className="h-2 w-full rounded-full bg-[#E4E4E8] overflow-hidden shadow-[inset_0_1px_2px_rgba(17,17,17,0.12)]">
+            <div
+              className="h-full rounded-full bg-[#F05A1A] transition-[width] duration-75"
+              style={{ width: `${pct}%` }}
+            />
+          </div>
+          <div className="mt-1.5 flex justify-between text-[11px] text-[#8A8A8E] font-num">
+            <span>{ready ? 'Ready' : 'Loading tables'}</span>
+            <span>{pct}%</span>
           </div>
         </div>
 
@@ -77,9 +217,9 @@ export const SplashScreen: React.FC = () => {
           variant="primary"
           icon={<Play className="w-5 h-5" strokeWidth={1.75} />}
           onClick={handleEnter}
-          className="w-full sm:w-auto min-w-[220px] min-h-[46px]"
+          className={`w-full sm:w-auto min-w-[220px] min-h-[46px] ${ready ? 'splash-ready' : ''}`}
         >
-          Enter billiards hall
+          Enter hall
         </Button>
       </div>
     </div>

@@ -10,6 +10,7 @@ import {
   TurnOutcome,
 } from '../types';
 import { getLowestNineBall } from './bot';
+import { getLowestNineBallIdBeforeShot } from '../preShotState';
 
 export function requiresNineBallPocketCall(
   _balls: Ball[],
@@ -85,10 +86,11 @@ export function evaluateNineBallTurn(ctx: TurnContext): TurnOutcome {
     const ninePocketed = telemetry.pocketedBallIds.includes(9);
 
     if (stageWinCondition.type === 'nine_on_combo') {
+      const lowestBeforeShotId = getLowestNineBallIdBeforeShot(balls, telemetry);
       const hitLowest =
         telemetry.firstContactBallId !== null &&
-        (!balls.some((b) => b.id > 0 && b.id < telemetry.firstContactBallId! && !b.pocketed) ||
-          telemetry.firstContactBallId === 1);
+        lowestBeforeShotId !== null &&
+        telemetry.firstContactBallId === lowestBeforeShotId;
       if (primitives.scratch || primitives.ballOffTable) {
         return {
           foul: true,
@@ -478,14 +480,7 @@ export function evaluateNineBallTurn(ctx: TurnContext): TurnOutcome {
   const ninePocketed = telemetry.pocketedBallIds.includes(9);
 
   // Determine lowest ball that was on table BEFORE this shot (active balls + balls potted this shot)
-  const candidatesForLowest = balls.filter(
-    (b) =>
-      b.id >= 1 &&
-      b.id <= 9 &&
-      ((!b.pocketed && !b.sinking) || telemetry.pocketedBallIds.includes(b.id))
-  );
-  candidatesForLowest.sort((a, b) => a.id - b.id);
-  const lowestBeforeShot = candidatesForLowest[0] ?? null;
+  const lowestBeforeShotId = getLowestNineBallIdBeforeShot(balls, telemetry);
 
   // Push-out shot (legal in L2+ right after break)
   if (isPushOutShot) {
@@ -561,8 +556,8 @@ export function evaluateNineBallTurn(ctx: TurnContext): TurnOutcome {
     foulReason = 'Foul · Ball left the table';
   } else if (primitives.noContact) {
     foulReason = 'Foul · Hit no object ball';
-  } else if (lowestBeforeShot && telemetry.firstContactBallId !== lowestBeforeShot.id) {
-    foulReason = `Foul · Must hit #${lowestBeforeShot.id} first`;
+  } else if (lowestBeforeShotId !== null && telemetry.firstContactBallId !== lowestBeforeShotId) {
+    foulReason = `Foul · Must hit #${lowestBeforeShotId} first`;
   } else if (ruleSet.cushionRequired && !isBreak && primitives.noCushionAfterContact) {
     foulReason = 'Foul · No cushion after contact';
   }
@@ -631,7 +626,7 @@ export function evaluateNineBallTurn(ctx: TurnContext): TurnOutcome {
       rackWinner: currentPlayer,
       winReason: isBreak
         ? '9-ball on the break!'
-        : lowestBeforeShot && lowestBeforeShot.id !== 9
+        : lowestBeforeShotId !== null && lowestBeforeShotId !== 9
         ? 'Legal 9-ball combo wins the rack!'
         : 'Legally pocketed the 9-ball!',
       statusMessage: '9-Ball pocketed · Rack won',

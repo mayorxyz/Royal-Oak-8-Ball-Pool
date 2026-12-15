@@ -19,6 +19,7 @@ import tournamentsImg from '../assets/images/mode_tournaments_1796914281814.jpg'
 import challengesImg from '../assets/images/mode_challenges_1796914280798.jpg';
 import eventsImg from '../assets/images/mode_events_1796914281671.jpg';
 import { soundEngine } from '../audio/soundEngine';
+import { ACHIEVEMENTS } from '../data/achievements';
 import { dailyLoginReward } from '../economy/formulas';
 import { getChampionships } from '../modes/championships';
 import { getLiveEvents } from '../modes/events';
@@ -396,6 +397,12 @@ export const MainMenu: React.FC = () => {
       icon: Disc,
       highlight: canFreeSpin || prog.inventory.spinTokens > 0,
       onClick: () => navigate('lucky_spin'),
+    },
+    {
+      label: 'Achievements',
+      sublabel: `${prog.unlockedAchievements.length}/${ACHIEVEMENTS.length} unlocked`,
+      icon: Trophy,
+      onClick: () => navigate('stats'),
     },
     {
       label: 'Inventory',

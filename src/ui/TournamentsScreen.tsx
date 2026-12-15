@@ -420,7 +420,7 @@ export const TournamentsScreen: React.FC = () => {
               </div>
             </div>
           ) : (
-            <div className="flex-1 min-h-0 flex flex-col gap-2 overflow-hidden px-1 pb-2">
+            <div className="flex-1 min-h-0 flex flex-col gap-2 overflow-y-auto custom-scroll px-1 pb-2">
               <div className="shrink-0 rounded-[18px] bg-white border border-[#E2E2E7] px-3 py-2 text-[#111111] flex flex-col sm:flex-row sm:items-center justify-between gap-2">
                 <div className="flex items-center gap-3 min-w-0">
                   <TournamentTrophySvg
@@ -485,39 +485,46 @@ export const TournamentsScreen: React.FC = () => {
               </div>
 
               <div
-                className="relative flex-1 min-h-0 rounded-[20px] p-2 sm:p-2.5 shadow-[0_10px_24px_rgba(17,17,17,0.22)]"
+                className="relative flex-1 min-h-[clamp(220px,44dvh,560px)] rounded-[20px] p-[6px] sm:p-2.5 shadow-[0_14px_34px_rgba(17,17,17,0.34)]"
                 style={{
                   background: `linear-gradient(160deg, ${activeTourn.theme.tableSkin.railWoodLight}, ${activeTourn.theme.tableSkin.railWoodDark})`,
-                  border: `2px solid ${activeTourn.theme.tableSkin.railTrim}`,
+                  border: `3px solid ${activeTourn.theme.tableSkin.railTrim}`,
+                  boxShadow: `inset 0 2px 0 rgba(255,255,255,0.28), inset 0 -3px 6px rgba(0,0,0,0.5), 0 14px 34px rgba(17,17,17,0.34)`,
                 }}
               >
                 <div
-                  className="h-full rounded-[12px] overflow-auto custom-scroll p-3 text-white border border-black/30"
+                  className="h-full rounded-[12px] overflow-auto custom-scroll p-3 sm:p-4 text-white border border-black/40"
                   style={{
                     background: `radial-gradient(ellipse at 50% 30%, ${activeTourn.theme.tableSkin.feltPrimary}, ${activeTourn.theme.tableSkin.feltSecondary})`,
+                    boxShadow: 'inset 0 0 28px rgba(0,0,0,0.42)',
                   }}
                 >
-                  <div className="flex items-stretch gap-3 min-w-max min-h-full">
+                  <div className="flex items-stretch gap-3 sm:gap-4 min-w-max min-h-full">
                     {bracket.rounds.map((matches, rIdx) => {
                       const isCurrent =
                         bracket.status === 'active' && bracket.currentRoundIndex === rIdx;
                       const raceTo = matches[0]?.raceTo ?? 1;
 
                       return (
-                        <div key={rIdx} className="w-[200px] shrink-0 flex flex-col gap-2">
+                        <div
+                          key={rIdx}
+                          className="w-[clamp(180px,16vw,250px)] shrink-0 flex flex-col gap-2.5"
+                        >
                           <div
-                            className={`text-center rounded-[10px] px-2 py-1 text-[12px] font-black uppercase ${
-                              isCurrent ? 'bg-[#FFD23F] text-[#2A1308]' : 'bg-black/35'
+                            className={`text-center rounded-[10px] px-2.5 py-1.5 text-[clamp(12px,1.15vw,14px)] font-black uppercase ${
+                              isCurrent
+                                ? 'bg-[#FFD23F] text-[#2A1308] shadow-[0_0_0_2px_rgba(255,210,63,0.35),0_4px_10px_rgba(0,0,0,0.35)]'
+                                : 'bg-black/45 text-white/95'
                             }`}
                             style={{ textShadow: 'none' }}
                           >
                             {getRoundLabel(bracket.totalRounds, rIdx)}
-                            <span className="block text-[10px] font-bold">
+                            <span className="block text-[clamp(10px,0.95vw,12px)] font-bold opacity-90">
                               {gameLabel(matches[0]?.gameType ?? 'eightBall')}
                               {raceTo > 1 ? `, best of ${raceTo * 2 - 1}` : ''}
                             </span>
                           </div>
-                          <div className="flex-1 flex flex-col justify-around gap-2">
+                          <div className="flex-1 flex flex-col justify-around gap-2.5">
                             {matches.map((match) => (
                               <BracketMatchCard
                                 key={match.id}
@@ -679,7 +686,7 @@ const BracketMatchCard: React.FC<{ match: BracketMatch; active: boolean }> = ({ 
 
     return (
       <div
-        className={`px-2 py-1.5 flex items-center justify-between gap-2 text-[12px] ${
+        className={`px-2.5 py-2 flex items-center justify-between gap-2 text-[clamp(11px,1.05vw,13px)] ${
           entrant?.isUser ? 'bg-[#F05A1A] text-white' : ''
         } ${out ? 'opacity-45' : ''}`}
       >
@@ -702,7 +709,9 @@ const BracketMatchCard: React.FC<{ match: BracketMatch; active: boolean }> = ({ 
   return (
     <div
       className={`rounded-[10px] overflow-hidden bg-[#F4EAD5] text-[#2A1308] divide-y divide-[#2A1308]/15 ${
-        active ? 'ring-4 ring-[#F05A1A]' : 'shadow-[0_3px_0_rgba(0,0,0,0.35)]'
+        active
+          ? 'ring-[3px] ring-[#F05A1A] shadow-[0_0_0_3px_rgba(240,90,26,0.22),0_8px_18px_rgba(0,0,0,0.4)]'
+          : 'shadow-[0_3px_0_rgba(0,0,0,0.35),0_6px_12px_rgba(0,0,0,0.18)]'
       }`}
       style={{ textShadow: 'none' }}
     >

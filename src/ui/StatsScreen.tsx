@@ -1,42 +1,69 @@
-import React, { useState } from 'react';
-import { Award, ChevronDown, CircleDot, Flame, Target, Trophy, Hash, Percent, Activity, Lock } from 'lucide-react';
-import { soundEngine } from '../audio/soundEngine';
+import React from 'react';
+import { Award, Lock } from 'lucide-react';
 import { ACHIEVEMENTS } from '../data/achievements';
-import { useGameStore } from '../store/useGameStore';
+import type { AchievementTier } from '../economy/config';
 import { useProgressionStore } from '../store/useProgressionStore';
-import {
-  Card,
-  Chip,
-  NavRail,
-  TopBar,
-  useSwipeGuard,
-} from './components';
+import { Chip, NavRail, TopBar, useSwipeGuard } from './components';
+
+const TIER_THEME: Record<
+  AchievementTier,
+  {
+    label: string;
+    color: string;
+    soft: string;
+    border: string;
+    glow: string;
+    medal: { light: string; mid: string; dark: string; rim: string; icon: string };
+  }
+> = {
+  bronze: {
+    label: 'Bronze',
+    color: '#D08A4E',
+    soft: 'rgba(208, 138, 78, 0.16)',
+    border: 'rgba(208, 138, 78, 0.48)',
+    glow: 'rgba(208, 138, 78, 0.35)',
+    medal: { light: '#FFE3C0', mid: '#C77B3A', dark: '#62300D', rim: '#F3C08C', icon: '#351806' },
+  },
+  silver: {
+    label: 'Silver',
+    color: '#C9CED8',
+    soft: 'rgba(201, 206, 216, 0.14)',
+    border: 'rgba(201, 206, 216, 0.42)',
+    glow: 'rgba(201, 206, 216, 0.28)',
+    medal: { light: '#FFFFFF', mid: '#C4CAD3', dark: '#626B78', rim: '#F1F5FA', icon: '#252B33' },
+  },
+  gold: {
+    label: 'Gold',
+    color: '#FFC21A',
+    soft: 'rgba(255, 194, 26, 0.16)',
+    border: 'rgba(255, 194, 26, 0.5)',
+    glow: 'rgba(255, 194, 26, 0.38)',
+    medal: { light: '#FFF4B0', mid: '#F2BF24', dark: '#8E6200', rim: '#FFE785', icon: '#3A2900' },
+  },
+  platinum: {
+    label: 'Platinum',
+    color: '#9BE8FF',
+    soft: 'rgba(155, 232, 255, 0.14)',
+    border: 'rgba(155, 232, 255, 0.45)',
+    glow: 'rgba(155, 232, 255, 0.3)',
+    medal: { light: '#F2FEFF', mid: '#9BE8FF', dark: '#2E7E96', rim: '#D6F9FF', icon: '#082A33' },
+  },
+};
 
 export const StatsScreen: React.FC = () => {
-  const { recentMatches } = useGameStore();
   const prog = useProgressionStore();
-  const [period, setPeriod] = useState<'This week' | 'All time'>('This week');
   const swipeGuard = useSwipeGuard();
 
-  // Core Stats
-  const winRate = prog.stats.gamesPlayed > 0 ? Math.round((prog.stats.wins / prog.stats.gamesPlayed) * 100) : 0;
-  
-  // Advanced Stats Calculation
-  const totalShots = recentMatches.reduce((acc, m) => acc + m.shots, 0);
-  const totalBalls = prog.stats.ballsPocketed;
-  const accuracy = totalShots > 0 ? Math.round((totalBalls / (totalShots * 1.5)) * 100) : 0; // Approximation
-  const avgShots = recentMatches.length > 0 ? Math.round(totalShots / recentMatches.length) : 0;
-  
   const eightDone = prog.getTourCompletedCount('eightBall');
   const nineDone = prog.getTourCompletedCount('nineBall');
 
   return (
-    <div className="h-dvh w-dvw bg-[#111111] flex flex-col safe-area-landscape overflow-hidden">
-      <NavRail activeTab="stats" />
+    <div className="h-dvh w-dvw bg-[#0a0a0c] flex flex-col safe-area-landscape overflow-hidden">
+      <NavRail activeTab={null} />
 
       <div className="flex-1 min-w-0 min-h-0 flex flex-col gap-2 p-2">
         <TopBar
-          title="Career Profile"
+          title="Achievements"
           leftMode="none"
           rightContent={
             <div className="flex items-center gap-2">
@@ -50,134 +77,124 @@ export const StatsScreen: React.FC = () => {
           }
         />
 
-        {/* SINGLE DASHBOARD CARD */}
-        <div className="flex-1 min-h-0 bg-[#F2F2F4] rounded-xl shadow-2xl overflow-hidden flex flex-col landscape:flex-row">
-          
-          {/* LEFT: Performance Matrix (50%) */}
-          <div className="landscape:w-1/2 portrait:w-full flex flex-col min-h-0 border-b landscape:border-b-0 landscape:border-r border-[#ECECEE] bg-white">
-            <div className="p-4 border-b border-[#ECECEE] flex items-center justify-between shrink-0">
-              <h3 className="text-xs font-bold uppercase tracking-wide text-[#111111] flex items-center gap-1.5">
-                <Activity className="w-4 h-4 text-[#F05A1A]" />
-                Performance Matrix
-              </h3>
-              <button
-                type="button"
-                onClick={() => {
-                  soundEngine.playUiTap();
-                  setPeriod((p) => (p === 'This week' ? 'All time' : 'This week'));
-                }}
-                className="press-feedback hit-expand relative min-h-[28px] px-2.5 rounded-full bg-[#F4F4F6] border border-[#ECECEE] text-[10px] font-bold text-[#111111] inline-flex items-center gap-1 cursor-pointer"
-              >
-                {period}
-                <ChevronDown className="w-3 h-3 text-[#8A8A8E]" />
-              </button>
-            </div>
+        {/* SINGLE DASHBOARD CARD - Optimized for Mobile Landscape */}
+        <div className="flex-1 min-h-0 bg-[#161618] rounded-xl shadow-2xl overflow-hidden flex flex-col border border-white/5">
 
-            <div className="flex-1 p-4 grid grid-cols-2 gap-3 overflow-y-auto custom-scroll">
-              {/* Stat Block 1 */}
-              <div className="bg-[#FAFAFA] rounded-lg p-3 border border-[#ECECEE] flex flex-col justify-between h-24">
-                <div className="flex items-center gap-2 text-[#8A8A8E]">
-                  <Trophy className="w-3.5 h-3.5" />
-                  <span className="text-[10px] font-bold uppercase">Total Wins</span>
-                </div>
-                <span className="text-2xl font-black font-num text-[#111111]">{prog.stats.wins}</span>
-              </div>
-
-              {/* Stat Block 2 */}
-              <div className="bg-[#FAFAFA] rounded-lg p-3 border border-[#ECECEE] flex flex-col justify-between h-24">
-                <div className="flex items-center gap-2 text-[#8A8A8E]">
-                  <Percent className="w-3.5 h-3.5" />
-                  <span className="text-[10px] font-bold uppercase">Win Rate</span>
-                </div>
-                <span className={`text-2xl font-black font-num ${winRate >= 50 ? 'text-[#10B981]' : 'text-[#111111]'}`}>{winRate}%</span>
-              </div>
-
-              {/* Stat Block 3 */}
-              <div className="bg-[#FAFAFA] rounded-lg p-3 border border-[#ECECEE] flex flex-col justify-between h-24">
-                <div className="flex items-center gap-2 text-[#8A8A8E]">
-                  <CircleDot className="w-3.5 h-3.5" />
-                  <span className="text-[10px] font-bold uppercase">Balls Potted</span>
-                </div>
-                <span className="text-2xl font-black font-num text-[#111111]">{prog.stats.ballsPocketed}</span>
-              </div>
-
-              {/* Stat Block 4 */}
-              <div className="bg-[#FAFAFA] rounded-lg p-3 border border-[#ECECEE] flex flex-col justify-between h-24">
-                <div className="flex items-center gap-2 text-[#8A8A8E]">
-                  <Hash className="w-3.5 h-3.5" />
-                  <span className="text-[10px] font-bold uppercase">Avg Shots</span>
-                </div>
-                <span className="text-2xl font-black font-num text-[#111111]">{avgShots || '-'}</span>
-              </div>
-
-               {/* Stat Block 5 */}
-               <div className="bg-[#FAFAFA] rounded-lg p-3 border border-[#ECECEE] flex flex-col justify-between h-24">
-                <div className="flex items-center gap-2 text-[#8A8A8E]">
-                  <Target className="w-3.5 h-3.5" />
-                  <span className="text-[10px] font-bold uppercase">Est. Accuracy</span>
-                </div>
-                <span className="text-2xl font-black font-num text-[#F05A1A]">{accuracy}%</span>
-              </div>
-
-              {/* Stat Block 6 */}
-              <div className="bg-[#FAFAFA] rounded-lg p-3 border border-[#ECECEE] flex flex-col justify-between h-24">
-                <div className="flex items-center gap-2 text-[#8A8A8E]">
-                  <Flame className="w-3.5 h-3.5" />
-                  <span className="text-[10px] font-bold uppercase">Best Streak</span>
-                </div>
-                <span className="text-2xl font-black font-num text-[#111111]">{prog.stats.bestStreak}</span>
-              </div>
-            </div>
-          </div>
-
-          {/* RIGHT: 3D Trophy Case (50%) */}
-          <div className="landscape:w-1/2 portrait:w-full flex flex-col min-h-0 bg-[#111111]">
-            <div className="px-4 py-3 border-b border-white/10 bg-[#161618] flex items-center justify-between shrink-0">
-              <h3 className="text-xs font-bold uppercase tracking-wide text-white flex items-center gap-1.5">
+          {/* 3D Trophy Case - Hyper-Realistic Depth */}
+          <div className="w-full flex flex-col min-h-0 bg-[#0f0f11]">
+            <div className="px-3 py-2.5 border-b border-white/5 flex items-center justify-between shrink-0 bg-[#141416]">
+              <h3 className="text-[10px] font-black uppercase tracking-widest text-gray-400 flex items-center gap-1.5">
                 <Award className="w-3.5 h-3.5 text-[#F05A1A]" />
                 Trophy Case
               </h3>
-              <span className="text-[10px] font-bold font-num text-gray-400 bg-white/5 px-2 py-0.5 rounded-full">
+              <span className="text-[9px] font-bold font-num text-gray-500 bg-white/5 px-2 py-0.5 rounded-full border border-white/5">
                 {prog.unlockedAchievements.length}/{ACHIEVEMENTS.length}
               </span>
             </div>
 
-            <div {...swipeGuard} className="flex-1 min-h-0 overflow-y-auto custom-scroll p-4">
-              <div className="grid grid-cols-2 sm:grid-cols-3 gap-4">
+            <div 
+              {...swipeGuard} 
+              className="flex-1 min-h-0 overflow-y-auto custom-scroll p-3"
+            >
+              {/* Responsive grid: 3 cols on mobile landscape, 4 on tablet, 6 on desktop */}
+              <div className="grid grid-cols-3 sm:grid-cols-4 lg:grid-cols-6 gap-2.5">
                 {ACHIEVEMENTS.map((ach) => {
                   const unlocked = prog.unlockedAchievements.includes(ach.id);
+                  const theme = TIER_THEME[ach.tier];
+                  
                   return (
                     <div
                       key={ach.id}
-                      className={`group relative aspect-square rounded-xl flex flex-col items-center justify-center p-2 transition-all duration-300 ${
-                        unlocked 
-                          ? 'bg-gradient-to-br from-[#2a2a2e] to-[#1a1a1c] shadow-[0_4px_0_0_#000000] hover:translate-y-[2px] hover:shadow-[0_2px_0_0_#000000]' 
-                          : 'bg-[#161618] border border-white/5 opacity-60'
+                      title={unlocked ? ach.description : `How to unlock: ${ach.description}`}
+                      className={`group relative rounded-xl flex flex-col items-center justify-center transition-all duration-300 ${
+                        unlocked
+                          ? 'p-2 bg-gradient-to-b from-[#1e1e20] to-[#141416] border border-white/10 shadow-[0_4px_12px_rgba(0,0,0,0.4)] hover:-translate-y-0.5 hover:shadow-[0_6px_16px_rgba(0,0,0,0.5)]'
+                          : 'p-1.5 bg-[#111113] border border-white/5 opacity-80 hover:opacity-100'
                       }`}
                     >
-                      {/* 3D Medallion Effect */}
-                      <div className={`relative w-12 h-12 rounded-full flex items-center justify-center mb-2 transition-transform group-hover:scale-110 ${
-                        unlocked
-                          ? 'bg-gradient-to-br from-[#F05A1A] to-[#b93a0a] shadow-[inset_0_2px_4px_rgba(255,255,255,0.3),0_4px_8px_rgba(0,0,0,0.5)] border-2 border-[#ff8c5a]'
-                          : 'bg-[#2a2a2e] shadow-[inset_0_2px_4px_rgba(255,255,255,0.05),0_2px_4px_rgba(0,0,0,0.5)] border-2 border-[#3a3a3e]'
-                      }`}>
+                      {/* Tier Badge */}
+                      <span
+                        className="absolute top-1 right-1 px-1.5 py-[1px] rounded text-[6px] font-black uppercase tracking-wider pointer-events-none"
+                        style={{ color: theme.color, backgroundColor: theme.soft, border: `1px solid ${theme.border}` }}
+                      >
+                        {theme.label}
+                      </span>
+
+                      {/* 3D Metallic Medallion with Realistic Depth */}
+                      <div
+                        className={`relative rounded-full flex items-center justify-center transition-transform duration-300 group-hover:scale-105 ${
+                          unlocked ? 'w-10 h-10 sm:w-12 sm:h-12' : 'w-8 h-8'
+                        }`}
+                        style={
+                          unlocked
+                            ? {
+                                // Complex radial gradient for metallic bevel
+                                background: `radial-gradient(circle at 30% 30%, ${theme.medal.light} 0%, ${theme.medal.mid} 35%, ${theme.medal.dark} 100%)`,
+                                border: `1px solid ${theme.medal.rim}`,
+                                // Multi-layer shadow: inner highlight, inner shadow, outer drop shadow, and glow
+                                boxShadow: `
+                                  inset 0 1px 1px rgba(255,255,255,0.8),
+                                  inset 0 -2px 4px rgba(0,0,0,0.4),
+                                  0 4px 6px rgba(0,0,0,0.5),
+                                  0 0 12px ${theme.glow}
+                                `,
+                              }
+                            : {
+                                // Recessed empty slot look for locked
+                                background: `radial-gradient(circle at 50% 50%, #1a1a1c 0%, #0f0f11 100%)`,
+                                border: `1px solid ${theme.border}`,
+                                boxShadow: `inset 0 2px 4px rgba(0,0,0,0.6), 0 1px 0 rgba(255,255,255,0.05)`,
+                              }
+                        }
+                      >
                         {unlocked ? (
-                          <Award className="w-6 h-6 text-white drop-shadow-md" strokeWidth={2} />
+                          <Award
+                            className="w-5 h-5 sm:w-6 sm:h-6 relative z-10"
+                            strokeWidth={2.2}
+                            style={{
+                              color: theme.medal.icon,
+                              filter: 'drop-shadow(0 1px 1px rgba(255,255,255,0.45))',
+                            }}
+                          />
                         ) : (
-                          <Lock className="w-5 h-5 text-gray-500" strokeWidth={2} />
+                          <Lock className="w-3.5 h-3.5 relative z-10" strokeWidth={2} style={{ color: theme.color }} />
                         )}
-                        
-                        {/* Shine Effect */}
+
+                        {/* Realistic Specular Shine & Glass Overlay (Unlocked Only) */}
                         {unlocked && (
-                          <div className="absolute inset-0 rounded-full bg-gradient-to-tr from-transparent via-white/20 to-transparent pointer-events-none" />
+                          <>
+                            {/* Top highlight */}
+                            <div className="absolute inset-0 rounded-full pointer-events-none overflow-hidden">
+                              <div className="absolute top-0 left-0 w-full h-1/2 bg-gradient-to-b from-white/40 to-transparent rounded-t-full" />
+                              <div className="absolute bottom-0 right-0 w-2/3 h-2/3 bg-gradient-to-tl from-black/20 to-transparent rounded-br-full" />
+                            </div>
+                            {/* Inner engraved rim */}
+                            <div
+                              className="absolute inset-[2px] rounded-full border pointer-events-none"
+                              style={{ borderColor: 'rgba(255,255,255,0.25)' }}
+                            />
+                            {/* Diagonal light streak */}
+                            <div className="absolute inset-0 rounded-full bg-gradient-to-tr from-transparent via-white/20 to-transparent pointer-events-none rotate-45" />
+                          </>
                         )}
                       </div>
 
-                      <div className="text-center w-full">
-                        <div className={`text-[10px] font-bold leading-tight line-clamp-2 mb-1 ${unlocked ? 'text-white' : 'text-gray-500'}`}>
+                      {/* Text Info */}
+                      <div className="text-center w-full min-w-0 mt-1.5">
+                        <div className={`text-[9px] sm:text-[10px] font-bold leading-tight line-clamp-2 ${unlocked ? 'text-white' : 'text-gray-300'}`}>
                           {ach.title}
                         </div>
-                        <div className={`text-[9px] font-num ${unlocked ? 'text-[#F05A1A]' : 'text-gray-600'}`}>
+                        {!unlocked && (
+                          <div className="text-[7px] leading-tight line-clamp-2 text-gray-500 mt-0.5 px-1">
+                            {ach.description}
+                          </div>
+                        )}
+                        <div
+                          className={`text-[8px] sm:text-[9px] font-num font-black leading-none mt-1 ${
+                            unlocked ? 'text-[#F05A1A]' : ''
+                          }`}
+                          style={unlocked ? undefined : { color: theme.color }}
+                        >
                           {unlocked ? 'UNLOCKED' : `${ach.rewardCoins} COINS`}
                         </div>
                       </div>

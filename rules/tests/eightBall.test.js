@@ -75,6 +75,22 @@ runSuite('eightBall', {
     assertEqual(res.winner, 0);
     assertEqual(game.checkWin(s).winner, 0);
   },
+  lastGroupBallPot() {
+    const s = game.setup();
+    dryBreak(s);
+    s.currentPlayer = 0;
+    s.openTable = false;
+    s.groups = ['solids', 'stripes'];
+    s.remainingBalls = [2, 8, 9];
+    const res = game.resolveShot(s, {
+      firstContactBall: 2,
+      calledBall: 2,
+      calledPocket: 2,
+      pocketedBalls: [{ ball: 2, pocket: 2 }],
+    });
+    assertEqual(res.foul, false, 'potting last group ball must not be a wrong-first-ball foul');
+    assertEqual(res.nextPlayer, 0);
+  },
   lossOfGameEarly8() {
     const s = game.setup();
     s.isBreak = false;

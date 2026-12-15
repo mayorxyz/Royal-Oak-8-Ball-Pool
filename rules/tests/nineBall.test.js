@@ -47,6 +47,17 @@ runSuite('nineBall', {
     assertEqual(res.foul, true);
     assertEqual(res.foulType, 'no_cushion');
   },
+  lowestBallPot() {
+    const s = game.setup();
+    s.isBreak = false;
+    s.remainingBalls = [1, 2, 9];
+    const res = game.resolveShot(s, {
+      firstContactBall: 1,
+      pocketedBalls: [{ ball: 1, pocket: 3 }],
+    });
+    assertEqual(res.foul, false, 'potting lowest ball must not be a wrong-first-ball foul');
+    assertEqual(res.nextPlayer, 0);
+  },
   winOnCombo() {
     const s = game.setup();
     s.isBreak = false;

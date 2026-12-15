@@ -10,6 +10,7 @@ import {
   TurnOutcome,
 } from '../types';
 import { getEightBallGroup, getEightBallLegalTargets } from './bot';
+import { getObjectBallIdsBeforeShot } from '../preShotState';
 
 export function getEightBallLegalTargetIds(
   balls: Ball[],
@@ -588,11 +589,14 @@ export function evaluateEightBallTurn(ctx: TurnContext): TurnOutcome {
   }
 
   // 2. Determine target group before shot
+  // `balls` is post-shot state, so reconstruct the pre-shot table using
+  // telemetry.pocketedBallIds instead of counting only remaining balls.
   const myGroup = groups[currentPlayer];
+  const preShotBallIds = getObjectBallIdsBeforeShot(balls, telemetry);
   const remainingMyGroup =
     myGroup === null
       ? 7
-      : balls.filter((b) => !b.pocketed && !b.sinking && getEightBallGroup(b.id) === myGroup).length;
+      : preShotBallIds.filter((id) => id !== 8 && getEightBallGroup(id) === myGroup).length;
   const shootingForEight = myGroup !== null && remainingMyGroup === 0;
 
   let foulReason: string | null = null;

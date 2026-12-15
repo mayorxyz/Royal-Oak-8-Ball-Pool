@@ -695,6 +695,41 @@ async function runProgressionIntegrationTests() {
     assert.equal(res.nextPlayer, shooter);
   }
 
+  // Potting the lowest ball must not trigger a false "must hit lowest first" foul
+  // in tour or tournament play (post-shot balls include the pocketed lowest ball).
+  const nineLowestPostShotBalls: Ball[] = [
+    createBall(0, 220, 250, 'cue'),
+    { ...createBall(1, 500, 250, 'solid'), pocketed: true },
+    createBall(2, 650, 250, 'solid'),
+    createBall(9, 800, 250, 'solid'),
+  ];
+  for (const kind of ['tour', 'tournament'] as const) {
+    const res = evaluateNineBallTurn({
+      playKind: kind,
+      balls: nineLowestPostShotBalls,
+      telemetry: makeTelemetry({
+        firstContactBallId: 1,
+        pocketedBallIds: [1],
+        pocketedBallPockets: { 1: 3 },
+      }),
+      currentPlayer: 0,
+      playerGroups: [null, null],
+      isBreak: false,
+      isPushOutShot: false,
+      calledPocketId: null,
+      shotsTaken: 2,
+      consecutiveFouls: [0, 0],
+      foulsCommitted: 0,
+      bankDoneInStage: false,
+      comboDoneInStage: false,
+      orderedIndex: 0,
+      ruleSet: stage85Rules,
+    });
+    assert.equal(res.foul, false, `9-ball lowest-ball pot in ${kind} must not be a foul`);
+    assert.equal(res.continueTurn, true);
+    assert.equal(res.nextPlayer, 0);
+  }
+
   // Verify bot solves snookered 1-rail kick cleanly with no dud shots
   const snookeredBalls: Ball[] = [
     createBall(0, 220, 320, 'cue'),
@@ -851,6 +886,126 @@ async function runProgressionIntegrationTests() {
   assert.equal(botClosedRes.foul, false);
   assert.equal(botClosedRes.continueTurn, true);
   assert.equal(botClosedRes.nextPlayer, 1);
+
+  // Potting the shooter's last group ball must not be treated as "must strike 8-ball first"
+  const lastGroupPostShotBalls: Ball[] = [
+    createBall(0, 220, 250, 'cue'),
+    createBall(8, 820, 250, 'eight'),
+    createBall(9, 650, 250, 'stripe'),
+  ];
+  const lastGroupPotRes = evaluateEightBallTurn({
+    playKind: 'tour',
+    balls: lastGroupPostShotBalls,
+    telemetry: makeTelemetry({
+      firstContactBallId: 2,
+      pocketedBallIds: [2],
+      pocketedBallPockets: { 2: 3 },
+    }),
+    currentPlayer: 0,
+    playerGroups: ['solid', 'stripe'],
+    isBreak: false,
+    isPushOutShot: false,
+    calledPocketId: null,
+    shotsTaken: 5,
+    consecutiveFouls: [0, 0],
+    foulsCommitted: 0,
+    bankDoneInStage: false,
+    comboDoneInStage: false,
+    orderedIndex: 0,
+    ruleSet: eightStage85Rules,
+  });
+  assert.equal(lastGroupPotRes.foul, false, 'Potting last group ball is not a foul');
+  assert.equal(lastGroupPotRes.continueTurn, true);
+  assert.equal(lastGroupPotRes.nextPlayer, 0);
+
+  const lastGroupTournamentRes = evaluateEightBallTurn({
+    playKind: 'tournament',
+    balls: lastGroupPostShotBalls,
+    telemetry: makeTelemetry({
+      firstContactBallId: 2,
+      pocketedBallIds: [2],
+      pocketedBallPockets: { 2: 3 },
+    }),
+    currentPlayer: 0,
+    playerGroups: ['solid', 'stripe'],
+    isBreak: false,
+    isPushOutShot: false,
+    calledPocketId: null,
+    shotsTaken: 5,
+    consecutiveFouls: [0, 0],
+    foulsCommitted: 0,
+    bankDoneInStage: false,
+    comboDoneInStage: false,
+    orderedIndex: 0,
+    ruleSet: eightStage85Rules,
+  });
+  assert.equal(
+    lastGroupTournamentRes.foul,
+    false,
+    'Potting last group ball in tournament must not be a foul'
+  );
+  assert.equal(lastGroupTournamentRes.continueTurn, true);
+  assert.equal(lastGroupTournamentRes.nextPlayer, 0);
+
+  // Championship adapter: potting the last group ball / lowest 9-ball must use pre-shot state
+  const chLastGroupBalls: Ball[] = [
+    createBall(0, 220, 250, 'cue'),
+    { ...createBall(2, 500, 250, 'solid'), pocketed: true },
+    createBall(8, 700, 250, 'eight'),
+    createBall(9, 850, 250, 'stripe'),
+  ];
+  for (const pocketCallMode of ['last_ball', 'every_shot'] as const) {
+    const chLastGroupAdapter = createRulesEngineAdapter('eightBall', 0, { pocketCallMode });
+    chLastGroupAdapter.state.isBreak = false;
+    chLastGroupAdapter.state.openTable = false;
+    chLastGroupAdapter.state.groups = ['solids', 'stripes'];
+    chLastGroupAdapter.state.remainingBalls = [2, 8, 9];
+    const res = chLastGroupAdapter.evaluateShot({
+      balls: chLastGroupBalls,
+      telemetry: makeTelemetry({
+        firstContactBallId: 2,
+        pocketedBallIds: [2],
+        pocketedBallPockets: { 2: 2 },
+      }),
+      calledBall: null,
+      calledPocket: pocketCallMode === 'every_shot' ? 2 : null,
+    });
+    assert.equal(
+      res.foul,
+      false,
+      `Championship 8-ball (${pocketCallMode}) last group pot must not be a foul`
+    );
+    assert.equal(res.continueTurn, true);
+    assert.equal(res.nextPlayer, 0);
+  }
+
+  const chLowestNineAdapter = createRulesEngineAdapter('nineBall', 0, {
+    pocketCallMode: 'every_shot',
+  });
+  chLowestNineAdapter.state.isBreak = false;
+  chLowestNineAdapter.state.remainingBalls = [1, 2, 9];
+  const chLowestNineRes = chLowestNineAdapter.evaluateShot({
+    balls: [
+      createBall(0, 220, 250, 'cue'),
+      { ...createBall(1, 500, 250, 'solid'), pocketed: true },
+      createBall(2, 650, 250, 'solid'),
+      createBall(9, 800, 250, 'solid'),
+    ],
+    telemetry: makeTelemetry({
+      firstContactBallId: 1,
+      pocketedBallIds: [1],
+      pocketedBallPockets: { 1: 3 },
+    }),
+    calledBall: null,
+    calledPocket: 3,
+  });
+  assert.equal(
+    chLowestNineRes.foul,
+    false,
+    'Championship 9-ball lowest-ball pot must not be a foul'
+  );
+  assert.equal(chLowestNineRes.continueTurn, true);
+  assert.equal(chLowestNineRes.nextPlayer, 0);
 
   // Legal 8-ball pot wins even with calledPocketId: null
   const eightFinalBalls: Ball[] = [

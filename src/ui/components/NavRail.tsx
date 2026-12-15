@@ -1,12 +1,12 @@
 import React from 'react';
-import { BarChart3, Home, Play, User } from 'lucide-react';
+import { Home, Play, User } from 'lucide-react';
 import { soundEngine } from '../../audio/soundEngine';
 import { useGameStore } from '../../store/useGameStore';
 
-export type NavTab = 'home' | 'play' | 'stats' | 'profile';
+export type NavTab = 'home' | 'play' | 'profile';
 
 interface NavRailProps {
-  activeTab: NavTab;
+  activeTab: NavTab | null;
   onSelect?: (tab: NavTab) => void;
 }
 
@@ -17,7 +17,6 @@ const ITEMS: {
 }[] = [
   { id: 'home', label: 'Home', icon: Home },
   { id: 'play', label: 'Play', icon: Play },
-  { id: 'stats', label: 'Stats', icon: BarChart3 },
   { id: 'profile', label: 'More', icon: User },
 ];
 
@@ -35,7 +34,6 @@ export const NavRail: React.FC<NavRailProps> = ({ activeTab, onSelect }) => {
     soundEngine.playUiTap();
     if (tab === 'home') navigate('menu');
     else if (tab === 'play') navigate('mode_select');
-    else if (tab === 'stats') navigate('stats');
     else navigate('settings');
   };
 
@@ -44,7 +42,7 @@ export const NavRail: React.FC<NavRailProps> = ({ activeTab, onSelect }) => {
       aria-label="Primary navigation"
       className="z-20 portrait:w-full portrait:h-auto landscape:w-[clamp(52px,7.5dvw,66px)] landscape:h-full shrink-0 flex portrait:flex-row landscape:flex-col justify-center"
     >
-      <nav className="w-full max-h-full bg-[#111111] portrait:rounded-[18px] landscape:rounded-[24px] portrait:px-2 portrait:py-1 landscape:p-1.5 grid portrait:grid-cols-4 landscape:flex landscape:flex-col items-center justify-between portrait:gap-1.5 landscape:gap-2 shadow-soft">
+      <nav className="w-full max-h-full bg-[#111111] portrait:rounded-[18px] landscape:rounded-[24px] portrait:px-2 portrait:py-1 landscape:p-1.5 grid portrait:grid-cols-3 landscape:flex landscape:flex-col items-center justify-between portrait:gap-1.5 landscape:gap-2 shadow-soft">
         {ITEMS.map((item) => {
           const Icon = item.icon;
           const active = activeTab === item.id;

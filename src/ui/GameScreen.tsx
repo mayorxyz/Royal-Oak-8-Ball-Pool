@@ -488,8 +488,7 @@ export const GameScreen: React.FC = () => {
     [game.playKind, stage]
   );
 
-  const needsPocketCall =
-    !isBotTurn(game.currentPlayer) &&
+  const activeRequiresPocketCall =
     game.playKind !== 'practice' &&
     game.playKind !== 'challenge' &&
     (game.playKind === 'championship' && championship
@@ -507,6 +506,8 @@ export const GameScreen: React.FC = () => {
           ruleSet,
           stage?.winCondition
         ));
+  const needsPocketCall =
+    !isBotTurn(game.currentPlayer) && activeRequiresPocketCall;
 
   const computeNextBreaker = useCallback(
     (nextRackScore: [number, number]): 0 | 1 => {
@@ -956,14 +957,45 @@ export const GameScreen: React.FC = () => {
       if (cancelled || abortCtrl.signal.aborted) return;
 
       const store = useGameStore.getState();
-      if (plan.calledPocketId !== null) {
-        store.setCalledPocketId(plan.calledPocketId);
+      const safeShotAngle = Number.isFinite(plan.shot.angle) ? plan.shot.angle : aimAngleRef.current;
+
+      let botCalledPocketId = plan.calledPocketId;
+      if (botCalledPocketId === null) {
+        const botRequiresCall =
+          game.playKind !== 'practice' &&
+          game.playKind !== 'challenge' &&
+          (game.playKind === 'championship' && championship
+            ? requiresChampionshipPocketCall({
+                pocketCallMode: championship.pocketCallMode,
+                gameType: championship.gameType,
+                balls: currentBalls,
+                playerGroup: game.playerGroups[game.currentPlayer],
+                isBreak: game.isBreak,
+              })
+            : mode.requiresPocketCall(
+                currentBalls,
+                game.playerGroups[game.currentPlayer],
+                game.isBreak,
+                ruleSet,
+                stage?.winCondition
+              ));
+        if (botRequiresCall && cue) {
+          const legalIds = mode.getLegalTargetIds(
+            currentBalls,
+            game.playerGroups[game.currentPlayer],
+            game.isBreak
+          );
+          botCalledPocketId =
+            inferRealisticCalledPocket(cue, currentBalls, safeShotAngle, legalIds) ?? 2;
+        }
+      }
+      if (botCalledPocketId !== null) {
+        store.setCalledPocketId(botCalledPocketId);
       }
       if (plan.isPushOut && game.pushOutAvailable && !store.isPushOutShot) {
         store.togglePushOutShot();
       }
 
-      const safeShotAngle = Number.isFinite(plan.shot.angle) ? plan.shot.angle : aimAngleRef.current;
       const safeRefineAngle = Number.isFinite(plan.refineStartAngle)
         ? plan.refineStartAngle
         : safeShotAngle;
@@ -1232,6 +1264,7 @@ export const GameScreen: React.FC = () => {
     championship,
     tournament,
     ruleSet,
+    mode,
     paused,
     fireShot,
   ]);
@@ -2035,8 +2068,8 @@ export const GameScreen: React.FC = () => {
           targetBallId = legalTargetIds?.[0] ?? null;
         }
 
+        const activeIsBot = isBotTurn(curTs.currentPlayer);
         const needsCallNow =
-          !isBotTurn(curTs.currentPlayer) &&
           curTs.playKind !== 'practice' &&
           curTs.playKind !== 'challenge' &&
           (curTs.playKind === 'championship' && championship
@@ -2054,10 +2087,11 @@ export const GameScreen: React.FC = () => {
                 ruleSet,
                 stage?.winCondition
               ));
+        const needsCallNowForHuman = needsCallNow && !activeIsBot;
 
         const cueBall = ballsRef.current.find((b) => b.id === 0);
         if (
-          needsCallNow &&
+          needsCallNowForHuman &&
           curTs.playKind !== 'championship' &&
           (curTs.turnPhase === 'aiming' || curTs.turnPhase === 'ball_in_hand') &&
           prog.settings.autoCallPocket &&
@@ -2097,9 +2131,13 @@ export const GameScreen: React.FC = () => {
           challengeTargetZone: challenge?.targetZone ?? null,
           showPocketCallRings:
             needsCallNow &&
-            (canAimPhase || curTs.turnPhase === 'shooting'),
+            (canAimPhase ||
+              curTs.turnPhase === 'shooting' ||
+              (activeIsBot && curTs.turnPhase === 'bot_thinking')),
           calledPocketId:
-            curTs.playKind === 'championship'
+            activeIsBot
+              ? useGameStore.getState().calledPocketId
+              : curTs.playKind === 'championship'
               ? useGameStore.getState().calledPocketId
               : manualPocketCallRef.current
               ? useGameStore.getState().calledPocketId
@@ -2301,6 +2339,23 @@ export const GameScreen: React.FC = () => {
   );
 
   const renderCenterAction = () => {
+    if (
+      isBotTurn(game.currentPlayer) &&
+      activeRequiresPocketCall &&
+      game.calledPocketId !== null &&
+      (game.turnPhase === 'bot_thinking' || game.turnPhase === 'shooting') &&
+      !paused
+    ) {
+      return (
+        <div className="px-2.5 py-1 rounded-full bg-[#FFF1EA] border border-[#F05A1A]/35 text-[11px] font-semibold text-[#F05A1A] inline-flex items-center gap-1 whitespace-nowrap">
+          <Target className="w-3 h-3 shrink-0" strokeWidth={2} />
+          <span className="truncate max-w-[140px]">
+            Bot calls {POCKETS[game.calledPocketId]?.name ?? 'pocket'}
+          </span>
+        </div>
+      );
+    }
+
     if (
       needsPocketCall &&
       game.calledPocketId === null &&
