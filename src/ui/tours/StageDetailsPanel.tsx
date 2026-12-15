@@ -1,6 +1,6 @@
 import React, { useState } from 'react';
 import { ChevronLeft, ChevronRight, Clock, Coins, Lock, Play, ShieldAlert, Sparkles, Star } from 'lucide-react';
-import { getWorldTableSkin } from '../../data/worldTables';
+import { getTableSkin } from '../../data/skins';
 import { stageReward } from '../../economy/formulas';
 import { StageDef } from '../../modes/types';
 import { StageRecord, WorldUnlockStatus } from '../../store/useProgressionStore';
@@ -72,7 +72,7 @@ export const StageDetailsPanel: React.FC<StageDetailsPanelProps> = ({
 }) => {
   const [tableTilt, setTableTilt] = useState({ rx: 0, ry: 0, active: false });
 
-  const worldTable = getWorldTableSkin(stage.tableSkinId);
+  const worldTable = getTableSkin(stage.tableSkinId);
   const objectiveText = formatObjectiveLabel(stage);
   const detailMeta = formatDetailMeta(stage);
   const firstReward = stageReward(stage.world, 1, true);
@@ -169,8 +169,8 @@ export const StageDetailsPanel: React.FC<StageDetailsPanelProps> = ({
                 <div className="text-[12px] font-bold text-white truncate mt-0.5">
                   {worldTable.name}
                 </div>
-                <div className="text-[11px] text-white/65 truncate">
-                  {worldTable.feltStyle} felt · {worldTable.pocketType}
+                <div className="text-[11px] text-white/65 truncate capitalize">
+                  {worldTable.rarity} cloth · {worldTable.pocketType}
                 </div>
               </div>
             </div>
@@ -379,8 +379,8 @@ export const StageDetailsPanel: React.FC<StageDetailsPanelProps> = ({
             <div className="text-[12px] font-bold text-white truncate drop-shadow-xs">
               {worldTable.name}
             </div>
-            <div className="text-[11px] text-white/65 truncate">
-              {worldTable.feltStyle} felt · {worldTable.pocketType}
+            <div className="text-[11px] text-white/65 truncate capitalize">
+              {worldTable.rarity} cloth · {worldTable.pocketType}
             </div>
           </div>
         </div>

@@ -3,6 +3,7 @@ import { soundEngine } from '../audio/soundEngine';
 import { ACHIEVEMENTS } from '../data/achievements';
 import {
   BALL_SET_SKINS,
+  CHAMPIONSHIP_EXCLUSIVE_TABLE_IDS,
   CUE_SKINS,
   TABLE_SKINS,
   getPrice,
@@ -355,15 +356,27 @@ function normalizeDevUnlockBackup(
   raw: DevUnlockBackup | undefined | null
 ): DevUnlockBackup | null {
   if (!raw || typeof raw !== 'object') return null;
+  const defaults = getDefaultNonWalletData();
   const validCueIds = new Set(CUE_SKINS.map((c) => c.id));
-  const validTableIds = new Set(TABLE_SKINS.map((t) => t.id));
+  const validTableIds = new Set(
+    TABLE_SKINS.filter((t) => !CHAMPIONSHIP_EXCLUSIVE_TABLE_IDS.has(t.id)).map((t) => t.id)
+  );
   const validBallIds = new Set(BALL_SET_SKINS.map((b) => b.id));
+  const ownedTableIds = (raw.ownedTableIds ?? []).filter(
+    (id) => validTableIds.has(id) && !CHAMPIONSHIP_EXCLUSIVE_TABLE_IDS.has(id)
+  );
+  const equippedTableId =
+    raw.equippedTableId &&
+    !CHAMPIONSHIP_EXCLUSIVE_TABLE_IDS.has(raw.equippedTableId) &&
+    validTableIds.has(raw.equippedTableId)
+      ? raw.equippedTableId
+      : defaults.equippedTableId;
   return {
     ownedCueIds: (raw.ownedCueIds ?? []).filter((id) => validCueIds.has(id)),
-    ownedTableIds: (raw.ownedTableIds ?? []).filter((id) => validTableIds.has(id)),
+    ownedTableIds,
     ownedBallSetIds: (raw.ownedBallSetIds ?? []).filter((id) => validBallIds.has(id)),
     equippedCueId: raw.equippedCueId,
-    equippedTableId: raw.equippedTableId,
+    equippedTableId,
     equippedBallSetId: raw.equippedBallSetId,
     tours: {
       eightBall: normalizeTourProgressMap('eightBall', raw.tours?.eightBall),
@@ -391,7 +404,9 @@ function loadFromStorage(): NonWalletPersistedData {
     const parsed = JSON.parse(raw) as RawSaveShape;
 
     const validCueIds = new Set(CUE_SKINS.map((c) => c.id));
-    const validTableIds = new Set(TABLE_SKINS.map((t) => t.id));
+    const validTableIds = new Set(
+      TABLE_SKINS.filter((t) => !CHAMPIONSHIP_EXCLUSIVE_TABLE_IDS.has(t.id)).map((t) => t.id)
+    );
     const validBallIds = new Set(BALL_SET_SKINS.map((b) => b.id));
 
     const ownedCueIds = Array.from(
@@ -403,7 +418,9 @@ function loadFromStorage(): NonWalletPersistedData {
     const ownedTableIds = Array.from(
       new Set([
         ...defaults.ownedTableIds,
-        ...(parsed.ownedTableIds ?? []).filter((id) => validTableIds.has(id)),
+        ...(parsed.ownedTableIds ?? []).filter(
+          (id) => validTableIds.has(id) && !CHAMPIONSHIP_EXCLUSIVE_TABLE_IDS.has(id)
+        ),
       ])
     );
     const ownedBallSetIds = Array.from(
@@ -418,7 +435,9 @@ function loadFromStorage(): NonWalletPersistedData {
         ? parsed.equippedCueId
         : defaults.equippedCueId;
     const equippedTableId =
-      parsed.equippedTableId && ownedTableIds.includes(parsed.equippedTableId)
+      parsed.equippedTableId &&
+      !CHAMPIONSHIP_EXCLUSIVE_TABLE_IDS.has(parsed.equippedTableId) &&
+      ownedTableIds.includes(parsed.equippedTableId)
         ? parsed.equippedTableId
         : defaults.equippedTableId;
     const equippedBallSetId =
@@ -462,7 +481,12 @@ function loadFromStorage(): NonWalletPersistedData {
       joinedClubId: typeof rawClubs?.joinedClubId === 'string' ? rawClubs.joinedClubId : null,
       customClub:
         rawClubs?.customClub && typeof rawClubs.customClub.id === 'string'
-          ? rawClubs.customClub
+          ? {
+              ...rawClubs.customClub,
+              tableSkinId: CHAMPIONSHIP_EXCLUSIVE_TABLE_IDS.has(rawClubs.customClub.tableSkinId)
+                ? defaults.equippedTableId
+                : rawClubs.customClub.tableSkinId,
+            }
           : null,
       clubXp:
         rawClubs?.weeklyXpKey === currentWeekKey && typeof rawClubs?.clubXp === 'number'
@@ -977,6 +1001,7 @@ function grantRandomUnownedSkin(
     if (cat === 'table') {
       const pool = TABLE_SKINS.filter(
         (t) =>
+          !CHAMPIONSHIP_EXCLUSIVE_TABLE_IDS.has(t.id) &&
           !draft.ownedTableIds.includes(t.id) &&
           (!rarityFilter || t.rarity === rarityFilter)
       );
@@ -1062,6 +1087,7 @@ export const useProgressionStore = create<ProgressionStore>((set, get) => ({
   },
 
   buyTable: (id: string) => {
+    if (CHAMPIONSHIP_EXCLUSIVE_TABLE_IDS.has(id)) return false;
     const state = get();
     const skin = TABLE_SKINS.find((t) => t.id === id);
     if (!skin || state.ownedTableIds.includes(id)) return false;
@@ -1083,7 +1109,9 @@ export const useProgressionStore = create<ProgressionStore>((set, get) => ({
   },
 
   equipTable: (id: string) => {
+    if (CHAMPIONSHIP_EXCLUSIVE_TABLE_IDS.has(id)) return;
     const state = get();
+    if (!TABLE_SKINS.some((t) => t.id === id)) return;
     if (!state.ownedTableIds.includes(id)) return;
     const next = { ...extractNonWallet(state), equippedTableId: id };
     saveToStorage(next);
@@ -2447,7 +2475,9 @@ export const useProgressionStore = create<ProgressionStore>((set, get) => ({
     const next: NonWalletPersistedData = {
       ...extractNonWallet(state),
       ownedCueIds: CUE_SKINS.map((c) => c.id),
-      ownedTableIds: TABLE_SKINS.map((t) => t.id),
+      ownedTableIds: TABLE_SKINS.filter((t) => !CHAMPIONSHIP_EXCLUSIVE_TABLE_IDS.has(t.id)).map(
+        (t) => t.id
+      ),
       ownedBallSetIds: BALL_SET_SKINS.map((b) => b.id),
       tours: fullTours,
       championships: fullChamps,
@@ -2465,17 +2495,32 @@ export const useProgressionStore = create<ProgressionStore>((set, get) => ({
     const state = get();
     if (!state.devUnlockBackup) return;
     const b = state.devUnlockBackup;
+    const defaultTableId = getDefaultNonWalletData().equippedTableId;
+    const validTableIds = new Set(
+      TABLE_SKINS.filter((t) => !CHAMPIONSHIP_EXCLUSIVE_TABLE_IDS.has(t.id)).map((t) => t.id)
+    );
+    const restoredOwnedTables = Array.from(
+      new Set([
+        ...b.ownedTableIds.filter(
+          (id) => validTableIds.has(id) && !CHAMPIONSHIP_EXCLUSIVE_TABLE_IDS.has(id)
+        ),
+        ...getDefaultNonWalletData().ownedTableIds,
+      ])
+    );
+    const restoredEquippedTable =
+      !CHAMPIONSHIP_EXCLUSIVE_TABLE_IDS.has(b.equippedTableId) &&
+      restoredOwnedTables.includes(b.equippedTableId)
+        ? b.equippedTableId
+        : defaultTableId;
     const next: NonWalletPersistedData = {
       ...extractNonWallet(state),
       ownedCueIds: Array.from(new Set([...b.ownedCueIds, ...getDefaultNonWalletData().ownedCueIds])),
-      ownedTableIds: Array.from(
-        new Set([...b.ownedTableIds, ...getDefaultNonWalletData().ownedTableIds])
-      ),
+      ownedTableIds: restoredOwnedTables,
       ownedBallSetIds: Array.from(
         new Set([...b.ownedBallSetIds, ...getDefaultNonWalletData().ownedBallSetIds])
       ),
       equippedCueId: b.equippedCueId,
-      equippedTableId: b.equippedTableId,
+      equippedTableId: restoredEquippedTable,
       equippedBallSetId: b.equippedBallSetId,
       tours: b.tours,
       championships: normalizeChampionshipProgress(b.championships),

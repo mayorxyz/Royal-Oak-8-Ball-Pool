@@ -16,8 +16,16 @@ import {
   type TableClothSkin,
 } from '../skinShared';
 import { RAW_TABLE_SKINS } from './tableCatalog';
+import {
+  CHAMPIONSHIP_EXCLUSIVE_TABLE_IDS,
+  isChampionshipExclusiveTableId,
+} from '../worldTables';
 
-const TABLE_RARITY_COUNTS = countByRarity(RAW_TABLE_SKINS);
+const NON_EXCLUSIVE_RAW_TABLES = RAW_TABLE_SKINS.filter(
+  (s) => !CHAMPIONSHIP_EXCLUSIVE_TABLE_IDS.has(s.id)
+);
+
+const TABLE_RARITY_COUNTS = countByRarity(NON_EXCLUSIVE_RAW_TABLES);
 
 export function migrateTableSkin(skin: RawTableSkin | TableClothSkin): TableClothSkin & {
   rarity: Rarity;
@@ -42,12 +50,18 @@ export function migrateTableSkin(skin: RawTableSkin | TableClothSkin): TableClot
   return attachComputedPrice(migrated, skin, TABLE_RARITY_COUNTS);
 }
 
-export const TABLE_SKINS: TableClothSkin[] = RAW_TABLE_SKINS.map((s) => migrateTableSkin(s));
+export const TABLE_SKINS: TableClothSkin[] = NON_EXCLUSIVE_RAW_TABLES.map((s) =>
+  migrateTableSkin(s)
+);
 
 export function getTableSkin(id: string): TableClothSkin {
+  if (CHAMPIONSHIP_EXCLUSIVE_TABLE_IDS.has(id)) {
+    return TABLE_SKINS[0];
+  }
   return TABLE_SKINS.find((t) => t.id === id) ?? TABLE_SKINS[0];
 }
 
+export { CHAMPIONSHIP_EXCLUSIVE_TABLE_IDS, isChampionshipExclusiveTableId };
 export * from './tableCatalog';
 export * from './tableTextures';
 export type { RawTableSkin, TableClothSkin } from '../skinShared';

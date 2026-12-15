@@ -1,7 +1,6 @@
 import React, { useEffect, useState } from 'react';
 import { CheckCircle2, Clock, Loader2 } from 'lucide-react';
 import { getTableSkin } from '../data/skins';
-import { getWorldTableSkin } from '../data/worldTables';
 import { getGameMode, getPoolMode } from '../modes';
 import { generateChallenge } from '../modes/challenges';
 import { getChampionshipById } from '../modes/championships';
@@ -26,7 +25,7 @@ export const MatchLoadingScreen: React.FC = () => {
 
   const mode = playKind === 'tour' ? getGameMode(tourId) : getPoolMode(poolVariant);
   const stage = playKind === 'tour' && activeStageId ? mode.getStage(activeStageId) : undefined;
-  const worldTable = stage ? getWorldTableSkin(stage.tableSkinId) : null;
+  const tourTable = stage ? getTableSkin(stage.tableSkinId) : null;
   const championship =
     playKind === 'championship' && activeChampionshipId
       ? getChampionshipById(activeChampionshipId)
@@ -104,8 +103,8 @@ export const MatchLoadingScreen: React.FC = () => {
         ? `Event table · ${getTableSkin(liveEvent.tableSkinId).name}`
         : activeClub
         ? `Club table · ${getTableSkin(activeClub.tableSkinId).name}`
-        : worldTable
-        ? `World table · ${worldTable.name}`
+        : tourTable
+        ? `Tour table · ${tourTable.name}`
         : 'Surface texture and pocket geometry',
       status: step3Done ? 'Done' : step2Done ? 'Running' : 'Waiting',
     },

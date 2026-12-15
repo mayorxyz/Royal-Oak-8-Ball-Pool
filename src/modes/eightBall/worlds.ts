@@ -1,4 +1,4 @@
-import { WORLD_TABLE_SKINS } from '../../data/worldTables';
+import { getTableSkin } from '../../data/skins';
 import { WorldDef } from '../types';
 
 const WORLD_META: Array<{
@@ -11,78 +11,77 @@ const WORLD_META: Array<{
   {
     world: 1,
     name: 'Neighborhood Hall',
-    subtitle: 'Master straight pots and cut angles on Rookie Hall oak.',
-    accentColor: '#1f6b45',
-    tableId: 'world_table_1',
+    subtitle: 'Master straight pots and cut angles on Tournament Emerald oak.',
+    accentColor: '#145a3a',
+    tableId: 'table_emerald',
   },
   {
     world: 2,
     name: 'Metropolitan Club',
-    subtitle: 'Refine safety control and bank angles on Corner Club slate.',
-    accentColor: '#2b4f7a',
-    tableId: 'world_table_2',
+    subtitle: 'Refine safety control and bank angles on Championship Navy cloth.',
+    accentColor: '#193a5e',
+    tableId: 'table_navy',
   },
   {
     world: 3,
     name: 'Championship Tour',
-    subtitle: 'Navigate fast cloth and tight frames at Harbor Lounge.',
-    accentColor: '#2f6f73',
-    tableId: 'world_table_3',
+    subtitle: 'Navigate fast cloth and tight frames on Highland Tartan baize.',
+    accentColor: '#1b4332',
+    tableId: 'table_highland',
   },
   {
     world: 4,
     name: 'Copper Parlor',
-    subtitle: 'Ball-in-hand anywhere and brushed-felt speed under copper lamps.',
+    subtitle: 'Ball-in-hand anywhere and burnished bronze herringbone under copper lamps.',
     accentColor: '#c87533',
-    tableId: 'world_table_4',
+    tableId: 'table_bronze_open',
   },
   {
     world: 5,
     name: 'Midnight Bar',
-    subtitle: 'Call every shot under low-vignette slate lamps.',
+    subtitle: 'Call every shot on Shadow Slate Damascus under low-vignette lamps.',
     accentColor: '#475569',
-    tableId: 'world_table_5',
+    tableId: 'table_shadow_slate',
   },
   {
     world: 6,
     name: 'Desert Cantina',
-    subtitle: 'Bank shots and break-and-runs on mesquite net-pocket tables.',
+    subtitle: 'Bank shots and break-and-runs on warm Camel Cashmere baize.',
     accentColor: '#b08a55',
-    tableId: 'world_table_6',
+    tableId: 'table_camel',
   },
   {
     world: 7,
     name: 'Royal Ballroom',
-    subtitle: 'Formal worsted speed, strict rail rules, and rosewood precision.',
-    accentColor: '#8c2d57',
-    tableId: 'world_table_7',
+    subtitle: 'Formal worsted speed, strict rail rules, and Crimson Crown precision.',
+    accentColor: '#781423',
+    tableId: 'table_crimson_crown',
   },
   {
     world: 8,
     name: 'Glacier Lodge',
-    subtitle: 'Frost-blue baize where safety play and snookers dominate.',
-    accentColor: '#568ea8',
-    tableId: 'world_table_8',
+    subtitle: 'Arctic Trophy ice baize where safety play and snookers dominate.',
+    accentColor: '#3b7496',
+    tableId: 'table_arctic_trophy',
   },
   {
     world: 9,
     name: 'Ember Arena',
-    subtitle: 'Tournament L6 rules and race-to-3 spotlight frames.',
+    subtitle: 'Tournament L6 rules and race-to-3 spotlight frames on volcanic Magma Floor.',
     accentColor: '#e06a2c',
-    tableId: 'world_table_9',
+    tableId: 'table_magma',
   },
   {
     world: 10,
     name: 'Grand Championship',
-    subtitle: 'Ten final trials culminating in the Grand Championship.',
-    accentColor: '#0f6a6a',
-    tableId: 'world_table_10',
+    subtitle: 'Ten final trials culminating on the deep-teal Grand Final arena table.',
+    accentColor: '#0e6666',
+    tableId: 'table_grand_final',
   },
 ];
 
 export const EIGHT_BALL_WORLDS: WorldDef[] = WORLD_META.map((m) => {
-  const table =
-    WORLD_TABLE_SKINS.find((t) => t.id === m.tableId) ?? WORLD_TABLE_SKINS[m.world - 1];
+  const table = getTableSkin(m.tableId);
   return {
     world: m.world,
     tourId: 'eightBall',

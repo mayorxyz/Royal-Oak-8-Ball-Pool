@@ -40,10 +40,7 @@ const TABLE_TEXT: Array<{ line: string; style: React.CSSProperties }> = [
 export const ChampionshipScreen: React.FC = () => {
   const { navigate, startChampionship } = useGameStore();
   const prog = useProgressionStore();
-  const championships = useMemo(
-    () => getChampionships().filter((c) => c.name !== 'Steel Ball Championship'),
-    []
-  );
+  const championships = useMemo(() => getChampionships(), []);
   const swipeGuard = useSwipeGuard();
 
   const scrollerRef = useRef<HTMLDivElement>(null);

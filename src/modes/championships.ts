@@ -8,7 +8,10 @@ import {
 } from '../core/aiming';
 import { BALL_RADIUS } from '../core/constants';
 import type { Ball, ShotInput } from '../core/types';
-import { TABLE_SKINS, type TableClothSkin } from '../data/skins';
+import {
+  CHAMPIONSHIP_EXCLUSIVE_TABLES,
+  type WorldTableSkin,
+} from '../data/worldTables';
 import type { BotTier } from '../economy/config';
 import { matchReward } from '../economy/formulas';
 import {
@@ -25,7 +28,7 @@ export interface ChampionshipDef {
   index: number; // 1-based
   name: string;
   tableSkinId: string;
-  tableSkin: TableClothSkin;
+  tableSkin: WorldTableSkin;
   gameType: ChampionshipGameType;
   starsToUnlockNext: number;
   baseDifficulty: number;
@@ -66,17 +69,8 @@ export function starsToUnlockNext(index1Based: number): number {
   return Math.round(raw / cfg.unlockStarsRoundTo) * cfg.unlockStarsRoundTo;
 }
 
-export function getSortedChampionshipTables(): TableClothSkin[] {
-  const order = MODES_CONFIG.championships.rarityOrder;
-  return TABLE_SKINS.map((t, idx) => ({ t, idx }))
-    .sort((a, b) => {
-      const ra = order[a.t.rarity] ?? 99;
-      const rb = order[b.t.rarity] ?? 99;
-      if (ra !== rb) return ra - rb;
-      if (a.t.tierRank !== b.t.tierRank) return a.t.tierRank - b.t.tierRank;
-      return a.idx - b.idx;
-    })
-    .map((entry) => entry.t);
+export function getSortedChampionshipTables(): WorldTableSkin[] {
+  return [...CHAMPIONSHIP_EXCLUSIVE_TABLES];
 }
 
 export function getChampionships(): ChampionshipDef[] {
@@ -171,7 +165,10 @@ export function computeChampionshipDifficulty(
 ): number {
   const n = Math.max(1, Math.floor(index1Based));
   const m = Math.max(0, Math.floor(matchesPlayed));
-  const ladder = Math.min(1, (n - 1) / Math.max(1, TABLE_SKINS.length - 1));
+  const ladder = Math.min(
+    1,
+    (n - 1) / Math.max(1, CHAMPIONSHIP_EXCLUSIVE_TABLES.length - 1)
+  );
   return Math.min(1, ladder * 0.9 + Math.min(0.1, m * 0.01));
 }
 

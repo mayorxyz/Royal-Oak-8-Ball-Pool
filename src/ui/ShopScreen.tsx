@@ -12,6 +12,7 @@ import { soundEngine } from '../audio/soundEngine';
 import {
   BALL_SET_SKINS,
   BallSetSkin,
+  CHAMPIONSHIP_EXCLUSIVE_TABLE_IDS,
   CUE_SKINS,
   CueSkin,
   Rarity,
@@ -98,10 +99,15 @@ export const ShopScreen: React.FC = () => {
     [filter, sortMode, prog.ownedCueIds]
   );
 
+  const shopTables = useMemo(
+    () => TABLE_SKINS.filter((t) => !CHAMPIONSHIP_EXCLUSIVE_TABLE_IDS.has(t.id)),
+    []
+  );
+
   const filteredTables = useMemo(
-    () => applyFilterAndSort(TABLE_SKINS, prog.ownedTableIds),
+    () => applyFilterAndSort(shopTables, prog.ownedTableIds),
     // eslint-disable-next-line react-hooks/exhaustive-deps
-    [filter, sortMode, prog.ownedTableIds]
+    [shopTables, filter, sortMode, prog.ownedTableIds]
   );
 
   const filteredBalls = useMemo(
@@ -120,10 +126,10 @@ export const ShopScreen: React.FC = () => {
   }, [selectedIds.cues, filteredCues, equippedCue]);
 
   const activeTable = useMemo(() => {
-    const match = TABLE_SKINS.find((t) => t.id === selectedIds.tables);
+    const match = shopTables.find((t) => t.id === selectedIds.tables);
     if (match && filteredTables.some((t) => t.id === match.id)) return match;
-    return filteredTables[0] ?? match ?? TABLE_SKINS[0];
-  }, [selectedIds.tables, filteredTables]);
+    return filteredTables[0] ?? match ?? shopTables[0];
+  }, [shopTables, selectedIds.tables, filteredTables]);
 
   const activeBalls = useMemo(() => {
     const match = BALL_SET_SKINS.find((b) => b.id === selectedIds.balls);
@@ -289,7 +295,7 @@ export const ShopScreen: React.FC = () => {
                 {(
                   [
                     { id: 'cues', label: 'Cues', count: CUE_SKINS.length },
-                    { id: 'tables', label: 'Tables', count: TABLE_SKINS.length },
+                    { id: 'tables', label: 'Tables', count: shopTables.length },
                     { id: 'balls', label: 'Balls', count: BALL_SET_SKINS.length },
                   ] as { id: ShopCategory; label: string; count: number }[]
                 ).map((c) => {
@@ -389,7 +395,7 @@ export const ShopScreen: React.FC = () => {
                   const avgPower =
                     tab === 'cues'
                       ? Math.round(
-                          ((cueItem.power + cueItem.aim + cueItem.spin) / 3) * 100
+                          ((cueItem.power + cueItem.aimLength + cueItem.spin) / 3) * 100
                         )
                       : 0;
 
@@ -447,7 +453,7 @@ export const ShopScreen: React.FC = () => {
                             {/* Brass / Steel Joint */}
                             <span
                               className="w-[4px] h-[6.5px] shrink-0"
-                              style={{ backgroundColor: cueItem.jointColor }}
+                              style={{ backgroundColor: cueItem.ringColor ?? cueItem.accentColor }}
                             />
                             {/* Butt & Grip */}
                             <span
@@ -506,7 +512,7 @@ export const ShopScreen: React.FC = () => {
                           {tab === 'cues'
                             ? `Power · Aim · Spin (${avgPower})`
                             : tab === 'tables'
-                            ? `${tableItem.feltStyle} · ${tableItem.pocketType}`
+                            ? `${tableItem.rarity} · ${tableItem.pocketType}`
                             : `${ballItem.finish} phenolic`}
                         </div>
                       </div>

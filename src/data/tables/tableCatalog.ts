@@ -6,7 +6,7 @@
  *
  * Related table files:
  *   - Surface finish, rail gloss, diamonds & pocket rims: `src/data/tables/tableTextures.ts`
- *   - Career 8-Ball & 9-Ball World tables:               `src/data/worldTables.ts`
+ *   - Career Championship exclusive tables:              `src/data/worldTables.ts`
  *   - Tournament City tables (`TOURNAMENT_TABLES`):      `src/modes/tournaments/data.ts`
  *   - Pocket cutout geometry & bowl/net visuals:         `src/render/pockets.ts`
  *   - Full & mini table canvas sprite baking:            `src/render/tableSprites.ts`
@@ -15,7 +15,7 @@
  *   1. CORE_TABLE_SKINS       — Classic Tournament & Club Cloths
  *   2. EXOTIC_DESIGNED_TABLES — Persian Court, Dragon Hide, Deep Space, Magma, etc.
  *   3. CHAMPIONSHIP_TABLES    — Steel Ball, Bronze Open through Obsidian Invitational
- *   4. RAW_TABLE_SKINS        — Full combined raw table list (including world tables)
+ *   4. RAW_TABLE_SKINS        — Full combined non-exclusive table list
  */
 
 import type { CarvingSpec, PatternSpec } from '../designPatterns';
@@ -27,7 +27,6 @@ import {
   type RawTableSkin,
   type TableClothSkin,
 } from '../skinShared';
-import { NINE_BALL_WORLD_TABLES, WORLD_TABLE_SKINS } from '../worldTables';
 
 export interface TableDesignFields {
   /** Procedural cloth pattern composited over `feltPrimary` */
@@ -552,12 +551,10 @@ export const DESIGNED_TABLES: DesignedTable[] = [
 ];
 
 // ============================================================================
-// 4. COMBINED RAW TABLE LIST (SHOP + DESIGNED + 8-BALL/9-BALL WORLDS)
+// 4. COMBINED RAW TABLE LIST (SHOP + DESIGNED NON-EXCLUSIVE TABLES ONLY)
 // ============================================================================
 
 export const RAW_TABLE_SKINS: RawTableSkin[] = [
   ...CORE_TABLE_SKINS,
   ...DESIGNED_TABLES,
-  ...WORLD_TABLE_SKINS,
-  ...NINE_BALL_WORLD_TABLES,
 ];

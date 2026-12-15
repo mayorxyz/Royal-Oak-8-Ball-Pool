@@ -2,7 +2,18 @@ import assert from 'node:assert/strict';
 import { BALL_RADIUS } from '../core/constants';
 import { createBall } from '../core/rack';
 import type { Ball, ShotTelemetry } from '../core/types';
-import { TABLE_SKINS } from '../data/skins';
+import {
+  CHAMPIONSHIP_EXCLUSIVE_TABLE_IDS,
+  TABLE_SKINS,
+  getTableSkin,
+} from '../data/skins';
+import {
+  CHAMPIONSHIP_EXCLUSIVE_TABLES,
+  NINE_BALL_WORLD_TABLES,
+  WORLD_TABLE_SKINS,
+} from '../data/worldTables';
+import { EIGHT_BALL_WORLDS } from './eightBall/worlds';
+import { NINE_BALL_WORLDS } from './nineBall/worlds';
 import {
   applyChampionshipOutcomeToRecord,
   computeChampionshipCoins,
@@ -61,68 +72,54 @@ function makeTelemetry(overrides: Partial<ShotTelemetry> = {}): ShotTelemetry {
 const champs = getChampionships();
 assert.equal(
   champs.length,
-  TABLE_SKINS.length,
-  'Championships count should match TABLE_SKINS length automatically'
+  20,
+  'Championships count must match the 20 exclusive career world tables'
 );
+assert.equal(champs.length, CHAMPIONSHIP_EXCLUSIVE_TABLES.length);
+
+const expectedOrderIds = [
+  ...WORLD_TABLE_SKINS.map((t) => t.id),
+  ...NINE_BALL_WORLD_TABLES.map((t) => t.id),
+];
+for (let i = 0; i < 20; i++) {
+  assert.equal(champs[i].index, i + 1);
+  assert.equal(champs[i].tableSkinId, expectedOrderIds[i]);
+  assert.equal(champs[i].tableSkin.id, expectedOrderIds[i]);
+}
 
 assert.equal(champs[0].name, 'Steel Ball Championship');
-assert.equal(champs[0].tableSkinId, 'table_steel_ball');
-
-const expectedPairs: Array<[string, string]> = [
-  ['Steel Ball Championship', 'table_steel_ball'],
-  ['Bronze Open', 'table_bronze_open'],
-  ['Silver Classic', 'table_silver_classic'],
-  ['Gold Masters', 'table_gold_masters'],
-  ['Platinum Circuit', 'table_platinum_circuit'],
-  ['Obsidian Invitational', 'table_obsidian_invitational'],
-  ['Emerald Cup', 'table_emerald_cup'],
-  ['Crimson Crown', 'table_crimson_crown'],
-  ['Arctic Trophy', 'table_arctic_trophy'],
-  ['Shadow Slate Masters', 'table_shadow_slate'],
-];
-
-for (const [champName, tableId] of expectedPairs) {
-  const found = champs.find((c) => c.name === champName);
-  assert.ok(found, `Missing championship "${champName}"`);
-  assert.equal(found.tableSkinId, tableId, `Expected "${champName}" to use "${tableId}"`);
-}
+assert.equal(champs[0].tableSkinId, 'world_table_1');
+assert.equal(champs[19].tableSkinId, 'nine_world_table_10');
 
 for (const ch of champs) {
   assert.ok(ch.tableSkin.feltPattern, `Expected "${ch.tableSkinId}" to have feltPattern`);
   assert.ok(ch.tableSkin.railCarving, `Expected "${ch.tableSkinId}" to have railCarving`);
 }
 
-for (const [worldTableId, expectedName] of [
-  ['world_table_1', 'Rookie Hall'],
-  ['world_table_6', 'Desert Cantina'],
-  ['world_table_10', 'Grand Championship'],
-  ['nine_world_table_1', 'Lakeside Club'],
-  ['nine_world_table_6', 'Cobalt Arcade'],
-  ['nine_world_table_7', 'Alpine Hall'],
-  ['nine_world_table_8', 'Imperial Court'],
-  ['nine_world_table_10', 'Nine Ball Masters'],
-] as const) {
-  const found = TABLE_SKINS.find((t) => t.id === worldTableId);
-  assert.ok(found, `Expected tour table "${worldTableId}" to be included in TABLE_SKINS`);
-  assert.equal(found.name, expectedName);
-  assert.ok(found.feltPattern, `Expected "${worldTableId}" to have feltPattern`);
-  assert.ok(found.railCarving, `Expected "${worldTableId}" to have railCarving`);
+for (const exclusiveId of expectedOrderIds) {
+  assert.equal(
+    TABLE_SKINS.some((t) => t.id === exclusiveId),
+    false,
+    `Exclusive championship table "${exclusiveId}" must never appear in TABLE_SKINS`
+  );
+  assert.equal(
+    CHAMPIONSHIP_EXCLUSIVE_TABLE_IDS.has(exclusiveId),
+    true,
+    `Expected "${exclusiveId}" in CHAMPIONSHIP_EXCLUSIVE_TABLE_IDS`
+  );
+  assert.equal(
+    getTableSkin(exclusiveId).id,
+    TABLE_SKINS[0].id,
+    `getTableSkin("${exclusiveId}") must fall back to default shop table`
+  );
 }
 
-const rarityOrder = MODES_CONFIG.championships.rarityOrder;
-for (let i = 1; i < champs.length; i++) {
-  const prev = champs[i - 1];
-  const curr = champs[i];
-  const prevR = rarityOrder[prev.tableSkin.rarity];
-  const currR = rarityOrder[curr.tableSkin.rarity];
-  assert.ok(currR >= prevR, `Expected rarity order non-decreasing at index ${i}`);
-  if (currR === prevR) {
-    assert.ok(
-      curr.tableSkin.tierRank >= prev.tableSkin.tierRank,
-      `Expected tierRank non-decreasing within ${curr.tableSkin.rarity}`
-    );
-  }
-  assert.equal(curr.tableSkinId, curr.tableSkin.id);
+for (const w of [...EIGHT_BALL_WORLDS, ...NINE_BALL_WORLDS]) {
+  assert.equal(
+    CHAMPIONSHIP_EXCLUSIVE_TABLE_IDS.has(w.worldTableId),
+    false,
+    `Tour world ${w.tourId} W${w.world} must not use exclusive table "${w.worldTableId}"`
+  );
 }
 
 const initialProgress = createInitialChampionshipProgress();

@@ -32,7 +32,6 @@ import {
 import { stepShotTimer } from '../core/shotTimer';
 import { Ball, ShotTelemetry } from '../core/types';
 import { getBallSetSkin, getCueSkin, getTableSkin } from '../data/skins';
-import { getWorldTableSkin } from '../data/worldTables';
 import { ECONOMY_CONFIG } from '../economy/config';
 import { entryFee, isTierUnlocked } from '../economy/formulas';
 import { getGameMode, getPoolMode } from '../modes';
@@ -228,7 +227,7 @@ export const GameScreen: React.FC = () => {
     : activeClub
     ? getTableSkin(activeClub.tableSkinId)
     : stage
-    ? getWorldTableSkin(stage.tableSkinId)
+    ? getTableSkin(stage.tableSkinId)
     : getTableSkin(prog.equippedTableId);
   const ballSkin = getBallSetSkin(prog.equippedBallSetId);
   const cueSkin = getCueSkin(prog.equippedCueId);

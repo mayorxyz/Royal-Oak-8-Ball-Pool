@@ -19,9 +19,11 @@ import {
   migrateCueSkin,
 } from './cues';
 import {
+  CHAMPIONSHIP_EXCLUSIVE_TABLE_IDS,
   RAW_TABLE_SKINS,
   TABLE_SKINS,
   getTableSkin,
+  isChampionshipExclusiveTableId,
   migrateTableSkin,
 } from './tables';
 import {
@@ -79,12 +81,14 @@ export function migrateSkin(
 
 export {
   BALL_SET_SKINS,
+  CHAMPIONSHIP_EXCLUSIVE_TABLE_IDS,
   CUE_SKINS,
   TABLE_SKINS,
   darkenHex,
   getBallSetSkin,
   getCueSkin,
   getTableSkin,
+  isChampionshipExclusiveTableId,
   lightenHex,
   migrateBallSetSkin,
   migrateCueSkin,

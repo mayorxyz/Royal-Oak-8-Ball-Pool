@@ -12,6 +12,7 @@ import {
 import { soundEngine } from '../audio/soundEngine';
 import {
   BALL_SET_SKINS,
+  CHAMPIONSHIP_EXCLUSIVE_TABLE_IDS,
   CUE_SKINS,
   getCueSkin,
   TABLE_SKINS,
@@ -51,13 +52,17 @@ export const InventoryScreen: React.FC = () => {
   const [crateModal, setCrateModal] = useState<{ title: string; detail: string } | null>(null);
   const [actionNotice, setActionNotice] = useState<string | null>(null);
 
+  const nonExclusiveTables = useMemo(
+    () => TABLE_SKINS.filter((t) => !CHAMPIONSHIP_EXCLUSIVE_TABLE_IDS.has(t.id)),
+    []
+  );
   const ownedCues = useMemo(
     () => CUE_SKINS.filter((c) => prog.ownedCueIds.includes(c.id)),
     [prog.ownedCueIds]
   );
   const ownedTables = useMemo(
-    () => TABLE_SKINS.filter((t) => prog.ownedTableIds.includes(t.id)),
-    [prog.ownedTableIds]
+    () => nonExclusiveTables.filter((t) => prog.ownedTableIds.includes(t.id)),
+    [nonExclusiveTables, prog.ownedTableIds]
   );
   const ownedBalls = useMemo(
     () => BALL_SET_SKINS.filter((b) => prog.ownedBallSetIds.includes(b.id)),
@@ -68,7 +73,9 @@ export const InventoryScreen: React.FC = () => {
   const activeCue =
     ownedCues.find((c) => c.id === selectedSkinIds.cues) ?? ownedCues[0] ?? equippedCue;
   const activeTable =
-    ownedTables.find((t) => t.id === selectedSkinIds.tables) ?? ownedTables[0] ?? TABLE_SKINS[0];
+    ownedTables.find((t) => t.id === selectedSkinIds.tables) ??
+    ownedTables[0] ??
+    nonExclusiveTables[0];
   const activeBalls =
     ownedBalls.find((b) => b.id === selectedSkinIds.balls) ?? ownedBalls[0] ?? BALL_SET_SKINS[0];
 
@@ -162,7 +169,7 @@ export const InventoryScreen: React.FC = () => {
                 )}
                 <div className="bg-white border border-[#ECECEE] rounded-[12px] px-2.5 py-1.5 text-[12px] font-num font-semibold text-[#111111] shadow-soft">
                   {ownedCues.length + ownedTables.length + ownedBalls.length}/
-                  {CUE_SKINS.length + TABLE_SKINS.length + BALL_SET_SKINS.length} skins
+                  {CUE_SKINS.length + nonExclusiveTables.length + BALL_SET_SKINS.length} skins
                 </div>
               </div>
             </div>

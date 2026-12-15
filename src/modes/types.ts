@@ -1,5 +1,5 @@
 import type { Ball, ShotInput, ShotTelemetry } from '../core/types';
-import type { WorldTableSkin } from '../data/worldTables';
+import type { TableClothSkin } from '../data/skins';
 
 export type TourId = 'eightBall' | 'nineBall';
 export type PoolVariant = 'eightBall' | 'nineBall';
@@ -61,7 +61,7 @@ export interface WorldDef {
   subtitle: string;
   accentColor: string;
   worldTableId: string;
-  worldTable: WorldTableSkin;
+  worldTable: TableClothSkin;
   requiredPrevStars: number;
 }
 

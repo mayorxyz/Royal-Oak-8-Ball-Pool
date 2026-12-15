@@ -140,7 +140,7 @@ export const WorldCard: React.FC<WorldCardProps> = ({
                 showcase ? 'text-[clamp(12px,2.2dvw,14px)]' : 'text-[12px]'
               } text-white/85 truncate leading-tight mt-0.5 drop-shadow`}
             >
-              {clearedCount}/10 cleared · {world.worldTable.feltStyle} felt
+              {clearedCount}/10 cleared · {world.worldTable.name}
             </div>
           )}
         </div>

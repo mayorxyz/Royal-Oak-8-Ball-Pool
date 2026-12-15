@@ -437,15 +437,21 @@ export const NINE_BALL_WORLD_TABLES: WorldTableSkin[] = [
   }),
 ];
 
-const ALL_WORLD_TABLES: WorldTableSkin[] = [
+/**
+ * The 20 Championship-exclusive world tables in display order:
+ * 1..10 (`WORLD_TABLE_SKINS`) followed by 11..20 (`NINE_BALL_WORLD_TABLES`).
+ * Never included in TABLE_SKINS, the shop, inventory, Lucky Spin, or other modes.
+ */
+export const CHAMPIONSHIP_EXCLUSIVE_TABLES: WorldTableSkin[] = [
   ...WORLD_TABLE_SKINS,
   ...NINE_BALL_WORLD_TABLES,
 ];
 
-export function getWorldTableSkin(id: string): WorldTableSkin {
-  return ALL_WORLD_TABLES.find((t) => t.id === id) ?? WORLD_TABLE_SKINS[0];
+export const CHAMPIONSHIP_EXCLUSIVE_TABLE_IDS: ReadonlySet<string> = new Set(
+  CHAMPIONSHIP_EXCLUSIVE_TABLES.map((t) => t.id)
+);
+
+export function isChampionshipExclusiveTableId(id: string): boolean {
+  return CHAMPIONSHIP_EXCLUSIVE_TABLE_IDS.has(id);
 }
 
-export function getWorldTableForWorld(world: number): WorldTableSkin {
-  return WORLD_TABLE_SKINS.find((t) => t.worldNumber === world) ?? WORLD_TABLE_SKINS[0];
-}
