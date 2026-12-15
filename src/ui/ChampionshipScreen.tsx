@@ -20,6 +20,23 @@ import {
   useSwipeGuard,
 } from './components';
 
+const TITLE_FONTS_URL =
+  'https://fonts.googleapis.com/css2?family=Abril+Fatface&family=Audiowide&family=Bangers&family=Bungee&family=Cinzel:wght@900&family=Lobster&family=Monoton&family=Permanent+Marker&family=Rye&family=Press+Start+2P&display=swap';
+
+/* One lettering style and line per table, in carousel order. */
+const TABLE_TEXT: Array<{ line: string; style: React.CSSProperties }> = [
+  { line: 'Every legend starts here', style: { fontFamily: "'Bangers', cursive", color: '#FFE14D', letterSpacing: '0.06em', textShadow: '3px 3px 0 #111' } },
+  { line: 'The house is watching', style: { fontFamily: "'Lobster', cursive", color: '#FFFFFF', textShadow: '0 3px 0 #B8321F' } },
+  { line: 'Gold or go home', style: { fontFamily: "'Cinzel', serif", fontWeight: 900, color: '#F6D27A', textTransform: 'uppercase', textShadow: '0 2px 8px #000' } },
+  { line: 'Lights on, nerves off', style: { fontFamily: "'Monoton', cursive", color: '#7DF9FF', textTransform: 'uppercase', textShadow: '0 0 10px #00C8FF' } },
+  { line: 'High noon at the rail', style: { fontFamily: "'Rye', serif", color: '#FFE8C2', textShadow: '2px 3px 0 #5A2A0C' } },
+  { line: 'Call it, then sink it', style: { fontFamily: "'Permanent Marker', cursive", color: '#FFFFFF', transform: 'rotate(-3deg)', textShadow: '2px 2px 0 #E0342B' } },
+  { line: 'Precision beats power', style: { fontFamily: "'Audiowide', sans-serif", color: '#C9FF4D', textTransform: 'uppercase', textShadow: '0 2px 6px #000' } },
+  { line: 'Black tie, cold blood', style: { fontFamily: "'Abril Fatface', serif", color: '#F4EAD5', letterSpacing: '0.02em', textShadow: '0 4px 10px #000' } },
+  { line: 'No room for a miss', style: { fontFamily: "'Bungee', sans-serif", color: '#FF7A3D', textShadow: '2px 2px 0 #2A0A00' } },
+  { line: 'The final boss break', style: { fontFamily: "'Press Start 2P', monospace", fontSize: '0.7em', lineHeight: 1.5, color: '#FF66C4', textShadow: '3px 3px 0 #2B0A3D' } },
+];
+
 export const ChampionshipScreen: React.FC = () => {
   const { navigate, startChampionship } = useGameStore();
   const prog = useProgressionStore();
@@ -55,17 +72,15 @@ export const ChampionshipScreen: React.FC = () => {
     const scroller = scrollerRef.current;
     if (!scroller) return;
 
-    const scrollerRect = scroller.getBoundingClientRect();
-    const scrollerCenter = scrollerRect.left + scrollerRect.width / 2;
+    const scrollerCenter = scroller.scrollLeft + scroller.clientWidth / 2;
 
     let closestIdx = 0;
     let minAbsDist = Infinity;
 
     const offsets = cardRefs.current.map((cardEl, idx) => {
       if (!cardEl) return 0;
-      const rect = cardEl.getBoundingClientRect();
-      const cardCenter = rect.left + rect.width / 2;
-      const step = Math.max(rect.width + 12, 1);
+      const cardCenter = cardEl.offsetLeft + cardEl.offsetWidth / 2;
+      const step = Math.max(cardEl.offsetWidth + 12, 1);
       const normalized = (cardCenter - scrollerCenter) / step;
 
       const absDist = Math.abs(normalized);
@@ -129,12 +144,12 @@ export const ChampionshipScreen: React.FC = () => {
 
   const scrollToIndex = (index: number) => {
     const clamped = Math.max(0, Math.min(championships.length - 1, index));
+    const scroller = scrollerRef.current;
     const cardEl = cardRefs.current[clamped];
-    if (cardEl) {
-      cardEl.scrollIntoView({
+    if (scroller && cardEl) {
+      scroller.scrollTo({
+        left: cardEl.offsetLeft + cardEl.offsetWidth / 2 - scroller.clientWidth / 2,
         behavior: 'smooth',
-        inline: 'center',
-        block: 'nearest',
       });
     }
     setSelectedIdx(clamped);
@@ -156,6 +171,7 @@ export const ChampionshipScreen: React.FC = () => {
 
   return (
     <div className="h-dvh w-dvw bg-[#EFEFF2] text-[#111111] flex portrait:flex-col-reverse landscape:flex-row safe-area-landscape gap-1.5 sm:gap-2 overflow-hidden">
+      <link rel="stylesheet" href={TITLE_FONTS_URL} />
       <NavRail activeTab="play" />
 
       <div className="flex-1 min-w-0 min-h-0 flex flex-col gap-1.5 sm:gap-2 overflow-hidden">
@@ -231,14 +247,14 @@ export const ChampionshipScreen: React.FC = () => {
               transformStyle: 'preserve-3d',
               paddingInline: `${sidePadding}px`,
             }}
-            className="w-full h-full flex items-center gap-3 sm:gap-4 overflow-x-auto overflow-y-hidden snap-x snap-mandatory no-scrollbar py-1"
+            className="relative w-full h-full flex items-center gap-3 sm:gap-4 overflow-x-auto overflow-y-hidden snap-x snap-mandatory no-scrollbar py-1"
           >
             {championships.map((champ, idx) => {
               const rec = prog.getChampionshipRecord(champ.id);
               const lockReason = prog.getChampionshipUnlockReason(champ.id);
               const unlocked = rec.unlocked;
               const target = champ.starsToUnlockNext;
-              const pct = Math.max(0, Math.min(100, Math.round((rec.stars / target) * 100)));
+              const pct = Math.max(0, Math.min(100, Math.round((rec.stars / Math.max(1, target)) * 100)));
               const maxed = rec.stars >= target;
 
               const offset = cardOffsets[idx] ?? idx;
@@ -250,6 +266,8 @@ export const ChampionshipScreen: React.FC = () => {
               const translateZ = -absOffset * 80;
               const translateY = absOffset * 4;
               const opacity = Math.max(0.7, 1 - absOffset * 0.18);
+
+              const text = TABLE_TEXT[idx % TABLE_TEXT.length];
 
               const handleCardActivate = () => {
                 soundEngine.playUiTap();
@@ -308,7 +326,7 @@ export const ChampionshipScreen: React.FC = () => {
                       left: `${feltPadX}px`,
                       right: `${feltPadX}px`,
                     }}
-                    className="absolute flex flex-col justify-between p-2.5 sm:p-3.5 text-white rounded-[8px] overflow-hidden"
+                    className="absolute flex flex-col justify-between p-2.5 sm:p-3.5 h-short:p-1.5 text-white rounded-[8px] overflow-hidden"
                   >
                     {/* Light felt legibility scrim */}
                     <div
@@ -333,17 +351,16 @@ export const ChampionshipScreen: React.FC = () => {
 
                     {/* Center Stylized Championship Title & Table Metadata */}
                     <div className="relative z-10 my-auto text-center px-2">
-                      <div className="text-[12px] font-bold uppercase tracking-[0.14em] text-white/90 drop-shadow-[0_1px_4px_rgba(0,0,0,0.85)]">
+                      <div className="text-[12px] h-short:hidden font-bold uppercase tracking-[0.14em] text-white/90 drop-shadow-[0_1px_4px_rgba(0,0,0,0.85)]">
                         {champ.tableSkin.name}
                       </div>
-                      <h3
-                        className="mt-1 text-[clamp(20px,3.6dvw,28px)] font-black tracking-tight uppercase leading-tight text-white drop-shadow-[0_2px_8px_rgba(0,0,0,0.9)] line-clamp-2"
-                        style={{ fontFamily: 'Georgia, "Times New Roman", serif' }}
-                      >
-                        {champ.name}
+                      <h3 className="mt-1 text-[clamp(20px,3.6dvw,28px)] h-short:text-[18px] leading-tight line-clamp-2">
+                        <span className="inline-block" style={text.style}>
+                          {champ.name}
+                        </span>
                       </h3>
-                      <div className="mt-1 inline-block text-[12px] font-bold uppercase tracking-widest text-amber-200 drop-shadow-[0_1px_4px_rgba(0,0,0,0.9)]">
-                        {maxed ? 'Championship Cleared' : `${champ.tableSkin.rarity} Table`}
+                      <div className="mt-1 text-[12px] font-bold italic text-white drop-shadow-[0_1px_4px_rgba(0,0,0,0.9)] truncate">
+                        {maxed ? 'Championship cleared' : text.line}
                       </div>
                     </div>
 
