@@ -34,6 +34,30 @@ import {
   type RenderQuality,
 } from './renderUtils';
 
+/* [line colour, line width, waviness, line count, knots] for each wood */
+const WOOD_GRAIN: Record<string, [string, number, number, number, number]> = {
+  oak: ['rgba(40,20,5,0.3)', 1.6, 1, 1, 0],
+  walnut: ['rgba(0,0,0,0.28)', 2.2, 2.2, 0.7, 2],
+  teak: ['rgba(30,15,0,0.34)', 1, 0.3, 1.5, 0],
+  cherry: ['rgba(80,15,5,0.3)', 3.2, 0.8, 0.45, 0],
+  ebony: ['rgba(255,255,255,0.08)', 0.8, 0.4, 0.8, 0],
+  mesquite: ['rgba(20,8,0,0.34)', 1.8, 3.4, 0.8, 9],
+  rosewood: ['rgba(10,0,0,0.42)', 4.5, 2.6, 0.45, 0],
+  ash: ['rgba(110,90,60,0.26)', 2.6, 1.6, 0.6, 0],
+  smoked_oak: ['rgba(0,0,0,0.45)', 1.4, 1.2, 1.4, 4],
+  burl_walnut: ['rgba(25,10,4,0.3)', 1.1, 3, 0.6, 46],
+  maple: ['rgba(120,70,20,0.22)', 0.8, 0.6, 1.1, 14],
+  wenge: ['rgba(0,0,0,0.5)', 0.7, 0.2, 2.4, 0],
+  olive: ['rgba(45,30,0,0.4)', 3, 4.2, 0.55, 6],
+  driftwood: ['rgba(30,25,20,0.4)', 2, 1.4, 1, 12],
+  purpleheart: ['rgba(75,20,90,0.42)', 2.4, 0.5, 0.9, 0],
+  zebrawood: ['rgba(20,8,0,0.6)', 5.5, 1.1, 0.55, 0],
+  birch: ['rgba(120,100,70,0.3)', 1.2, 0.8, 0.5, 22],
+  mahogany: ['rgba(60,5,0,0.34)', 1.3, 1.8, 1.2, 0],
+  padauk: ['rgba(255,110,40,0.24)', 1.8, 2, 1, 3],
+  hickory: ['rgba(70,35,5,0.4)', 3.8, 3, 0.35, 8],
+};
+
 const tableSpriteCache = new Map<string, HTMLCanvasElement>();
 const miniTableSpriteCache = new Map<string, HTMLCanvasElement>();
 
@@ -248,21 +272,19 @@ export function getFullTableSprite(
   ctx.fill();
   ctx.clip();
 
-  const grainAmp = 24 * (tex.railGrainScale / 14);
-  ctx.strokeStyle =
-    railGrain === 'ash'
-      ? 'rgba(110, 90, 60, 0.14)'
-      : railGrain === 'ebony'
-      ? 'rgba(255, 255, 255, 0.05)'
-      : 'rgba(0, 0, 0, 0.18)';
-  ctx.lineWidth = railGrain === 'burl_walnut' ? 1.1 : 1.4;
-  const grainLines = Math.round(16 + tex.railGrain * 44);
+  const [grainColor, grainWidth, waviness, density, knots] = WOOD_GRAIN[railGrain] ?? WOOD_GRAIN.walnut;
+  const grainAmp = 24 * (tex.railGrainScale / 14) * waviness;
+  ctx.strokeStyle = grainColor;
+  ctx.lineWidth = grainWidth;
+  const grainLines = Math.round((16 + tex.railGrain * 44) * density);
   for (let k = 0; k < grainLines; k++) {
     const yy = -RAIL_THICKNESS + rng() * OUTER_HEIGHT;
     ctx.beginPath();
     ctx.moveTo(-RAIL_THICKNESS, yy);
-    ctx.quadraticCurveTo(
-      TABLE_WIDTH * 0.5,
+    ctx.bezierCurveTo(
+      TABLE_WIDTH * 0.3,
+      yy + (rng() - 0.5) * grainAmp,
+      TABLE_WIDTH * 0.7,
       yy + (rng() - 0.5) * grainAmp,
       TABLE_WIDTH + RAIL_THICKNESS,
       yy + (rng() - 0.5) * grainAmp * 0.4
@@ -270,22 +292,19 @@ export function getFullTableSprite(
     ctx.stroke();
   }
 
-  if (railGrain === 'burl_walnut') {
-    ctx.fillStyle = 'rgba(25, 10, 4, 0.2)';
-    const swirls = Math.round(12 + tex.railGrain * 34);
-    for (let k = 0; k < swirls; k++) {
-      ctx.beginPath();
-      ctx.ellipse(
-        -RAIL_THICKNESS + rng() * OUTER_WIDTH,
-        -RAIL_THICKNESS + rng() * OUTER_HEIGHT,
-        4 + rng() * 8,
-        2 + rng() * 3.5,
-        rng() * Math.PI,
-        0,
-        Math.PI * 2
-      );
-      ctx.fill();
-    }
+  ctx.fillStyle = grainColor;
+  for (let k = 0; k < knots * 4; k++) {
+    ctx.beginPath();
+    ctx.ellipse(
+      -RAIL_THICKNESS + rng() * OUTER_WIDTH,
+      -RAIL_THICKNESS + rng() * OUTER_HEIGHT,
+      3 + rng() * 7,
+      1.5 + rng() * 3,
+      rng() * Math.PI,
+      0,
+      Math.PI * 2
+    );
+    ctx.fill();
   }
 
   if (skin.railCarving) {
@@ -303,6 +322,17 @@ export function getFullTableSprite(
     drawRail(-RAIL_THICKNESS, TABLE_HEIGHT, OUTER_WIDTH, 0);
     drawRail(0, 0, TABLE_HEIGHT, Math.PI / 2);
     drawRail(TABLE_WIDTH, TABLE_HEIGHT, TABLE_HEIGHT, -Math.PI / 2);
+  }
+
+  for (const [inset, color, width] of [
+    [-22, 'rgba(0,0,0,0.55)', 4],
+    [-19, 'rgba(255,255,255,0.22)', 1.5],
+  ] as Array<[number, string, number]>) {
+    ctx.strokeStyle = color;
+    ctx.lineWidth = width;
+    ctx.beginPath();
+    ctx.roundRect(inset, inset, TABLE_WIDTH - inset * 2, TABLE_HEIGHT - inset * 2, 14);
+    ctx.stroke();
   }
 
   const railBevelGrad = ctx.createLinearGradient(
@@ -378,10 +408,10 @@ export function getFullTableSprite(
       0,
       TABLE_WIDTH,
       TABLE_HEIGHT,
-      -56,
-      -56,
-      OUTER_WIDTH,
-      OUTER_HEIGHT
+      0,
+      0,
+      TABLE_WIDTH,
+      TABLE_HEIGHT
     );
     ctx.restore();
   }
@@ -550,8 +580,14 @@ export function getFullTableSprite(
     }
 
     c.traceBody(ctx);
+    ctx.save();
+    ctx.shadowColor = 'rgba(0, 0, 0, 0.55)';
+    ctx.shadowBlur = 9 * d;
+    ctx.shadowOffsetX = 4 * d;
+    ctx.shadowOffsetY = 5 * d;
     ctx.fillStyle = skin.feltSecondary;
     ctx.fill();
+    ctx.restore();
     ctx.fillStyle = grad;
     ctx.fill();
 

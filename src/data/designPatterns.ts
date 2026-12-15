@@ -1,7 +1,16 @@
 // Procedural pattern and carving painters for cue segments, table cloth and table rails.
 // Draw once into an offscreen canvas per skin (renderPatternCanvas caches it), then reuse every frame.
 
+import {
+  isWorldCarving,
+  paintWorldCarving,
+  paintWorldFelt,
+  type WorldCarvingKind,
+  type WorldFeltId,
+} from './worldTableArt';
+
 export type PatternId =
+  | WorldFeltId
   | 'scales' | 'snake' | 'croc' | 'braid' | 'greekKey' | 'deco' | 'damascus' | 'marble'
   | 'chevron' | 'rug' | 'tartan' | 'quilt' | 'galaxy' | 'lava' | 'rune'
   | 'brushedSteel' | 'herringbone' | 'frost' | 'circuit' | 'filigree'
@@ -9,6 +18,7 @@ export type PatternId =
   | 'arcadeGrid' | 'alpineTimber' | 'canopyLeaf' | 'copperHammered';
 
 export type CarvingKind =
+  | WorldCarvingKind
   | 'vine' | 'celtic' | 'greekKey' | 'rope' | 'dragonScale'
   | 'riveted' | 'circuit' | 'fluted' | 'inlaidBand' | 'marquetry' | 'hammered';
 
@@ -120,7 +130,7 @@ function inker(c: Ctx, carve: boolean) {
       c.save(); c.translate(ox, oy); c.beginPath(); path();
       c.lineWidth = w2; c.lineCap = 'round'; c.lineJoin = 'round'; c.strokeStyle = s; c.stroke(); c.restore();
     };
-    if (carve) { run(1.4, 1.4, wd, shade(col, -0.55)); run(-1.2, -1.2, wd, shade(col, 0.35)); run(0, 0, wd * 0.86, col); }
+    if (carve) { run(2.6, 2.6, wd, shade(col, -0.7)); run(-1.8, -1.8, wd, shade(col, 0.45)); run(0, 0, wd * 0.86, col); }
     else { run(0, 0, wd + 3, shade(col, -0.6)); run(0, 0, wd, col); run(-0.8, -0.8, wd * 0.35, shade(col, 0.4)); }
   };
 }
@@ -937,6 +947,7 @@ export function paintPattern(c: Ctx, w: number, h: number, spec: PatternSpec) {
     case 'alpineTimber': return alpineTimber(c, w, h, s, cols);
     case 'canopyLeaf': return canopyLeaf(c, w, h, s, cols);
     case 'copperHammered': return copperHammered(c, w, h, s, cols, seed);
+    default: return paintWorldFelt(c, w, h, spec.id, cols);
   }
 }
 
@@ -945,6 +956,7 @@ export function paintCarving(c: Ctx, w: number, h: number, spec: CarvingSpec) {
   const s = spec.scale ?? 1, r = rng(spec.seed ?? 11);
   const acc = spec.accent ?? shade(spec.wood, 0.25);
   woodBase(c, w, h, spec.wood, r);
+  if (isWorldCarving(spec.kind)) return paintWorldCarving(c, w, h, spec.kind, acc, spec.wood);
   const ink = inker(c, true);
   switch (spec.kind) {
     case 'vine': return vine(c, w, h, s, acc, ink);
