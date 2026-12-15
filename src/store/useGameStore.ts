@@ -1,4 +1,5 @@
 import { create } from 'zustand';
+import { BOT_NAMES, getChampionshipOpponentName } from '../ai/botEngine';
 import { getGameMode, getPoolMode } from '../modes';
 import { generateChallenge } from '../modes/challenges';
 import { getChampionshipById, getChampionships } from '../modes/championships';
@@ -205,13 +206,6 @@ export interface GameSessionState {
   setMatchResult: (summary: MatchResultSummary) => void;
 }
 
-const BOT_NAMES: Record<BotTier, string> = {
-  easy: 'Sam (Easy)',
-  medium: 'Marcus (Medium)',
-  hard: 'Viktor (Hard)',
-  pro: 'Sterling (Pro)',
-};
-
 function determineInitialBreaker(tourId: TourId, stageNum: number, isBoss: boolean): 0 | 1 {
   const mode = getGameMode(tourId);
   const st = mode.getStage(String(stageNum));
@@ -231,7 +225,7 @@ export const useGameStore = create<GameSessionState>((set, get) => ({
   poolVariant: 'eightBall',
   tourId: 'eightBall',
   botDifficulty: 'medium',
-  botName: 'Marcus (Medium)',
+  botName: BOT_NAMES.medium,
   activeStageId: null,
   activeChampionshipId: null,
   activeChallengeLevel: 1,
@@ -551,7 +545,7 @@ export const useGameStore = create<GameSessionState>((set, get) => ({
     const champs = getChampionships();
     const champ = getChampionshipById(champId) ?? champs[0];
     if (!champ) return;
-    const oppName = `${champ.name} AI`;
+    const oppName = getChampionshipOpponentName(champ.index);
     set((s) => ({
       screen: 'loading',
       history: [...s.history, s.screen === 'loading' ? 'championships' : s.screen].slice(-8),
@@ -568,7 +562,7 @@ export const useGameStore = create<GameSessionState>((set, get) => ({
       activeEventId: null,
       activeClubName: null,
       activeEntryFee: 0,
-      playerNames: ['You', 'Opponent'],
+      playerNames: ['You', oppName],
       currentPlayer: 0,
       playerGroups: [null, null],
       isBreak: true,

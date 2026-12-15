@@ -30,8 +30,9 @@ function timeSinceContact(a: Ball, b: Ball, minDistSq: number): number {
 
   const dot = dx * rvx + dy * rvy;
   const c = dx * dx + dy * dy - minDistSq;
-  const t = (dot + Math.sqrt(dot * dot - speedSq * c)) / speedSq;
-  return t > 0 && t <= MAX_REWIND ? t : 0;
+  const disc = Math.max(0, dot * dot - speedSq * c);
+  const t = (dot + Math.sqrt(disc)) / speedSq;
+  return Number.isFinite(t) && t > 0 && t <= MAX_REWIND ? t : 0;
 }
 
 export function resolveBallCollisions(
@@ -71,6 +72,11 @@ export function resolveBallCollisions(
       dx = b.x - a.x;
       dy = b.y - a.y;
       const dist = Math.sqrt(dx * dx + dy * dy);
+      if (!Number.isFinite(dist) || dist < 1e-6) {
+        a.x -= BALL_RADIUS * 0.5;
+        b.x += BALL_RADIUS * 0.5;
+        continue;
+      }
       const nx = dx / dist;
       const ny = dy / dist;
       const tx = -ny;

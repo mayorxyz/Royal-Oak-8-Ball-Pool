@@ -22,4 +22,9 @@ export {
   TABLE_ASPECT,
   getTableCardGeometry,
 } from './FullTableCardCanvas';
-
+export {
+  CoverflowCarousel,
+  type CoverflowCardSize,
+  type CoverflowCarouselHandle,
+  type CoverflowItemRenderState,
+} from './CoverflowCarousel';

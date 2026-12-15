@@ -79,7 +79,7 @@ const DAILY_SPOTLIGHTS: Array<{
     subtitle: '9-Ball rack showdown on the Silver Classic table',
     poolVariant: 'nineBall',
     botTier: 'medium',
-    botName: 'Vega (Arcade Pro)',
+    botName: 'Vega',
     tableSkinId: 'table_silver_classic',
     trophyName: 'Silver Classic Ribbon',
   },
@@ -88,7 +88,7 @@ const DAILY_SPOTLIGHTS: Array<{
     subtitle: 'Crisp 8-Ball call-pocket duel on Arctic Frost cloth',
     poolVariant: 'eightBall',
     botTier: 'medium',
-    botName: 'Freya (Alpine)',
+    botName: 'Freya',
     tableSkinId: 'table_arctic',
     trophyName: 'Arctic Crest Pin',
   },
@@ -97,7 +97,7 @@ const DAILY_SPOTLIGHTS: Array<{
     subtitle: 'High-stakes 8-Ball clash on gilded Persian crimson felt',
     poolVariant: 'eightBall',
     botTier: 'hard',
-    botName: 'Julian (Imperial)',
+    botName: 'Julian',
     tableSkinId: 'table_persian',
     trophyName: 'Persian Court Seal',
   },
@@ -106,7 +106,7 @@ const DAILY_SPOTLIGHTS: Array<{
     subtitle: 'Net-pocket 9-Ball match with bonus clearance points',
     poolVariant: 'nineBall',
     botTier: 'medium',
-    botName: 'Kai (Harbor)',
+    botName: 'Kai',
     tableSkinId: 'table_burgundy',
     trophyName: 'Burgundy Anchor Cup',
   },
@@ -115,7 +115,7 @@ const DAILY_SPOTLIGHTS: Array<{
     subtitle: 'Warm cashmere baize 8-Ball clash with extra pot coin bonuses',
     poolVariant: 'eightBall',
     botTier: 'hard',
-    botName: 'Mateo (Cantina)',
+    botName: 'Mateo',
     tableSkinId: 'table_camel',
     trophyName: 'Cashmere Star',
   },
@@ -124,7 +124,7 @@ const DAILY_SPOTLIGHTS: Array<{
     subtitle: 'Precision 9-Ball sprint on Platinum Circuit baize',
     poolVariant: 'nineBall',
     botTier: 'hard',
-    botName: 'Soren (Platinum)',
+    botName: 'Soren',
     tableSkinId: 'table_platinum_circuit',
     trophyName: 'Platinum Circuit Badge',
   },
@@ -133,7 +133,7 @@ const DAILY_SPOTLIGHTS: Array<{
     subtitle: 'Center-stage 8-Ball showcase with boosted coin payouts',
     poolVariant: 'eightBall',
     botTier: 'pro',
-    botName: 'Elena (Grandmaster)',
+    botName: 'Elena',
     tableSkinId: 'table_emerald_cup',
     trophyName: 'Emerald Showcase Medallion',
   },
@@ -190,7 +190,7 @@ export function getLiveEvents(now: Date = new Date()): LiveEventDef[] {
       format: 'knockout_cup',
       poolVariant: 'eightBall',
       botTier: 'hard',
-      botName: 'Knockout Rival',
+      botName: 'Liam',
       tableSkinId: 'table_gold_masters',
       shotTimeSec: 28,
       entryFee: 0,
@@ -202,7 +202,7 @@ export function getLiveEvents(now: Date = new Date()): LiveEventDef[] {
       cadenceLabel: 'Weekly Cup',
       endsInLabel: weekEnds,
       trophyName: 'Royal Knockout Cup',
-      rulesNote: '3-round bracket · Escalating AI opponents each round',
+      rulesNote: '3-round bracket · Escalating opponents each round',
       milestones: [
         { id: 'm1', pointsRequired: 120, rewardType: 'coins', rewardAmount: 150, label: '150 Coins' },
         { id: 'm2', pointsRequired: 280, rewardType: 'boost_2x', rewardAmount: 1, label: '2x Coin Boost' },
@@ -216,7 +216,7 @@ export function getLiveEvents(now: Date = new Date()): LiveEventDef[] {
       format: 'speed_blitz',
       poolVariant: 'nineBall',
       botTier: 'medium',
-      botName: 'Dash (Blitz)',
+      botName: 'Dash',
       tableSkinId: 'table_arctic_trophy',
       shotTimeSec: 18,
       entryFee: 0,
@@ -242,7 +242,7 @@ export function getLiveEvents(now: Date = new Date()): LiveEventDef[] {
       format: 'precision_run',
       poolVariant: 'eightBall',
       botTier: 'pro',
-      botName: 'Sterling (Masters)',
+      botName: 'Sterling',
       tableSkinId: 'table_obsidian_invitational',
       shotTimeSec: 32,
       entryFee: 0,
@@ -278,9 +278,9 @@ export function getEffectiveEventTier(event: LiveEventDef, bracketRound: number)
 
 export function getEffectiveEventBotName(event: LiveEventDef, bracketRound: number): string {
   if (event.format !== 'knockout_cup') return event.botName;
-  if (bracketRound <= 1) return 'QF · Liam';
-  if (bracketRound === 2) return 'SF · Viktor';
-  return 'Final · Sterling';
+  if (bracketRound <= 1) return 'Liam';
+  if (bracketRound === 2) return 'Viktor';
+  return 'Sterling';
 }
 
 export function computeEventMatchReward(params: {

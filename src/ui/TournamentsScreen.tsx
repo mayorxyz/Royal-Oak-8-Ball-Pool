@@ -1,4 +1,4 @@
-import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import React, { useCallback, useMemo, useRef, useState } from 'react';
 import { ChevronLeft, ChevronRight, Coins, Crown, Lock, Play, Trophy } from 'lucide-react';
 import { soundEngine } from '../audio/soundEngine';
 import {
@@ -15,6 +15,7 @@ import { useGameStore } from '../store/useGameStore';
 import { useProgressionStore } from '../store/useProgressionStore';
 import {
   Chip,
+  CoverflowCarousel,
   FullTableCardCanvas,
   Modal,
   NavRail,
@@ -22,7 +23,8 @@ import {
   TABLE_ASPECT,
   TopBar,
   getTableCardGeometry,
-  useSwipeGuard,
+  type CoverflowCardSize,
+  type CoverflowCarouselHandle,
 } from './components';
 import { TournamentTrophySvg } from './components/TournamentTrophySvg';
 
@@ -101,18 +103,8 @@ export const TournamentsScreen: React.FC = () => {
   const [confirmTourn, setConfirmTourn] = useState<TournamentDef | null>(null);
   const [confirmAbandonOpen, setConfirmAbandonOpen] = useState(false);
 
-  const swipeGuard = useSwipeGuard();
-  const scrollerRef = useRef<HTMLDivElement>(null);
-  const cardRefs = useRef<Array<HTMLDivElement | null>>([]);
-
+  const carouselRef = useRef<CoverflowCarouselHandle>(null);
   const [selectedIdx, setSelectedIdx] = useState<number>(0);
-  const [cardOffsets, setCardOffsets] = useState<number[]>([]);
-  const [cardBox, setCardBox] = useState<{ width: number; height: number; vertical: boolean }>({
-    width: 460,
-    height: 253,
-    vertical: false,
-  });
-  const [scrollerWidth, setScrollerWidth] = useState<number>(640);
 
   const userMatch = useMemo(() => (bracket ? getUserCurrentMatch(bracket) : null), [bracket]);
   const opponent = useMemo(() => (bracket ? getUserCurrentOpponent(bracket) : null), [bracket]);
@@ -132,47 +124,8 @@ export const TournamentsScreen: React.FC = () => {
     { id: 'cabinet', label: `Trophies ${prog.tournaments.trophies.length}/${TOURNAMENTS.length}` },
   ];
 
-  const sidePadding = Math.max(12, Math.round(scrollerWidth / 2 - cardBox.width / 2));
-
-  const update3DTransforms = useCallback(() => {
-    const scroller = scrollerRef.current;
-    if (!scroller) return;
-
-    const scrollerRect = scroller.getBoundingClientRect();
-    const scrollerCenter = scrollerRect.left + scrollerRect.width / 2;
-
-    let closestIdx = 0;
-    let minAbsDist = Infinity;
-
-    const offsets = cardRefs.current.map((cardEl, idx) => {
-      if (!cardEl) return 0;
-      const rect = cardEl.getBoundingClientRect();
-      const cardCenter = rect.left + rect.width / 2;
-      const step = Math.max(rect.width + 12, 1);
-      const normalized = (cardCenter - scrollerCenter) / step;
-
-      const absDist = Math.abs(normalized);
-      if (absDist < minAbsDist) {
-        minAbsDist = absDist;
-        closestIdx = idx;
-      }
-      return normalized;
-    });
-
-    setCardOffsets(offsets);
-    setSelectedIdx(closestIdx);
-  }, []);
-
-  useEffect(() => {
-    if (tab !== 'circuit') return;
-    const scroller = scrollerRef.current;
-    if (!scroller) return;
-
-    const measure = () => {
-      const rect = scroller.getBoundingClientRect();
-      if (rect.width <= 0 || rect.height <= 0) return;
-
-      setScrollerWidth(rect.width);
+  const measureTournamentCard = useCallback(
+    (rect: { width: number; height: number }): CoverflowCardSize => {
       const isPortrait = rect.height > rect.width * 1.02;
       let width: number;
       let height: number;
@@ -193,47 +146,19 @@ export const TournamentsScreen: React.FC = () => {
         height = Math.round(width / TABLE_ASPECT);
       }
 
-      setCardBox({
+      return {
         width: Math.max(180, Math.round(width)),
         height: Math.max(150, Math.round(height)),
         vertical: isPortrait,
-      });
-      window.requestAnimationFrame(update3DTransforms);
-    };
-
-    const observer = new ResizeObserver(measure);
-    observer.observe(scroller);
-    measure();
-    window.addEventListener('resize', measure);
-    return () => {
-      observer.disconnect();
-      window.removeEventListener('resize', measure);
-    };
-  }, [tab, update3DTransforms]);
-
-  const scrollToIndex = (index: number) => {
-    const clamped = Math.max(0, Math.min(TOURNAMENTS.length - 1, index));
-    const cardEl = cardRefs.current[clamped];
-    if (cardEl) {
-      cardEl.scrollIntoView({
-        behavior: 'smooth',
-        inline: 'center',
-        block: 'nearest',
-      });
-    }
-    setSelectedIdx(clamped);
-  };
+      };
+    },
+    []
+  );
 
   const stepTournament = (dir: -1 | 1) => {
     soundEngine.playUiTap();
-    scrollToIndex(selectedIdx + dir);
+    carouselRef.current?.step(dir);
   };
-
-  const { cornerRadius, feltPadX, feltPadY } = getTableCardGeometry(
-    cardBox.width,
-    cardBox.height,
-    cardBox.vertical
-  );
 
   return (
     <div className="h-dvh w-dvw bg-[#EFEFF2] text-[#111111] flex portrait:flex-col-reverse landscape:flex-row safe-area-landscape gap-1.5 sm:gap-2 overflow-hidden">
@@ -281,46 +206,38 @@ export const TournamentsScreen: React.FC = () => {
         {/* TABLES — Real Pool Table Skin Cards */}
         {tab === 'circuit' && (
           <>
-            <div
-              className="relative flex-1 min-h-0 w-full rounded-[22px] bg-gradient-to-b from-white/85 to-[#E6E6EB]/85 border border-[#DFDFE5] shadow-[inset_0_1px_0_rgba(255,255,255,0.9)] flex items-center overflow-hidden"
-              style={{ perspective: '1100px' }}
-            >
+            <div className="relative flex-1 min-h-0 w-full rounded-[22px] bg-gradient-to-b from-white/85 to-[#E6E6EB]/85 border border-[#DFDFE5] shadow-[inset_0_1px_0_rgba(255,255,255,0.9)] flex items-center overflow-hidden">
               <div
                 aria-hidden="true"
                 className="pointer-events-none absolute left-1/2 top-1/2 -translate-x-1/2 -translate-y-1/2 w-80 h-44 rounded-full bg-white/80 blur-2xl"
               />
 
-              <div
-                ref={scrollerRef}
-                onScroll={update3DTransforms}
-                {...swipeGuard}
-                style={{
-                  transformStyle: 'preserve-3d',
-                  paddingInline: `${sidePadding}px`,
-                }}
-                className="w-full h-full flex items-center gap-3 sm:gap-4 overflow-x-auto overflow-y-hidden snap-x snap-mandatory no-scrollbar py-1"
-              >
-                {TOURNAMENTS.map((tourn, idx) => {
+              <CoverflowCarousel
+                ref={carouselRef}
+                items={TOURNAMENTS}
+                getKey={(tourn) => tourn.id}
+                initialIndex={selectedIdx}
+                measureCard={measureTournamentCard}
+                onIndexChange={setSelectedIdx}
+                onStepInteraction={() => soundEngine.playUiTap()}
+                disableKeyboard={Boolean(confirmTourn) || confirmAbandonOpen}
+                ariaLabel="Tournament tables carousel"
+                renderItem={(tourn, _idx, { isSelected, cardBox, centerCard }) => {
                   const unlocked = prog.isTournamentUnlocked(tourn.id);
                   const wins = prog.tournaments.winsByTournamentId[tourn.id] ?? 0;
                   const live = bracket?.status === 'active';
                   const isLiveHere = live && bracket?.tournamentId === tourn.id;
                   const prev = TOURNAMENTS.find((t) => t.index === tourn.index - 1);
-
-                  const offset = cardOffsets[idx] ?? idx;
-                  const absOffset = Math.min(Math.abs(offset), 2.5);
-                  const isSelected = idx === selectedIdx && absOffset < 0.45;
-
-                  const scale = Math.max(0.84, 1 - absOffset * 0.12);
-                  const rotateY = Math.max(-20, Math.min(20, -offset * 14));
-                  const translateZ = -absOffset * 80;
-                  const translateY = absOffset * 4;
-                  const opacity = Math.max(0.72, 1 - absOffset * 0.16);
+                  const { cornerRadius, feltPadX, feltPadY } = getTableCardGeometry(
+                    cardBox.width,
+                    cardBox.height,
+                    Boolean(cardBox.vertical)
+                  );
 
                   const handleCardClick = () => {
                     soundEngine.playUiTap();
                     if (!isSelected) {
-                      scrollToIndex(idx);
+                      centerCard();
                       return;
                     }
                     if (!unlocked) return;
@@ -333,10 +250,6 @@ export const TournamentsScreen: React.FC = () => {
 
                   return (
                     <div
-                      key={tourn.id}
-                      ref={(el) => {
-                        cardRefs.current[idx] = el;
-                      }}
                       role="button"
                       tabIndex={0}
                       onClick={handleCardClick}
@@ -347,17 +260,12 @@ export const TournamentsScreen: React.FC = () => {
                         }
                       }}
                       style={{
-                        width: `${cardBox.width}px`,
-                        height: `${cardBox.height}px`,
                         borderRadius: `${cornerRadius}px`,
-                        transform: `perspective(1100px) translate3d(0, ${translateY}px, ${translateZ}px) rotateY(${rotateY}deg) scale(${scale})`,
-                        opacity,
-                        zIndex: Math.round(20 - absOffset * 5),
                         boxShadow: isSelected
                           ? '0 0 0 2.5px #F05A1A, 0 20px 38px -10px rgba(0, 0, 0, 0.48)'
                           : '0 12px 24px -8px rgba(0, 0, 0, 0.34)',
                       }}
-                      className={`group relative shrink-0 snap-center transition-[box-shadow,transform] duration-200 will-change-transform select-none ${
+                      className={`group relative w-full h-full transition-shadow duration-200 select-none ${
                         unlocked ? 'cursor-pointer' : 'cursor-not-allowed'
                       }`}
                     >
@@ -366,7 +274,7 @@ export const TournamentsScreen: React.FC = () => {
                         skin={tourn.theme.tableSkin}
                         width={cardBox.width}
                         height={cardBox.height}
-                        vertical={cardBox.vertical}
+                        vertical={Boolean(cardBox.vertical)}
                         dimmed={!unlocked}
                       />
 
@@ -477,24 +385,22 @@ export const TournamentsScreen: React.FC = () => {
                       </div>
                     </div>
                   );
-                })}
-              </div>
+                }}
+              />
 
               <button
                 type="button"
                 aria-label="Previous tournament"
-                disabled={selectedIdx === 0}
                 onClick={() => stepTournament(-1)}
-                className="hit-expand absolute left-2 top-1/2 -translate-y-1/2 z-30 w-9 h-9 sm:w-10 sm:h-10 rounded-full bg-white hover:bg-[#F7F7F9] border border-[#E2E2E7] text-[#111111] flex items-center justify-center cursor-pointer shadow-sm transition-colors disabled:opacity-25 disabled:cursor-default"
+                className="hit-expand absolute left-2 top-1/2 -translate-y-1/2 z-[120] w-9 h-9 sm:w-10 sm:h-10 rounded-full bg-white hover:bg-[#F7F7F9] border border-[#E2E2E7] text-[#111111] flex items-center justify-center cursor-pointer shadow-sm transition-colors"
               >
                 <ChevronLeft className="w-4 h-4" strokeWidth={2.4} />
               </button>
               <button
                 type="button"
                 aria-label="Next tournament"
-                disabled={selectedIdx === TOURNAMENTS.length - 1}
                 onClick={() => stepTournament(1)}
-                className="hit-expand absolute right-2 top-1/2 -translate-y-1/2 z-30 w-9 h-9 sm:w-10 sm:h-10 rounded-full bg-white hover:bg-[#F7F7F9] border border-[#E2E2E7] text-[#111111] flex items-center justify-center cursor-pointer shadow-sm transition-colors disabled:opacity-25 disabled:cursor-default"
+                className="hit-expand absolute right-2 top-1/2 -translate-y-1/2 z-[120] w-9 h-9 sm:w-10 sm:h-10 rounded-full bg-white hover:bg-[#F7F7F9] border border-[#E2E2E7] text-[#111111] flex items-center justify-center cursor-pointer shadow-sm transition-colors"
               >
                 <ChevronRight className="w-4 h-4" strokeWidth={2.4} />
               </button>

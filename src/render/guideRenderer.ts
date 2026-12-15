@@ -31,6 +31,25 @@ function traceRayInternal(
   maxDistance: number,
   ignoreBallId = 0
 ): GuideRayHit {
+  if (
+    !Number.isFinite(ox) ||
+    !Number.isFinite(oy) ||
+    !Number.isFinite(dx) ||
+    !Number.isFinite(dy) ||
+    !Number.isFinite(maxDistance)
+  ) {
+    return {
+      ghostX: Number.isFinite(ox) ? ox : 0,
+      ghostY: Number.isFinite(oy) ? oy : 0,
+      distance: 0,
+      hitBall: null,
+      hitWall: false,
+      hitPocket: null,
+      wallNx: 0,
+      wallNy: 0,
+    };
+  }
+
   const rSum = BALL_RADIUS * 2;
   const rSumSq = rSum * rSum;
 
@@ -185,6 +204,16 @@ function strokeFadingLine(
   lineWidth: number,
   dash?: number[]
 ): void {
+  if (
+    !Number.isFinite(x1) ||
+    !Number.isFinite(y1) ||
+    !Number.isFinite(x2) ||
+    !Number.isFinite(y2) ||
+    !Number.isFinite(fadeStartRatio) ||
+    !Number.isFinite(lineWidth)
+  ) {
+    return;
+  }
   if (Math.hypot(x2 - x1, y2 - y1) < 1.5) return;
   const grad = ctx.createLinearGradient(x1, y1, x2, y2);
   grad.addColorStop(0, `rgba(${rgb}, ${startAlpha})`);
@@ -215,14 +244,28 @@ export function drawAimGuidelines(
   firstContactOnly = false,
   options: AimGuideOptions = {}
 ): void {
-  if (cueBall.pocketed || cueBall.sinking || maxGuideDistance <= 0) return;
+  if (
+    cueBall.pocketed ||
+    cueBall.sinking ||
+    !Number.isFinite(cueBall.x) ||
+    !Number.isFinite(cueBall.y) ||
+    !Number.isFinite(angle) ||
+    !Number.isFinite(maxGuideDistance) ||
+    maxGuideDistance <= 0
+  ) {
+    return;
+  }
 
-  const spinX = options.spinX ?? 0;
+  const safeSpinY = Number.isFinite(spinY) ? spinY : 0;
+  const safeDeflectionLen = Number.isFinite(deflectionLength) ? deflectionLength : 0;
+  const spinX = Number.isFinite(options.spinX) ? (options.spinX as number) : 0;
   const hideCueBallPathGuide = options.hideCueBallPathGuide ?? false;
   const showCushionBounce = !hideCueBallPathGuide && (options.showCushionBounce ?? true);
-  const bounceMaxLen = options.bounceLength ?? Math.max(110, Math.min(220, deflectionLength * 1.55));
+  const rawBounceLen = options.bounceLength ?? Math.max(110, Math.min(220, safeDeflectionLen * 1.55));
+  const bounceMaxLen = Number.isFinite(rawBounceLen) ? rawBounceLen : 110;
 
   const hit = traceAimRay(cueBall, angle, balls, maxGuideDistance);
+  if (!Number.isFinite(hit.ghostX) || !Number.isFinite(hit.ghostY)) return;
 
   let isLegalTarget = true;
   if (hit.hitBall && !isBreak && legalTargetIds !== null) {
@@ -258,7 +301,7 @@ export function drawAimGuidelines(
     ctx.fillStyle = isLegalTarget ? 'rgba(255, 255, 255, 0.10)' : 'rgba(239, 68, 68, 0.14)';
     ctx.fill();
 
-    if (isLegalTarget && !firstContactOnly && deflectionLength > 8) {
+    if (isLegalTarget && !firstContactOnly && safeDeflectionLen > 8) {
       const nx = hit.hitBall.x - hit.ghostX;
       const ny = hit.hitBall.y - hit.ghostY;
       const nLen = Math.hypot(nx, ny) || 1;
@@ -270,7 +313,7 @@ export function drawAimGuidelines(
       const alignment = Math.max(0.1, dx * ux + dy * uy);
 
       // Shorter & dimmer object-ball predicted path fading out
-      const targetLineLen = deflectionLength * 0.82 * (0.45 + 0.55 * alignment);
+      const targetLineLen = safeDeflectionLen * 0.82 * (0.45 + 0.55 * alignment);
       const objEndX = hit.hitBall.x + ux * targetLineLen;
       const objEndY = hit.hitBall.y + uy * targetLineLen;
       strokeFadingLine(
@@ -294,17 +337,17 @@ export function drawAimGuidelines(
         const tangentY = ty * sign;
 
         const cutFactor = Math.sqrt(Math.max(0, 1 - alignment * alignment));
-        const baseDefLen = deflectionLength * 0.68 * (0.28 + 0.72 * cutFactor);
+        const baseDefLen = safeDeflectionLen * 0.68 * (0.28 + 0.72 * cutFactor);
 
         const perpX = -dy;
         const perpY = dx;
         const cueDefX =
-          tangentX * (1 - Math.abs(spinY) * 0.35) +
-          dx * (spinY * 0.58) +
+          tangentX * (1 - Math.abs(safeSpinY) * 0.35) +
+          dx * (safeSpinY * 0.58) +
           perpX * (spinX * 0.14);
         const cueDefY =
-          tangentY * (1 - Math.abs(spinY) * 0.35) +
-          dy * (spinY * 0.58) +
+          tangentY * (1 - Math.abs(safeSpinY) * 0.35) +
+          dy * (safeSpinY * 0.58) +
           perpY * (spinX * 0.14);
         const cueDefNorm = Math.hypot(cueDefX, cueDefNormOrOne(cueDefY)) || 1;
 

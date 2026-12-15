@@ -23,19 +23,12 @@ export function getEightBallLegalTargetIds(
 }
 
 export function requiresEightBallPocketCall(
-  balls: Ball[],
-  playerGroup: PlayerGroup,
-  isBreak: boolean,
-  ruleSet: RuleSet,
-  winCondition?: StageWinCondition
+  _balls: Ball[],
+  _playerGroup: PlayerGroup,
+  _isBreak: boolean,
+  _ruleSet: RuleSet,
+  _winCondition?: StageWinCondition
 ): boolean {
-  if (isBreak) return false;
-  if (winCondition && winCondition.type !== 'match') return false;
-  if (ruleSet.callEveryShot) return true;
-  if (ruleSet.callEight) {
-    const targets = getEightBallLegalTargets(balls, playerGroup);
-    return targets.length === 1 && targets[0].id === 8;
-  }
   return false;
 }
 
@@ -651,31 +644,6 @@ export function evaluateEightBallTurn(ctx: TurnContext): TurnOutcome {
       };
     }
 
-    const eightPocket = telemetry.pocketedBallPockets[8];
-    const mustCallEight = Boolean(ruleSet.callEight || ruleSet.callEveryShot);
-    if (mustCallEight && (calledPocketId === null || eightPocket !== calledPocketId)) {
-      return {
-        foul: false,
-        foulReason: 'Uncalled 8-ball pocket',
-        ballInHand: false,
-        kitchenOnly: false,
-        nextPlayer: opponent,
-        continueTurn: false,
-        assignedGroups: groups,
-        consecutiveFouls: nextConsec,
-        rackOver: true,
-        rackWinner: opponent,
-        winReason:
-          calledPocketId === null
-            ? 'Pocketed the 8-ball without calling a pocket.'
-            : 'Pocketed the 8-ball into an uncalled pocket.',
-        statusMessage: 'Wrong pocket · 8-ball lost',
-        nextOrderedIndex: orderedIndex,
-        bankDoneAfterShot,
-        comboDoneAfterShot,
-      };
-    }
-
     return {
       foul: false,
       foulReason: null,
@@ -763,35 +731,9 @@ export function evaluateEightBallTurn(ctx: TurnContext): TurnOutcome {
   // Legal shot resets consecutive fouls
   nextConsec[currentPlayer] = 0;
 
-  // 5. Open table group assignment (L4 callEveryShot checks called pocket)
+  // 5. Open table group assignment — any legal non-8 pot claims group and continues turn
   if (groups[0] === null && nonEightPocketed.length > 0) {
-    let validPotted = nonEightPocketed;
-    if (ruleSet.callEveryShot) {
-      validPotted = nonEightPocketed.filter(
-        (id) => calledPocketId !== null && telemetry.pocketedBallPockets[id] === calledPocketId
-      );
-      if (validPotted.length === 0) {
-        return {
-          foul: false,
-          foulReason: null,
-          ballInHand: false,
-          kitchenOnly: false,
-          nextPlayer: opponent,
-          continueTurn: false,
-          assignedGroups: groups,
-          consecutiveFouls: nextConsec,
-          rackOver: false,
-          rackWinner: null,
-          winReason: null,
-          statusMessage: 'Slop pot — Table stays open, turn passes',
-          nextOrderedIndex: orderedIndex,
-          bankDoneAfterShot,
-          comboDoneAfterShot,
-        };
-      }
-    }
-
-    const firstGroup = getEightBallGroup(validPotted[0]);
+    const firstGroup = getEightBallGroup(nonEightPocketed[0]);
     if (firstGroup === 'solid' || firstGroup === 'stripe') {
       groups[currentPlayer] = firstGroup;
       groups[opponent] = firstGroup === 'solid' ? 'stripe' : 'solid';
@@ -823,31 +765,6 @@ export function evaluateEightBallTurn(ctx: TurnContext): TurnOutcome {
       : [];
 
   if (ownPotted.length > 0) {
-    if (ruleSet.callEveryShot) {
-      const calledHit = ownPotted.some(
-        (id) => calledPocketId !== null && telemetry.pocketedBallPockets[id] === calledPocketId
-      );
-      if (!calledHit) {
-        return {
-          foul: false,
-          foulReason: null,
-          ballInHand: false,
-          kitchenOnly: false,
-          nextPlayer: opponent,
-          continueTurn: false,
-          assignedGroups: groups,
-          consecutiveFouls: nextConsec,
-          rackOver: false,
-          rackWinner: null,
-          winReason: null,
-          statusMessage: 'Slop pot — Turn passes',
-          nextOrderedIndex: orderedIndex,
-          bankDoneAfterShot,
-          comboDoneAfterShot,
-        };
-      }
-    }
-
     return {
       foul: false,
       foulReason: null,

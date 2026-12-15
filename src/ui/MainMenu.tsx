@@ -1,4 +1,4 @@
-import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import React, { useCallback, useMemo, useState } from 'react';
 import {
   ArrowRight,
   Backpack,
@@ -26,7 +26,7 @@ import { getLiveEvents } from '../modes/events';
 import { TOURNAMENTS } from '../modes/tournaments';
 import { useGameStore } from '../store/useGameStore';
 import { useProgressionStore } from '../store/useProgressionStore';
-import { Chip, NavRail, useSwipeGuard } from './components';
+import { Chip, CoverflowCarousel, NavRail, type CoverflowCardSize } from './components';
 
 type ModeCardThemeId =
   | 'eightBall'
@@ -236,16 +236,8 @@ let lastSelectedIndex = 0;
 export const MainMenu: React.FC = () => {
   const { navigate, openTour } = useGameStore();
   const prog = useProgressionStore();
-  const scrollerRef = useRef<HTMLDivElement>(null);
-  const cardRefs = useRef<Array<HTMLButtonElement | null>>([]);
-  const swipeGuard = useSwipeGuard();
 
   const [selectedIndex, setSelectedIndex] = useState(lastSelectedIndex);
-  const [cardOffsets, setCardOffsets] = useState<number[]>([]);
-  const [cardBox, setCardBox] = useState<{ width: number; height: number }>({
-    width: 300,
-    height: 280,
-  });
 
   const canFreeSpin = prog.canClaimFreeSpin();
   const canClaimDaily = prog.canClaimDaily();
@@ -350,93 +342,29 @@ export const MainMenu: React.FC = () => {
     },
   ];
 
-  const update3DTransforms = useCallback(() => {
-    const scroller = scrollerRef.current;
-    if (!scroller) return;
-
-    const scrollerCenter = scroller.scrollLeft + scroller.clientWidth / 2;
-
-    let closestIdx = 0;
-    let minAbsDist = Infinity;
-
-    const offsets = cardRefs.current.map((cardEl, idx) => {
-      if (!cardEl) return 0;
-      const cardCenter = cardEl.offsetLeft + cardEl.offsetWidth / 2;
-      const step = Math.max(cardEl.offsetWidth + 10, 1);
-      const normalized = (cardCenter - scrollerCenter) / step;
-
-      const absDist = Math.abs(normalized);
-      if (absDist < minAbsDist) {
-        minAbsDist = absDist;
-        closestIdx = idx;
-      }
-      return normalized;
-    });
-
-    setCardOffsets(offsets);
-    setSelectedIndex(closestIdx);
-    lastSelectedIndex = closestIdx;
-  }, []);
-
-  const centerCard = (index: number, behavior: ScrollBehavior) => {
-    const scroller = scrollerRef.current;
-    const cardEl = cardRefs.current[index];
-    if (!scroller || !cardEl) return;
-    scroller.scrollTo({
-      left: cardEl.offsetLeft + cardEl.offsetWidth / 2 - scroller.clientWidth / 2,
-      behavior,
-    });
-  };
-
-  // Re-centre once the card size is known, and again after rotation or resize.
-  useEffect(() => {
-    centerCard(lastSelectedIndex, 'auto');
-    update3DTransforms();
-  }, [cardBox.width, cardBox.height, update3DTransforms]);
-
-  useEffect(() => {
-    const scroller = scrollerRef.current;
-    if (!scroller) return;
-
-    const measure = () => {
-      const rect = scroller.getBoundingClientRect();
-      if (rect.width <= 0 || rect.height <= 0) return;
-
+  const measureModeCard = useCallback(
+    (rect: { width: number; height: number }): CoverflowCardSize => {
       const isPortrait = rect.height > rect.width * 1.02;
       let width: number;
       let height: number;
 
       if (isPortrait) {
-        width = Math.min(rect.width - 28, Math.max(260, rect.width * 0.84), 390);
-        height = Math.min(rect.height * 0.9, Math.max(width * 1.36, 360), 440);
+        width = Math.min(rect.width - 28, Math.max(250, rect.width * 0.8), 380);
+        height = Math.min(rect.height * 0.9, Math.max(width * 1.28, 340), 430);
       } else {
-        height = Math.min(rect.height * 0.94, 420);
-        const targetWidth = Math.max(height * 1.24, 280);
-        width = Math.min(rect.width - 36, Math.max(rect.width * 0.64, 260), targetWidth, 420);
+        height = Math.min(rect.height * 0.92, 410);
+        const targetWidth = Math.max(height * 1.12, 280);
+        width = Math.min(rect.width - 36, Math.max(rect.width * 0.56, 260), targetWidth, 410);
       }
 
-      setCardBox({
+      return {
         width: Math.max(180, Math.round(width)),
         height: Math.round(Math.min(rect.height - 8, Math.max(150, height))),
-      });
-      window.requestAnimationFrame(update3DTransforms);
-    };
-
-    const observer = new ResizeObserver(measure);
-    observer.observe(scroller);
-    measure();
-    window.addEventListener('resize', measure);
-    return () => {
-      observer.disconnect();
-      window.removeEventListener('resize', measure);
-    };
-  }, [update3DTransforms]);
-
-  const scrollToIndex = (index: number) => {
-    const clamped = Math.max(0, Math.min(modeCards.length - 1, index));
-    centerCard(clamped, 'smooth');
-    setSelectedIndex(clamped);
-  };
+        vertical: isPortrait,
+      };
+    },
+    []
+  );
 
   const ownedSkinsCount =
     prog.ownedCueIds.length + prog.ownedTableIds.length + prog.ownedBallSetIds.length;
@@ -483,8 +411,6 @@ export const MainMenu: React.FC = () => {
       onClick: () => navigate('shop'),
     },
   ];
-
-  const compactCard = cardBox.height < 230 || cardBox.width < 240;
 
   return (
     <div className="h-dvh w-dvw flex portrait:flex-col-reverse landscape:flex-row safe-area-landscape gap-2 sm:gap-3 overflow-hidden">
@@ -546,60 +472,39 @@ export const MainMenu: React.FC = () => {
             </div>
           </div>
 
-          {/* 3D Perspective Horizontal Carousel */}
-          <div
-            className="relative flex-1 min-h-0 w-full flex items-center"
-            style={{ perspective: '1100px' }}
-          >
-            <div
-              ref={scrollerRef}
-              onScroll={update3DTransforms}
-              {...swipeGuard}
-              style={{
-                transformStyle: 'preserve-3d',
-                paddingInline: `max(12px, calc(50% - ${cardBox.width / 2}px))`,
+          {/* 3D Vinyl-Crate Coverflow Mode Carousel */}
+          <div className="relative flex-1 min-h-0 w-full">
+            <CoverflowCarousel
+              items={modeCards}
+              getKey={(card) => card.id}
+              initialIndex={lastSelectedIndex}
+              measureCard={measureModeCard}
+              onIndexChange={(idx) => {
+                lastSelectedIndex = idx;
+                setSelectedIndex(idx);
               }}
-              className="relative w-full h-full flex items-center gap-2.5 sm:gap-3.5 overflow-x-auto overflow-y-hidden snap-x snap-mandatory no-scrollbar py-1"
-            >
-              {modeCards.map((card, idx) => {
+              onStepInteraction={() => soundEngine.playUiTap()}
+              ariaLabel="Game modes carousel"
+              renderItem={(card, _idx, { isSelected, cardBox, centerCard }) => {
                 const Icon = card.icon;
                 const theme = MODE_CARD_THEMES[card.id];
                 const isLocked = Boolean(card.locked);
-                const offset = cardOffsets[idx] ?? idx;
-                const absOffset = Math.min(Math.abs(offset), 2.5);
-                const isSelected = idx === selectedIndex && absOffset < 0.45;
-
-                const scale = Math.max(0.84, 1 - absOffset * 0.12);
-                const rotateY = Math.max(-20, Math.min(20, -offset * 14));
-                const translateZ = -absOffset * 90;
-                const translateY = absOffset * 4;
-                const brightness = Math.max(0.68, 1 - absOffset * 0.18);
+                const compactCard = cardBox.height < 230 || cardBox.width < 240;
 
                 return (
                   <button
-                    key={card.id}
-                    ref={(el) => {
-                      cardRefs.current[idx] = el;
-                    }}
                     type="button"
                     onClick={() => {
                       soundEngine.playUiTap();
                       if (!isSelected) {
-                        scrollToIndex(idx);
+                        centerCard();
                       } else {
                         card.onSelect();
                       }
                     }}
-                    style={{
-                      width: `${cardBox.width}px`,
-                      height: `${cardBox.height}px`,
-                      transform: `perspective(1100px) translate3d(0, ${translateY}px, ${translateZ}px) rotateY(${rotateY}deg) scale(${scale})`,
-                      filter: `brightness(${brightness})`,
-                      zIndex: Math.round(20 - absOffset * 5),
-                    }}
-                    className={`press-feedback relative overflow-hidden shrink-0 snap-center rounded-[22px] ${
+                    className={`press-feedback relative w-full h-full overflow-hidden rounded-[22px] ${
                       compactCard ? 'p-3' : 'p-4 sm:p-5'
-                    } text-left flex flex-col justify-between cursor-pointer border-2 bg-[#111111] text-white transition-[box-shadow,border-color] duration-200 will-change-transform ${
+                    } text-left flex flex-col justify-between cursor-pointer border-2 bg-[#111111] text-white transition-[box-shadow,border-color] duration-200 ${
                       isSelected
                         ? theme.selectedBorder
                         : card.highlight
@@ -690,8 +595,8 @@ export const MainMenu: React.FC = () => {
                     </div>
                   </button>
                 );
-              })}
-            </div>
+              }}
+            />
           </div>
 
           {/* Active Card Position Indicator */}

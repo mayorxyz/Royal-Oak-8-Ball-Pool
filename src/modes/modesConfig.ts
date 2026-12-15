@@ -2,6 +2,7 @@ import type { Rarity } from '../data/skins';
 import type { BotTier } from '../economy/config';
 
 export type ChampionshipGameType = 'eightBall' | 'nineBall';
+export type ChampionshipPocketCallMode = 'none' | 'last_ball' | 'every_shot';
 
 export type ChallengeType =
   | 'pocket_n_in_m'
@@ -101,6 +102,16 @@ export const MODES_CONFIG = {
     },
 
     shotTimeSec: 35,
+
+    /** Progressive pocket calling across the 20 championships:
+     * 1..6: Free pots (none)
+     * 7..13: Call pocket on last ball only (8-ball / 9-ball)
+     * 14..20: Pro rules — call pocket on every non-break shot
+     */
+    pocketCall: {
+      lastBallStartIndex: 7,
+      everyShotStartIndex: 14,
+    },
 
     /** Cutoffs mapping difficulty d -> BotTier for economy matchReward() */
     economyTierCutoffs: {

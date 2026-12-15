@@ -29,21 +29,26 @@ export function strikeCueBall(
   const cue = balls.find((b) => b.id === 0);
   if (!cue || cue.pocketed || cue.sinking) return null;
 
-  const clampedPower = Math.max(0.03, Math.min(1, shot.power));
+  const safePower = Number.isFinite(shot.power) ? shot.power : 0.5;
+  const safeAngle = Number.isFinite(shot.angle) ? shot.angle : 0;
+  const safeSpinX = Number.isFinite(shot.spinX) ? shot.spinX : 0;
+  const safeSpinY = Number.isFinite(shot.spinY) ? shot.spinY : 0;
+
+  const clampedPower = Math.max(0.03, Math.min(1, safePower));
   const curvedPower = Math.pow(clampedPower, 1.35);
   const speed = (MIN_SHOT_SPEED + (MAX_SHOT_SPEED - MIN_SHOT_SPEED) * curvedPower) * cuePowerBonus;
 
-  const dirX = Math.cos(shot.angle);
-  const dirY = Math.sin(shot.angle);
+  const dirX = Math.cos(safeAngle);
+  const dirY = Math.sin(safeAngle);
 
   cue.vx = dirX * speed;
   cue.vy = dirY * speed;
 
   // Centre hit starts skidding, high hit adds follow, low hit adds draw
-  const slip = speed * (1.25 * shot.spinY * cueSpinBonus - 1);
+  const slip = speed * (1.25 * safeSpinY * cueSpinBonus - 1);
   cue.spinVx = dirX * slip;
   cue.spinVy = dirY * slip;
-  cue.spinZ = Math.max(-1.4, Math.min(1.4, shot.spinX * cueSpinBonus));
+  cue.spinZ = Math.max(-1.4, Math.min(1.4, safeSpinX * cueSpinBonus));
 
   return {
     type: 'cue_strike',

@@ -6,7 +6,13 @@ import { getGameMode } from '../modes';
 import { StageDef, TourId } from '../modes/types';
 import { useGameStore } from '../store/useGameStore';
 import { useProgressionStore } from '../store/useProgressionStore';
-import { Chip, TopBar, useSwipeGuard } from './components';
+import {
+  Chip,
+  CoverflowCarousel,
+  TopBar,
+  useSwipeGuard,
+  type CoverflowCardSize,
+} from './components';
 import { NewRuleModal, StageDetailsPanel, WorldCard, WorldStagePath } from './tours';
 
 export const TourMapScreen: React.FC = () => {
@@ -32,7 +38,6 @@ export const TourMapScreen: React.FC = () => {
   const [selectedStageId, setSelectedStageId] = useState<string>(currentStage.id);
   const [pendingRuleModalStage, setPendingRuleModalStage] = useState<StageDef | null>(null);
   const worldCardRefs = useRef<Record<number, HTMLButtonElement | null>>({});
-  const worldScrollerRef = useRef<HTMLDivElement>(null);
   const worldStripSwipeGuard = useSwipeGuard();
 
   const [shortLandscape, setShortLandscape] = useState(false);
@@ -40,12 +45,7 @@ export const TourMapScreen: React.FC = () => {
 
   const [isMobileFlow, setIsMobileFlow] = useState(false);
   const [mobileStep, setMobileStep] = useState<'worlds' | 'matches' | 'details'>('worlds');
-  const [worldOffsets, setWorldOffsets] = useState<number[]>([]);
   const [centeredWorldIdx, setCenteredWorldIdx] = useState<number>(Math.max(0, currentStage.world - 1));
-  const [worldCardBox, setWorldCardBox] = useState<{ width: number; height: number }>({
-    width: 300,
-    height: 280,
-  });
 
   useEffect(() => {
     const mq = window.matchMedia('(max-width: 900px), (orientation: portrait)');
@@ -66,81 +66,37 @@ export const TourMapScreen: React.FC = () => {
     return () => mq.removeEventListener('change', sync);
   }, []);
 
-  const updateWorld3DTransforms = useCallback(() => {
-    const scroller = worldScrollerRef.current;
-    if (!scroller) return;
-
-    const scrollerRect = scroller.getBoundingClientRect();
-    const scrollerCenter = scrollerRect.left + scrollerRect.width / 2;
-
-    let closestIdx = 0;
-    let minAbsDist = Infinity;
-
-    const offsets = mode.worlds.map((w, idx) => {
-      const cardEl = worldCardRefs.current[w.world];
-      if (!cardEl) return 0;
-      const rect = cardEl.getBoundingClientRect();
-      const cardCenter = rect.left + rect.width / 2;
-      const step = Math.max(rect.width + 10, 1);
-      const normalized = (cardCenter - scrollerCenter) / step;
-
-      const absDist = Math.abs(normalized);
-      if (absDist < minAbsDist) {
-        minAbsDist = absDist;
-        closestIdx = idx;
-      }
-      return normalized;
-    });
-
-    setWorldOffsets(offsets);
-    setCenteredWorldIdx(closestIdx);
-  }, [mode.worlds]);
-
-  useEffect(() => {
-    if (!isMobileFlow || mobileStep !== 'worlds') return;
-    const scroller = worldScrollerRef.current;
-    if (!scroller) return;
-
-    const measure = () => {
-      const rect = scroller.getBoundingClientRect();
-      if (rect.width <= 0 || rect.height <= 0) return;
-
+  const measureWorldCard = useCallback(
+    (rect: { width: number; height: number }): CoverflowCardSize => {
       const isPortrait = rect.height > rect.width * 1.02;
       let width: number;
       let height: number;
 
       if (isPortrait) {
-        width = Math.min(rect.width - 28, Math.max(260, rect.width * 0.84), 390);
-        height = Math.min(rect.height * 0.9, Math.max(width * 1.36, 360), 440);
+        width = Math.min(rect.width - 28, Math.max(250, rect.width * 0.8), 380);
+        height = Math.min(rect.height * 0.9, Math.max(width * 1.28, 340), 430);
       } else {
-        height = Math.min(rect.height * 0.94, 420);
-        const targetWidth = Math.max(height * 1.24, 280);
-        width = Math.min(rect.width - 36, Math.max(rect.width * 0.64, 260), targetWidth, 420);
+        height = Math.min(rect.height * 0.92, 410);
+        const targetWidth = Math.max(height * 1.12, 280);
+        width = Math.min(rect.width - 36, Math.max(rect.width * 0.56, 260), targetWidth, 410);
       }
 
-      setWorldCardBox({
+      return {
         width: Math.max(180, Math.round(width)),
-        height: Math.max(150, Math.round(height)),
-      });
-      window.requestAnimationFrame(updateWorld3DTransforms);
-    };
-
-    const observer = new ResizeObserver(measure);
-    observer.observe(scroller);
-    measure();
-    window.addEventListener('resize', measure);
-    return () => {
-      observer.disconnect();
-      window.removeEventListener('resize', measure);
-    };
-  }, [isMobileFlow, mobileStep, updateWorld3DTransforms]);
+        height: Math.round(Math.min(rect.height - 8, Math.max(150, height))),
+        vertical: isPortrait,
+      };
+    },
+    []
+  );
 
   useEffect(() => {
+    if (isMobileFlow) return;
     const el = worldCardRefs.current[selectedWorldNum];
     if (el) {
       el.scrollIntoView({ behavior: 'smooth', inline: 'center', block: 'nearest' });
     }
-  }, [selectedWorldNum, tourId, mobileStep, isMobileFlow]);
+  }, [selectedWorldNum, tourId, isMobileFlow]);
 
   const selectedWorld = mode.getWorld(selectedWorldNum);
   const worldStages = useMemo(
@@ -172,14 +128,6 @@ export const TourMapScreen: React.FC = () => {
     setCenteredWorldIdx(Math.max(0, nextCurrent.world - 1));
     setSelectedStageId(nextCurrent.id);
     setMobileStep('worlds');
-  };
-
-  const scrollWorldToCenter = (worldNum: number) => {
-    const el = worldCardRefs.current[worldNum];
-    if (el) {
-      el.scrollIntoView({ behavior: 'smooth', inline: 'center', block: 'nearest' });
-    }
-    setSelectedWorldNum(worldNum);
   };
 
   const handleSelectWorld = (worldNum: number) => {
@@ -288,61 +236,40 @@ export const TourMapScreen: React.FC = () => {
         <div className="flex-1 min-h-0 flex flex-col gap-1.5 overflow-hidden">
           {mobileStep === 'worlds' && (
             <>
-              <div
-                className="relative flex-1 min-h-0 w-full flex items-center"
-                style={{ perspective: '1100px' }}
-              >
-                <div
-                  ref={worldScrollerRef}
-                  onScroll={updateWorld3DTransforms}
-                  {...worldStripSwipeGuard}
-                  style={{
-                    transformStyle: 'preserve-3d',
-                    paddingInline: `max(12px, calc(50% - ${worldCardBox.width / 2}px))`,
+              <div className="relative flex-1 min-h-0 w-full">
+                <CoverflowCarousel
+                  items={mode.worlds}
+                  getKey={(w) => w.world}
+                  initialIndex={Math.max(0, selectedWorldNum - 1)}
+                  resetKey={tourId}
+                  measureCard={measureWorldCard}
+                  disableKeyboard={Boolean(pendingRuleModalStage)}
+                  onIndexChange={(idx) => {
+                    setCenteredWorldIdx(idx);
+                    const w = mode.worlds[idx];
+                    if (w) setSelectedWorldNum(w.world);
                   }}
-                  className="w-full h-full flex items-center gap-2.5 sm:gap-3.5 overflow-x-auto overflow-y-hidden snap-x snap-mandatory no-scrollbar py-1"
-                >
-                  {mode.worlds.map((w, idx) => {
-                    const offset = worldOffsets[idx] ?? idx - centeredWorldIdx;
-                    const absOffset = Math.min(Math.abs(offset), 2.5);
-                    const isCentered = idx === centeredWorldIdx && absOffset < 0.45;
-                    const scale = Math.max(0.84, 1 - absOffset * 0.12);
-                    const rotateY = Math.max(-20, Math.min(20, -offset * 14));
-                    const translateZ = -absOffset * 90;
-                    const translateY = absOffset * 4;
-                    const brightness = Math.max(0.68, 1 - absOffset * 0.18);
-
-                    return (
-                      <WorldCard
-                        key={w.world}
-                        showcase
-                        world={w}
-                        stars={prog.getWorldStars(tourId, w.world)}
-                        clearedCount={prog.getWorldClearCount(tourId, w.world)}
-                        unlockStatus={prog.getWorldUnlockStatus(tourId, w.world)}
-                        selected={isCentered}
-                        onSelect={() => {
-                          if (!isCentered) {
-                            soundEngine.playUiTap();
-                            scrollWorldToCenter(w.world);
-                          } else {
-                            handleSelectWorld(w.world);
-                          }
-                        }}
-                        cardRef={(el) => {
-                          worldCardRefs.current[w.world] = el;
-                        }}
-                        cardStyle={{
-                          width: `${worldCardBox.width}px`,
-                          height: `${worldCardBox.height}px`,
-                          transform: `perspective(1100px) translate3d(0, ${translateY}px, ${translateZ}px) rotateY(${rotateY}deg) scale(${scale})`,
-                          filter: `brightness(${brightness})`,
-                          zIndex: Math.round(20 - absOffset * 5),
-                        }}
-                      />
-                    );
-                  })}
-                </div>
+                  onStepInteraction={() => soundEngine.playUiTap()}
+                  ariaLabel="Tour worlds carousel"
+                  renderItem={(w, _idx, { isSelected, centerCard }) => (
+                    <WorldCard
+                      showcase
+                      world={w}
+                      stars={prog.getWorldStars(tourId, w.world)}
+                      clearedCount={prog.getWorldClearCount(tourId, w.world)}
+                      unlockStatus={prog.getWorldUnlockStatus(tourId, w.world)}
+                      selected={isSelected}
+                      onSelect={() => {
+                        if (!isSelected) {
+                          soundEngine.playUiTap();
+                          centerCard();
+                        } else {
+                          handleSelectWorld(w.world);
+                        }
+                      }}
+                    />
+                  )}
+                />
               </div>
 
               <div

@@ -5,6 +5,11 @@ import {
   RotateCcw,
   Target,
 } from 'lucide-react';
+import {
+  decideBotPushOutAccept,
+  planBotTurnAsync,
+  type BotTurnPlan,
+} from '../ai/botEngine';
 import { soundEngine } from '../audio/soundEngine';
 import { inferRealisticCalledPocket } from '../core/aiming';
 import {
@@ -42,21 +47,19 @@ import {
   generateChallenge,
 } from '../modes/challenges';
 import {
-  championshipBotPlaceCueBall,
-  computeChampionshipBotShot,
   computeChampionshipDifficulty,
   computeChampionshipStars,
   countOpponentRemainingBalls,
   getChampionshipById,
   mapDifficultyToAIProfile,
+  planChampionshipBotTurnAsync,
+  requiresChampionshipPocketCall,
 } from '../modes/championships';
 import { getLiveEventById } from '../modes/events';
 import {
   computeTournamentBotShotAsync,
   getRoundLabel,
   getTournamentById,
-  tournamentBotDecidePushOutAccept,
-  tournamentBotPlaceCueBall,
 } from '../modes/tournaments';
 import {
   type RulesEngineAdapter,
@@ -138,6 +141,27 @@ const PlayerAvatarTimer: React.FC<PlayerAvatarTimerProps> = ({
   );
 };
 
+function getPlayerInitials(name: string): string {
+  const clean = name.trim().replace(/[^a-zA-Z0-9\s]/g, ' ');
+  const parts = clean.split(/\s+/).filter(Boolean);
+  if (parts.length === 0) return 'P2';
+  if (parts.length === 1) return parts[0].slice(0, 2).toUpperCase();
+  return `${parts[0][0]}${parts[1][0]}`.toUpperCase();
+}
+
+function lerpAngleShortest(from: number, to: number, t: number): number {
+  const safeFrom = Number.isFinite(from) ? from : 0;
+  const safeTo = Number.isFinite(to) ? to : safeFrom;
+  const safeT = Number.isFinite(t) ? Math.max(0, Math.min(1, t)) : 1;
+  const diff = Math.atan2(Math.sin(safeTo - safeFrom), Math.cos(safeTo - safeFrom));
+  return safeFrom + diff * safeT;
+}
+
+function easeInOutCubic(t: number): number {
+  const c = Math.max(0, Math.min(1, t));
+  return c < 0.5 ? 4 * c * c * c : 1 - Math.pow(-2 * c + 2, 3) / 2;
+}
+
 export const GameScreen: React.FC = () => {
   const game = useGameStore();
   const prog = useProgressionStore();
@@ -146,6 +170,18 @@ export const GameScreen: React.FC = () => {
   const [isPortrait, setIsPortrait] = useState<boolean>(
     () => typeof window !== 'undefined' && window.innerHeight > window.innerWidth
   );
+  const [tapPromptPulse, setTapPromptPulse] = useState<boolean>(false);
+  const tapPromptTimerRef = useRef<number | null>(null);
+
+  const triggerTapPromptPulse = useCallback(() => {
+    setTapPromptPulse(true);
+    if (tapPromptTimerRef.current) {
+      window.clearTimeout(tapPromptTimerRef.current);
+    }
+    tapPromptTimerRef.current = window.setTimeout(() => {
+      setTapPromptPulse(false);
+    }, 850);
+  }, []);
 
   useEffect(() => {
     const syncOrientation = () => {
@@ -266,6 +302,9 @@ export const GameScreen: React.FC = () => {
   const lastAutoPocketRef = useRef<number | null>(null);
 
   const botTimerRef = useRef<number | null>(null);
+  const botAnimFrameRef = useRef<number | null>(null);
+  const botHasBallInHandRef = useRef<boolean>(false);
+  const botPlacingBallRef = useRef<boolean>(false);
   const pushOutTimerRef = useRef<number | null>(null);
   const resultTimerRef = useRef<number | null>(null);
   const spaceChargeRef = useRef<{ active: boolean; power: number }>({
@@ -339,6 +378,7 @@ export const GameScreen: React.FC = () => {
 
   useEffect(() => {
     if (botTimerRef.current) window.clearTimeout(botTimerRef.current);
+    if (botAnimFrameRef.current) window.cancelAnimationFrame(botAnimFrameRef.current);
     if (pushOutTimerRef.current) window.clearTimeout(pushOutTimerRef.current);
     if (resultTimerRef.current) window.clearTimeout(resultTimerRef.current);
 
@@ -353,7 +393,9 @@ export const GameScreen: React.FC = () => {
     lastFiredSpinRef.current = { x: 0, y: 0 };
 
     if (championship) {
-      championshipAdapterRef.current = createRulesEngineAdapter(championship.gameType, 0);
+      championshipAdapterRef.current = createRulesEngineAdapter(championship.gameType, 0, {
+        pocketCallMode: championship.pocketCallMode,
+      });
       const rec = useProgressionStore.getState().getChampionshipRecord(championship.id);
       championshipDifficultyRef.current = computeChampionshipDifficulty(
         championship.index,
@@ -365,6 +407,8 @@ export const GameScreen: React.FC = () => {
 
     pullBackRef.current = 0;
     strikeAnimRef.current = 0;
+    botHasBallInHandRef.current = false;
+    botPlacingBallRef.current = false;
     bankDoneInStageRef.current = false;
     comboDoneInStageRef.current = false;
     userCommittedFoulRef.current = false;
@@ -374,7 +418,8 @@ export const GameScreen: React.FC = () => {
     manualPocketCallRef.current = false;
     lastAutoPocketRef.current = null;
 
-    const initialClock = useGameStore.getState().shotTimeLimitSec;
+    const freshState = useGameStore.getState();
+    const initialClock = freshState.shotTimeLimitSec;
     shotRemainingRef.current = initialClock;
     lastShownTimerSecRef.current = Math.ceil(initialClock);
     lastTickedSecRef.current = null;
@@ -382,13 +427,34 @@ export const GameScreen: React.FC = () => {
     shotRatioAccumRef.current = 0;
     shotRatioCountRef.current = 0;
 
+    turnStateRef.current = {
+      playKind: freshState.playKind,
+      poolVariant: freshState.poolVariant,
+      tourId: freshState.tourId,
+      currentPlayer: freshState.currentPlayer,
+      playerGroups: freshState.playerGroups,
+      isBreak: freshState.isBreak,
+      turnPhase: freshState.turnPhase,
+      shotsTaken: freshState.shotsTaken,
+      userPocketedCount: freshState.userPocketedCount,
+      currentStreak: freshState.currentStreak,
+      maxStreak: freshState.maxStreak,
+      kitchenOnly: freshState.kitchenOnly,
+      spinX: freshState.spinX,
+      spinY: freshState.spinY,
+      orderedIndex: freshState.orderedIndex,
+    };
+
+    setTapPromptPulse(false);
     setPaused(false);
     pointCueTowardRack(initialBalls);
 
     return () => {
       if (botTimerRef.current) window.clearTimeout(botTimerRef.current);
+      if (botAnimFrameRef.current) window.cancelAnimationFrame(botAnimFrameRef.current);
       if (pushOutTimerRef.current) window.clearTimeout(pushOutTimerRef.current);
       if (resultTimerRef.current) window.clearTimeout(resultTimerRef.current);
+      if (tapPromptTimerRef.current) window.clearTimeout(tapPromptTimerRef.current);
     };
   }, [game.matchKey, stage, championship, challenge, mode, setPaused, pointCueTowardRack]);
 
@@ -426,8 +492,14 @@ export const GameScreen: React.FC = () => {
     !isBotTurn(game.currentPlayer) &&
     game.playKind !== 'practice' &&
     game.playKind !== 'challenge' &&
-    (championship
-      ? !game.isBreak && championship.gameType === 'eightBall'
+    (game.playKind === 'championship' && championship
+      ? requiresChampionshipPocketCall({
+          pocketCallMode: championship.pocketCallMode,
+          gameType: championship.gameType,
+          balls: ballsRef.current,
+          playerGroup: game.playerGroups[game.currentPlayer],
+          isBreak: game.isBreak,
+        })
       : mode.requiresPocketCall(
           ballsRef.current,
           game.playerGroups[game.currentPlayer],
@@ -688,6 +760,7 @@ export const GameScreen: React.FC = () => {
           ? 'Match won'
           : 'Match lost';
 
+      turnStateRef.current.turnPhase = 'match_over';
       store.syncAfterShot({
         currentPlayer: params.winner,
         playerGroups: params.assignedGroups,
@@ -794,8 +867,14 @@ export const GameScreen: React.FC = () => {
 
         const requiresCall =
           ts.playKind !== 'challenge' &&
-          (championship
-            ? !ts.isBreak && championship.gameType === 'eightBall'
+          (ts.playKind === 'championship' && championship
+            ? requiresChampionshipPocketCall({
+                pocketCallMode: championship.pocketCallMode,
+                gameType: championship.gameType,
+                balls: ballsRef.current,
+                playerGroup: ts.playerGroups[ts.currentPlayer],
+                isBreak: ts.isBreak,
+              })
             : mode.requiresPocketCall(
                 ballsRef.current,
                 ts.playerGroups[ts.currentPlayer],
@@ -803,22 +882,33 @@ export const GameScreen: React.FC = () => {
                 ruleSet,
                 stage?.winCondition
               ));
-        if (requiresCall && store.calledPocketId === null && progStore.settings.autoCallPocket) {
-          const cue = ballsRef.current.find((b) => b.id === 0);
-          if (cue) {
-            const legalIds = mode.getLegalTargetIds(
-              ballsRef.current,
-              ts.playerGroups[ts.currentPlayer],
-              ts.isBreak
-            );
-            const inferred = inferRealisticCalledPocket(
-              cue,
-              ballsRef.current,
-              angle,
-              legalIds
-            );
-            if (inferred !== null) {
-              store.setCalledPocketId(inferred);
+
+        if (requiresCall && store.calledPocketId === null) {
+          if (ts.playKind === 'championship') {
+            pullBackRef.current = 0;
+            spaceChargeRef.current = { active: false, power: 0 };
+            soundEngine.playUiTap();
+            triggerHaptic('light', progStore.settings.hapticsEnabled);
+            triggerTapPromptPulse();
+            return;
+          }
+          if (progStore.settings.autoCallPocket) {
+            const cue = ballsRef.current.find((b) => b.id === 0);
+            if (cue) {
+              const legalIds = mode.getLegalTargetIds(
+                ballsRef.current,
+                ts.playerGroups[ts.currentPlayer],
+                ts.isBreak
+              );
+              const inferred = inferRealisticCalledPocket(
+                cue,
+                ballsRef.current,
+                angle,
+                legalIds
+              );
+              if (inferred !== null) {
+                store.setCalledPocketId(inferred);
+              }
             }
           }
         }
@@ -844,49 +934,214 @@ export const GameScreen: React.FC = () => {
       turnStateRef.current.turnPhase = 'shooting';
       store.setTurnPhase('shooting');
     },
-    [cueSkin.power, cueSkin.spin, isBotTurn, mode, ruleSet, stage, championship]
+    [cueSkin.power, cueSkin.spin, isBotTurn, mode, ruleSet, stage, championship, triggerTapPromptPulse]
   );
 
-  // Bot turn orchestration (think delay calibrated to mode; Tournament AI runs non-blocking async)
+  // Bot turn orchestration & visible human-like choreography
+  // Shows: cue-ball hand placement glide -> stick scan/rotation -> spin adjustment -> pullback -> strike
   useEffect(() => {
     if (paused) return;
     if (game.turnPhase !== 'bot_thinking') return;
 
     const currentBalls = ballsRef.current;
     const botGroup = game.playerGroups[1];
-
     const cue = currentBalls.find((b) => b.id === 0);
-    if (cue && (cue.pocketed || game.foulMessage)) {
-      const pos = tournament
-        ? tournamentBotPlaceCueBall(
-            currentBalls,
-            game.poolVariant,
-            botGroup,
-            game.kitchenOnly
-          )
-        : championship
-        ? championshipBotPlaceCueBall(
-            currentBalls,
-            championship.gameType,
-            botGroup,
-            game.kitchenOnly
-          )
-        : mode.botPlaceCueBall(currentBalls, botGroup, game.kitchenOnly);
-      cue.pocketed = false;
-      cue.sinking = false;
-      cue.sinkProgress = 0;
-      cue.sinkPocketId = null;
-      cue.x = pos.x;
-      cue.y = pos.y;
-      cue.vx = 0;
-      cue.vy = 0;
-    }
+    const hasBallInHand = botHasBallInHandRef.current || Boolean(cue?.pocketed);
+    botHasBallInHandRef.current = false;
+
+    let cancelled = false;
+    const abortCtrl = new AbortController();
+
+    const startChoreography = (plan: BotTurnPlan) => {
+      if (cancelled || abortCtrl.signal.aborted) return;
+
+      const store = useGameStore.getState();
+      if (plan.calledPocketId !== null) {
+        store.setCalledPocketId(plan.calledPocketId);
+      }
+      if (plan.isPushOut && game.pushOutAvailable && !store.isPushOutShot) {
+        store.togglePushOutShot();
+      }
+
+      const safeShotAngle = Number.isFinite(plan.shot.angle) ? plan.shot.angle : aimAngleRef.current;
+      const safeRefineAngle = Number.isFinite(plan.refineStartAngle)
+        ? plan.refineStartAngle
+        : safeShotAngle;
+      const safeShotPower = Number.isFinite(plan.shot.power)
+        ? Math.max(0.15, Math.min(1, plan.shot.power))
+        : 0.55;
+      const safeSpinX = Number.isFinite(plan.shot.spinX) ? plan.shot.spinX : 0;
+      const safeSpinY = Number.isFinite(plan.shot.spinY) ? plan.shot.spinY : 0;
+      const validPlacement =
+        plan.cuePlacement &&
+        Number.isFinite(plan.cuePlacement.from.x) &&
+        Number.isFinite(plan.cuePlacement.from.y) &&
+        Number.isFinite(plan.cuePlacement.to.x) &&
+        Number.isFinite(plan.cuePlacement.to.y)
+          ? plan.cuePlacement
+          : undefined;
+
+      const { timings } = plan;
+      const cueBall = ballsRef.current.find((b) => b.id === 0);
+      if (validPlacement && cueBall) {
+        cueBall.pocketed = false;
+        cueBall.sinking = false;
+        cueBall.sinkProgress = 0;
+        cueBall.sinkPocketId = null;
+        cueBall.vx = 0;
+        cueBall.vy = 0;
+        cueBall.x = validPlacement.from.x;
+        cueBall.y = validPlacement.from.y;
+      }
+
+      const startAngle = Number.isFinite(aimAngleRef.current) ? aimAngleRef.current : safeShotAngle;
+      const filteredScans = plan.scanAngles.filter((a) => Number.isFinite(a));
+      const scanList = filteredScans.length > 0 ? filteredScans : [safeShotAngle];
+      const totalPlace = validPlacement ? timings.placeMs + timings.afterPlacePauseMs : 0;
+      const totalScan = scanList.length * timings.scanStepMs;
+      const totalRefine = timings.aimRefineMs;
+      const totalSpin = timings.spinAdjustMs;
+      const totalPull = timings.pullbackMs;
+      const totalHold = timings.preStrikeHoldMs;
+
+      const tScanEnd = totalPlace + totalScan;
+      const tRefineEnd = tScanEnd + totalRefine;
+      const tSpinEnd = tRefineEnd + totalSpin;
+      const tPullEnd = tSpinEnd + totalPull;
+      const tTotalEnd = tPullEnd + totalHold;
+
+      let lastSpinSetX = 0;
+      let lastSpinSetY = 0;
+      let startedAt: number | null = null;
+
+      const stepChoreography = (now: number) => {
+        if (cancelled || abortCtrl.signal.aborted) return;
+        const curPhase = useGameStore.getState().turnPhase;
+        if (curPhase !== 'bot_thinking') {
+          botPlacingBallRef.current = false;
+          return;
+        }
+
+        if (startedAt === null) {
+          startedAt = now;
+        }
+        const elapsed = Math.max(0, now - startedAt);
+
+        // Phase 1: Smoothly glide cue ball into placement with faint hand icon
+        if (validPlacement && cueBall && elapsed < totalPlace) {
+          botPlacingBallRef.current = true;
+          const placeProgress = Math.max(0, Math.min(1, elapsed / Math.max(1, timings.placeMs)));
+          const eased = easeInOutCubic(placeProgress);
+          cueBall.x =
+            validPlacement.from.x +
+            (validPlacement.to.x - validPlacement.from.x) * eased;
+          cueBall.y =
+            validPlacement.from.y +
+            (validPlacement.to.y - validPlacement.from.y) * eased;
+          ballInHandValidRef.current = true;
+          pullBackRef.current = 0;
+          botAnimFrameRef.current = window.requestAnimationFrame(stepChoreography);
+          return;
+        }
+
+        // Snap cue ball cleanly at destination once placement finishes
+        if (validPlacement && cueBall) {
+          cueBall.x = validPlacement.to.x;
+          cueBall.y = validPlacement.to.y;
+          botPlacingBallRef.current = false;
+        }
+
+        // Phase 2: Scan candidate angles (cue stick rotates visibly across real targets)
+        if (elapsed < tScanEnd) {
+          const scanElapsed = Math.max(0, elapsed - totalPlace);
+          const segIdx = Math.max(
+            0,
+            Math.min(
+              scanList.length - 1,
+              Math.floor(scanElapsed / Math.max(1, timings.scanStepMs))
+            )
+          );
+          const segT = easeInOutCubic(
+            (scanElapsed - segIdx * timings.scanStepMs) / Math.max(1, timings.scanStepMs)
+          );
+          const fromAng = segIdx === 0 ? startAngle : scanList[segIdx - 1];
+          const toAng = scanList[segIdx];
+          aimAngleRef.current = lerpAngleShortest(fromAng, toAng, segT);
+          pullBackRef.current = 0;
+          botAnimFrameRef.current = window.requestAnimationFrame(stepChoreography);
+          return;
+        }
+
+        // Phase 3: Rotate onto aim line and do subtle fine-tuning adjustment
+        if (elapsed < tRefineEnd) {
+          const refElapsed = Math.max(0, elapsed - tScanEnd);
+          const refT = Math.max(0, Math.min(1, refElapsed / Math.max(1, totalRefine)));
+          const lastScan = scanList[scanList.length - 1];
+          if (refT < 0.58) {
+            aimAngleRef.current = lerpAngleShortest(
+              lastScan,
+              safeRefineAngle,
+              easeInOutCubic(refT / 0.58)
+            );
+          } else {
+            aimAngleRef.current = lerpAngleShortest(
+              safeRefineAngle,
+              safeShotAngle,
+              easeInOutCubic((refT - 0.58) / 0.42)
+            );
+          }
+          pullBackRef.current = 0;
+          botAnimFrameRef.current = window.requestAnimationFrame(stepChoreography);
+          return;
+        }
+
+        aimAngleRef.current = safeShotAngle;
+
+        // Phase 4: Dial cue tip spin visibly on the cue-ball spin selector
+        if (elapsed < tSpinEnd) {
+          const spinT = easeInOutCubic(Math.max(0, elapsed - tRefineEnd) / Math.max(1, totalSpin));
+          const sx = Number((safeSpinX * spinT).toFixed(2));
+          const sy = Number((safeSpinY * spinT).toFixed(2));
+          if (sx !== lastSpinSetX || sy !== lastSpinSetY) {
+            lastSpinSetX = sx;
+            lastSpinSetY = sy;
+            useGameStore.getState().setSpin(sx, sy);
+          }
+          pullBackRef.current = 0;
+          botAnimFrameRef.current = window.requestAnimationFrame(stepChoreography);
+          return;
+        }
+
+        if (lastSpinSetX !== safeSpinX || lastSpinSetY !== safeSpinY) {
+          lastSpinSetX = safeSpinX;
+          lastSpinSetY = safeSpinY;
+          useGameStore.getState().setSpin(safeSpinX, safeSpinY);
+        }
+
+        // Phase 5: Smoothly pull cue stick back to match shot power
+        if (elapsed < tPullEnd) {
+          const pullT = easeInOutCubic(Math.max(0, elapsed - tSpinEnd) / Math.max(1, totalPull));
+          pullBackRef.current = safeShotPower * pullT;
+          botAnimFrameRef.current = window.requestAnimationFrame(stepChoreography);
+          return;
+        }
+
+        pullBackRef.current = safeShotPower;
+
+        // Phase 6: Brief pre-strike lock then fire shot
+        if (elapsed < tTotalEnd) {
+          botAnimFrameRef.current = window.requestAnimationFrame(stepChoreography);
+          return;
+        }
+
+        botPlacingBallRef.current = false;
+        fireShot(safeShotPower, safeShotAngle, safeSpinX, safeSpinY);
+      };
+
+      botAnimFrameRef.current = window.requestAnimationFrame(stepChoreography);
+    };
 
     if (tournament) {
-      const abortCtrl = new AbortController();
-      const startedAt = Date.now();
-      let cancelled = false;
-
       void computeTournamentBotShotAsync({
         balls: currentBalls,
         gameType: game.poolVariant,
@@ -898,100 +1153,74 @@ export const GameScreen: React.FC = () => {
         botRating: game.activeTournamentBotRating,
         isBreak: game.isBreak,
         pushOutAvailable: game.pushOutAvailable,
+        hasBallInHand,
+        kitchenOnly: game.kitchenOnly,
         signal: abortCtrl.signal,
       }).then((botShotResult) => {
         if (cancelled || abortCtrl.signal.aborted) return;
-        const store = useGameStore.getState();
-        if (botShotResult.calledPocketId !== null) {
-          store.setCalledPocketId(botShotResult.calledPocketId);
-        }
-        if (botShotResult.isPushOut && game.pushOutAvailable && !store.isPushOutShot) {
-          store.togglePushOutShot();
-        }
-        aimAngleRef.current = botShotResult.shot.angle;
-        pullBackRef.current = botShotResult.shot.power * 0.65;
-
-        const elapsed = Date.now() - startedAt;
-        const waitMs = Math.max(120, botShotResult.thinkDelayMs - elapsed);
-        botTimerRef.current = window.setTimeout(() => {
-          if (cancelled || abortCtrl.signal.aborted) return;
-          fireShot(
-            botShotResult.shot.power,
-            botShotResult.shot.angle,
-            botShotResult.shot.spinX,
-            botShotResult.shot.spinY
-          );
-        }, waitMs);
+        startChoreography(botShotResult.plan);
       });
 
       return () => {
         cancelled = true;
         abortCtrl.abort();
+        botPlacingBallRef.current = false;
         if (botTimerRef.current) window.clearTimeout(botTimerRef.current);
+        if (botAnimFrameRef.current) window.cancelAnimationFrame(botAnimFrameRef.current);
       };
     }
 
-    let botShotResult: { shot: { angle: number; power: number; spinX: number; spinY: number }; calledPocketId: number | null; isPushOut?: boolean };
-    let thinkDelayMs = 1000 + Math.random() * 1400;
+    const planPromise = championship
+      ? planChampionshipBotTurnAsync({
+          balls: currentBalls,
+          gameType: championship.gameType,
+          botGroup,
+          aiProfile: mapDifficultyToAIProfile(championshipDifficultyRef.current),
+          isBreak: game.isBreak,
+          pushOutAvailable: game.pushOutAvailable,
+          hasBallInHand,
+          kitchenOnly: game.kitchenOnly,
+          signal: abortCtrl.signal,
+          frameBudgetMs: 5,
+        })
+      : planBotTurnAsync(
+          {
+            balls: currentBalls,
+            gameType: game.poolVariant,
+            botGroup,
+            difficulty: game.botDifficulty,
+            isBreak: game.isBreak,
+            errorScale: stage ? stage.botErrorScale : 1,
+            safetyEnabled: stage ? stage.safetyEnabled : true,
+            snookerEnabled: stage ? stage.snookerEnabled : game.botDifficulty !== 'easy',
+            ruleSet,
+            pushOutAvailable: game.pushOutAvailable,
+          },
+          {
+            hasBallInHand,
+            kitchenOnly: game.kitchenOnly,
+            signal: abortCtrl.signal,
+            frameBudgetMs: 5,
+          }
+        );
 
-    if (championship) {
-      const aiProfile = mapDifficultyToAIProfile(championshipDifficultyRef.current);
-      botShotResult = computeChampionshipBotShot({
-        balls: currentBalls,
-        gameType: championship.gameType,
-        botGroup,
-        aiProfile,
-        isBreak: game.isBreak,
-        pushOutAvailable: game.pushOutAvailable,
-      });
-      thinkDelayMs =
-        aiProfile.thinkTimeMinMs +
-        Math.random() * Math.max(0, aiProfile.thinkTimeMaxMs - aiProfile.thinkTimeMinMs);
-    } else {
-      botShotResult = mode.computeBotShot({
-        balls: currentBalls,
-        botGroup,
-        difficulty: game.botDifficulty,
-        isBreak: game.isBreak,
-        errorScale: stage ? stage.botErrorScale : 1,
-        safetyEnabled: stage
-          ? stage.safetyEnabled
-          : game.botDifficulty === 'hard' || game.botDifficulty === 'pro',
-        snookerEnabled: stage ? stage.snookerEnabled : game.botDifficulty === 'pro',
-        ruleSet,
-        pushOutAvailable: game.pushOutAvailable,
-      });
-    }
-
-    const store = useGameStore.getState();
-    if (botShotResult.calledPocketId !== null) {
-      store.setCalledPocketId(botShotResult.calledPocketId);
-    }
-    if (botShotResult.isPushOut && game.pushOutAvailable && !store.isPushOutShot) {
-      store.togglePushOutShot();
-    }
-
-    aimAngleRef.current = botShotResult.shot.angle;
-    pullBackRef.current = botShotResult.shot.power * 0.65;
-
-    botTimerRef.current = window.setTimeout(() => {
-      fireShot(
-        botShotResult.shot.power,
-        botShotResult.shot.angle,
-        botShotResult.shot.spinX,
-        botShotResult.shot.spinY
-      );
-    }, thinkDelayMs);
+    void planPromise.then((plan) => {
+      if (cancelled || abortCtrl.signal.aborted) return;
+      startChoreography(plan);
+    });
 
     return () => {
+      cancelled = true;
+      abortCtrl.abort();
+      botPlacingBallRef.current = false;
       if (botTimerRef.current) window.clearTimeout(botTimerRef.current);
+      if (botAnimFrameRef.current) window.cancelAnimationFrame(botAnimFrameRef.current);
     };
   }, [
     game.turnPhase,
     game.playerGroups,
     game.botDifficulty,
     game.isBreak,
-    game.foulMessage,
     game.kitchenOnly,
     game.pushOutAvailable,
     game.poolVariant,
@@ -1002,7 +1231,6 @@ export const GameScreen: React.FC = () => {
     stage,
     championship,
     tournament,
-    mode,
     ruleSet,
     paused,
     fireShot,
@@ -1015,11 +1243,13 @@ export const GameScreen: React.FC = () => {
     if (!isBotTurn(game.currentPlayer)) return;
 
     pushOutTimerRef.current = window.setTimeout(() => {
-      const accept = tournament
-        ? tournamentBotDecidePushOutAccept(ballsRef.current, game.activeTournamentBotStyle)
-        : mode.botDecidePushOutAccept?.(ballsRef.current, game.botDifficulty) ?? true;
+      const accept = decideBotPushOutAccept(
+        ballsRef.current,
+        tournament ? 'hard' : game.botDifficulty,
+        tournament ? game.activeTournamentBotStyle : undefined
+      );
       useGameStore.getState().resolvePushOutDecision(accept);
-    }, 950);
+    }, 450);
 
     return () => {
       if (pushOutTimerRef.current) window.clearTimeout(pushOutTimerRef.current);
@@ -1032,7 +1262,6 @@ export const GameScreen: React.FC = () => {
     game.activeTournamentBotStyle,
     tournament,
     isBotTurn,
-    mode,
   ]);
 
   const triggerShotTimeout = useCallback(() => {
@@ -1121,6 +1350,11 @@ export const GameScreen: React.FC = () => {
       lastTickedSecRef.current = null;
       timeoutLockRef.current = false;
 
+      turnStateRef.current.turnPhase = 'aiming';
+      turnStateRef.current.isBreak = false;
+      turnStateRef.current.shotsTaken = nextShots;
+      turnStateRef.current.currentStreak = 0;
+
       store.syncAfterShot({
         currentPlayer: 0,
         playerGroups: store.playerGroups,
@@ -1166,6 +1400,13 @@ export const GameScreen: React.FC = () => {
           lastShownTimerSecRef.current = Math.ceil(store.shotTimeLimitSec);
           lastTickedSecRef.current = null;
           timeoutLockRef.current = false;
+          turnStateRef.current.currentPlayer = nextBreaker;
+          turnStateRef.current.playerGroups = [null, null];
+          turnStateRef.current.isBreak = true;
+          turnStateRef.current.turnPhase = nextBreaker === 1 ? 'bot_thinking' : 'ball_in_hand';
+          turnStateRef.current.kitchenOnly = false;
+          turnStateRef.current.spinX = 0;
+          turnStateRef.current.spinY = 0;
           store.advanceBossRack(
             opponent,
             nextBreaker,
@@ -1221,12 +1462,21 @@ export const GameScreen: React.FC = () => {
     timeoutLockRef.current = false;
 
     const nextBot = isBotTurn(opponent);
+    const nextPhase = nextBot ? 'bot_thinking' : 'ball_in_hand';
+    botHasBallInHandRef.current = nextBot;
+    turnStateRef.current.currentPlayer = opponent;
+    turnStateRef.current.isBreak = false;
+    turnStateRef.current.turnPhase = nextPhase;
+    turnStateRef.current.currentStreak = 0;
+    turnStateRef.current.kitchenOnly = kitchenOnly;
+    turnStateRef.current.spinX = 0;
+    turnStateRef.current.spinY = 0;
     store.setSpin(0, 0);
     store.syncAfterShot({
       currentPlayer: opponent,
       playerGroups: store.playerGroups,
       isBreak: false,
-      turnPhase: nextBot ? 'bot_thinking' : 'ball_in_hand',
+      turnPhase: nextPhase,
       shotsTaken: store.shotsTaken,
       userPocketedCount: store.userPocketedCount,
       currentStreak: 0,
@@ -1251,6 +1501,7 @@ export const GameScreen: React.FC = () => {
   ]);
 
   const finalizeShot = useCallback(() => {
+    if (turnStateRef.current.turnPhase !== 'shooting') return;
     const store = useGameStore.getState();
     const progStore = useProgressionStore.getState();
     const balls = ballsRef.current;
@@ -1299,6 +1550,7 @@ export const GameScreen: React.FC = () => {
       }
 
       if (chRes.finished) {
+        turnStateRef.current.turnPhase = 'match_over';
         completeMatchWithResult({
           winner: chRes.won ? 0 : 1,
           statusMessage: chRes.statusMessage,
@@ -1317,6 +1569,17 @@ export const GameScreen: React.FC = () => {
         });
         return;
       }
+
+      turnStateRef.current.currentPlayer = 0;
+      turnStateRef.current.isBreak = false;
+      turnStateRef.current.turnPhase = 'aiming';
+      turnStateRef.current.shotsTaken = chRes.nextState.shotsTaken;
+      turnStateRef.current.userPocketedCount = nextUserPocketed;
+      turnStateRef.current.currentStreak = nextStreak;
+      turnStateRef.current.maxStreak = nextMaxStreak;
+      turnStateRef.current.kitchenOnly = false;
+      turnStateRef.current.spinX = 0;
+      turnStateRef.current.spinY = 0;
 
       store.setSpin(0, 0);
       store.syncAfterShot({
@@ -1478,6 +1741,13 @@ export const GameScreen: React.FC = () => {
         }
         const nextBreaker = computeNextBreaker(nextScore);
         const oppLabel = stage && stage.winCondition.type === 'match' ? stage.winCondition.botName : store.botName;
+        turnStateRef.current.currentPlayer = nextBreaker;
+        turnStateRef.current.playerGroups = [null, null];
+        turnStateRef.current.isBreak = true;
+        turnStateRef.current.turnPhase = nextBreaker === 1 ? 'bot_thinking' : 'ball_in_hand';
+        turnStateRef.current.kitchenOnly = false;
+        turnStateRef.current.spinX = 0;
+        turnStateRef.current.spinY = 0;
         store.advanceBossRack(
           rackWinner,
           nextBreaker,
@@ -1490,6 +1760,7 @@ export const GameScreen: React.FC = () => {
     }
 
     if (evalRes.rackOver) {
+      turnStateRef.current.turnPhase = 'match_over';
       const winner: 0 | 1 = evalRes.rackWinner === 0 ? 0 : 1;
       completeMatchWithResult({
         winner,
@@ -1511,6 +1782,7 @@ export const GameScreen: React.FC = () => {
     }
 
     const nextBot = isBotTurn(evalRes.nextPlayer);
+    botHasBallInHandRef.current = nextBot && Boolean(evalRes.ballInHand);
     const nextPhase = evalRes.pushOutRespondPending
       ? 'push_out_decision'
       : nextBot
@@ -1518,6 +1790,19 @@ export const GameScreen: React.FC = () => {
       : evalRes.ballInHand
       ? 'ball_in_hand'
       : 'aiming';
+
+    turnStateRef.current.currentPlayer = evalRes.nextPlayer;
+    turnStateRef.current.playerGroups = evalRes.assignedGroups;
+    turnStateRef.current.isBreak = false;
+    turnStateRef.current.turnPhase = nextPhase;
+    turnStateRef.current.shotsTaken = nextShotsTaken;
+    turnStateRef.current.userPocketedCount = nextUserPocketed;
+    turnStateRef.current.currentStreak = nextStreak;
+    turnStateRef.current.maxStreak = nextMaxStreak;
+    turnStateRef.current.kitchenOnly = evalRes.kitchenOnly;
+    turnStateRef.current.spinX = 0;
+    turnStateRef.current.spinY = 0;
+    turnStateRef.current.orderedIndex = evalRes.nextOrderedIndex;
 
     store.setSpin(0, 0);
     store.syncAfterShot({
@@ -1584,7 +1869,7 @@ export const GameScreen: React.FC = () => {
     window.addEventListener('orientationchange', updateSize);
 
     const loop = (now: number) => {
-      const dt = Math.min(0.05, (now - lastTime) / 1000);
+      const dt = Math.max(0, Math.min(0.05, (now - lastTime) / 1000));
       lastTime = now;
 
       const ts = turnStateRef.current;
@@ -1754,8 +2039,14 @@ export const GameScreen: React.FC = () => {
           !isBotTurn(curTs.currentPlayer) &&
           curTs.playKind !== 'practice' &&
           curTs.playKind !== 'challenge' &&
-          (championship
-            ? !curTs.isBreak && championship.gameType === 'eightBall'
+          (curTs.playKind === 'championship' && championship
+            ? requiresChampionshipPocketCall({
+                pocketCallMode: championship.pocketCallMode,
+                gameType: championship.gameType,
+                balls: ballsRef.current,
+                playerGroup: curTs.playerGroups[curTs.currentPlayer],
+                isBreak: curTs.isBreak,
+              })
             : mode.requiresPocketCall(
                 ballsRef.current,
                 curTs.playerGroups[curTs.currentPlayer],
@@ -1767,6 +2058,7 @@ export const GameScreen: React.FC = () => {
         const cueBall = ballsRef.current.find((b) => b.id === 0);
         if (
           needsCallNow &&
+          curTs.playKind !== 'championship' &&
           (curTs.turnPhase === 'aiming' || curTs.turnPhase === 'ball_in_hand') &&
           prog.settings.autoCallPocket &&
           !manualPocketCallRef.current &&
@@ -1788,7 +2080,7 @@ export const GameScreen: React.FC = () => {
         const canAimPhase = curTs.turnPhase === 'aiming' || curTs.turnPhase === 'ball_in_hand';
         const showCueAndGuide =
           canAimPhase ||
-          curTs.turnPhase === 'bot_thinking' ||
+          (curTs.turnPhase === 'bot_thinking' && !botPlacingBallRef.current) ||
           strikeAnimRef.current > 0.05;
 
         const isStartBreakKitchen =
@@ -1806,23 +2098,28 @@ export const GameScreen: React.FC = () => {
           showPocketCallRings:
             needsCallNow &&
             (canAimPhase || curTs.turnPhase === 'shooting'),
-          calledPocketId: manualPocketCallRef.current
-            ? useGameStore.getState().calledPocketId
-            : null,
+          calledPocketId:
+            curTs.playKind === 'championship'
+              ? useGameStore.getState().calledPocketId
+              : manualPocketCallRef.current
+              ? useGameStore.getState().calledPocketId
+              : null,
           firstContactOnly: Boolean(stage?.firstContactGuideOnly),
           showCushionBounce,
           hideCueBallPathGuide: Boolean(tournament?.twist.hideCueBallPathGuide),
           isAiming: canAimPhase,
           showCueAndGuide,
-          aimAngle: aimAngleRef.current,
-          pullBackPower: pullBackRef.current,
-          strikeAnimOffset: strikeAnimRef.current,
-          spinX: curTs.spinX,
-          spinY: curTs.spinY,
+          aimAngle: Number.isFinite(aimAngleRef.current) ? aimAngleRef.current : 0,
+          pullBackPower: Number.isFinite(pullBackRef.current) ? pullBackRef.current : 0,
+          strikeAnimOffset: Number.isFinite(strikeAnimRef.current) ? strikeAnimRef.current : 0,
+          spinX: Number.isFinite(curTs.spinX) ? curTs.spinX : 0,
+          spinY: Number.isFinite(curTs.spinY) ? curTs.spinY : 0,
           maxGuideDistance,
           deflectionLength,
           isBreak: curTs.isBreak,
-          ballInHand: curTs.turnPhase === 'ball_in_hand' && pullBackRef.current < 0.03,
+          ballInHand:
+            (curTs.turnPhase === 'ball_in_hand' && pullBackRef.current < 0.03) ||
+            botPlacingBallRef.current,
           kitchenOnly: isStartBreakKitchen,
           ballInHandValid: ballInHandValidRef.current,
           renderQuality: prog.settings.renderQuality,
@@ -2004,6 +2301,26 @@ export const GameScreen: React.FC = () => {
   );
 
   const renderCenterAction = () => {
+    if (
+      needsPocketCall &&
+      game.calledPocketId === null &&
+      (game.turnPhase === 'aiming' || game.turnPhase === 'ball_in_hand') &&
+      !paused
+    ) {
+      return (
+        <div
+          className={`px-2.5 py-1 rounded-full border text-[11px] font-bold inline-flex items-center gap-1.5 whitespace-nowrap transition-transform ${
+            tapPromptPulse
+              ? 'bg-[#F05A1A] border-[#F05A1A] text-white scale-105 shadow-md'
+              : 'bg-[#FFF1EA] border-[#F05A1A]/45 text-[#F05A1A]'
+          }`}
+        >
+          <Target className="w-3.5 h-3.5 shrink-0" strokeWidth={2.2} />
+          <span>Tap pocket</span>
+        </div>
+      );
+    }
+
     if (game.turnPhase === 'ball_in_hand' && !paused && game.playKind !== 'practice') {
       return (
         <div className="px-2 py-0.5 h-large:px-2.5 h-large:py-1 rounded-full bg-[#FFF1EA] border border-[#F05A1A]/35 text-[10px] h-large:text-[11px] font-semibold text-[#F05A1A] inline-flex items-center gap-1 h-large:gap-1.5 whitespace-nowrap max-w-[170px] h-large:max-w-[280px]">
@@ -2160,7 +2477,7 @@ export const GameScreen: React.FC = () => {
         game.activeTournamentRoundIndex
       )} vs ${game.playerNames[1]}`
     : championship
-    ? `${championship.name} · ${championship.tableSkin.name}`
+    ? `${championship.name} · ${championship.tableSkin.name} · ${championship.pocketCallLabel}`
     : liveEvent
     ? `${liveEvent.title} · ${liveEvent.cadenceLabel}`
     : activeClub
@@ -2242,7 +2559,7 @@ export const GameScreen: React.FC = () => {
         {game.playerNames[1]}
       </span>
       <PlayerAvatarTimer
-        label={game.playKind === 'local_2p' ? 'P2' : 'AI'}
+        label={game.playKind === 'local_2p' ? 'P2' : getPlayerInitials(game.playerNames[1])}
         isActive={p2Active}
         showTimer={
           showShotClock &&
@@ -2329,6 +2646,29 @@ export const GameScreen: React.FC = () => {
         {!isPortrait && !leftHanded && powerColumn}
 
         <div ref={containerRef} className="z-0 relative flex-1 h-full min-w-0 overflow-hidden">
+          {needsPocketCall &&
+            game.calledPocketId === null &&
+            (game.turnPhase === 'aiming' || game.turnPhase === 'ball_in_hand') &&
+            !paused && (
+              <div
+                aria-live="polite"
+                className={`pointer-events-none absolute top-2 left-1/2 -translate-x-1/2 z-20 px-3.5 py-1.5 rounded-full border shadow-lg inline-flex items-center gap-2 transition-transform duration-150 ${
+                  tapPromptPulse
+                    ? 'scale-110 bg-[#F05A1A] border-amber-200 text-white'
+                    : 'bg-[#111111]/90 border-amber-300/75 text-white'
+                }`}
+              >
+                <Target
+                  className={`w-3.5 h-3.5 shrink-0 ${
+                    tapPromptPulse ? 'text-white' : 'text-amber-300'
+                  }`}
+                  strokeWidth={2.4}
+                />
+                <span className="text-[12px] font-extrabold tracking-wide uppercase whitespace-nowrap">
+                  Tap pocket
+                </span>
+              </div>
+            )}
           <canvas
             ref={canvasRef}
             onPointerDown={(e) => {
@@ -2339,27 +2679,41 @@ export const GameScreen: React.FC = () => {
               }
               const pt = clientToTable(e.clientX, e.clientY);
               const cue = ballsRef.current.find((b) => b.id === 0);
+              const distToCue =
+                cue && !cue.pocketed ? Math.hypot(pt.x - cue.x, pt.y - cue.y) : Infinity;
+
+              if (needsPocketCall) {
+                let nearestPocket: (typeof POCKETS)[number] | null = null;
+                let nearestPocketDist = Infinity;
+                for (const p of POCKETS) {
+                  const d = Math.hypot(pt.x - p.x, pt.y - p.y);
+                  if (d <= p.visualRadius + 24 && d < nearestPocketDist) {
+                    nearestPocket = p;
+                    nearestPocketDist = d;
+                  }
+                }
+                if (
+                  nearestPocket &&
+                  (game.turnPhase !== 'ball_in_hand' || nearestPocketDist <= distToCue)
+                ) {
+                  manualPocketCallRef.current = true;
+                  game.setCalledPocketId(nearestPocket.id);
+                  soundEngine.playUiTap();
+                  triggerHaptic('light', prog.settings.hapticsEnabled);
+                  return;
+                }
+              }
+
               const grabbedCue =
                 game.turnPhase === 'ball_in_hand' &&
                 cue &&
                 !cue.pocketed &&
-                Math.hypot(pt.x - cue.x, pt.y - cue.y) <= BALL_RADIUS * 3.0;
+                distToCue <= BALL_RADIUS * 3.0;
 
               if (grabbedCue && cue) {
                 pointerDragModeRef.current = 'move_cue';
                 cueGrabOffsetRef.current = { x: cue.x - pt.x, y: cue.y - pt.y };
               } else {
-                if (needsPocketCall) {
-                  const tappedPocket = POCKETS.find(
-                    (p) => Math.hypot(pt.x - p.x, pt.y - p.y) <= p.visualRadius + 18
-                  );
-                  if (tappedPocket) {
-                    manualPocketCallRef.current = true;
-                    game.setCalledPocketId(tappedPocket.id);
-                    soundEngine.playUiTap();
-                    return;
-                  }
-                }
                 pointerDragModeRef.current = 'aim';
               }
 

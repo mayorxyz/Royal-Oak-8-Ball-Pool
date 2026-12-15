@@ -1,4 +1,4 @@
-import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import React, { useCallback, useMemo, useState } from 'react';
 import {
   Award,
   ChevronLeft,
@@ -11,12 +11,17 @@ import { soundEngine } from '../audio/soundEngine';
 import { getTableSkin } from '../data/skins';
 import {
   getEffectiveEventBotName,
-  getEffectiveEventTier,
   getLiveEvents,
 } from '../modes/events';
 import { useGameStore } from '../store/useGameStore';
 import { useProgressionStore } from '../store/useProgressionStore';
-import { Chip, NavRail, Stepper, useSwipeGuard } from './components';
+import {
+  Chip,
+  CoverflowCarousel,
+  NavRail,
+  Stepper,
+  type CoverflowCardSize,
+} from './components';
 
 const ROUND_LABELS = ['Round of 16', 'Quarterfinal', 'Semifinal', 'Final'];
 
@@ -52,58 +57,12 @@ const EventArt: React.FC<{ felt: string; nine: boolean; cup: boolean }> = ({ fel
 export const EventsScreen: React.FC = () => {
   const { navigate, startEventMatch } = useGameStore();
   const prog = useProgressionStore();
-  const swipeGuard = useSwipeGuard();
 
   const events = useMemo(() => getLiveEvents(), []);
-  const scrollerRef = useRef<HTMLDivElement>(null);
-  const cardRefs = useRef<Array<HTMLDivElement | null>>([]);
-
   const [selectedIdx, setSelectedIdx] = useState<number>(0);
-  const [cardOffsets, setCardOffsets] = useState<number[]>([]);
-  const [scrollerWidth, setScrollerWidth] = useState<number>(640);
-  const [cardBox, setCardBox] = useState<{ width: number; height: number }>({
-    width: 340,
-    height: 300,
-  });
 
-  const sidePadding = Math.max(12, Math.round(scrollerWidth / 2 - cardBox.width / 2));
-
-  const update3DTransforms = useCallback(() => {
-    const scroller = scrollerRef.current;
-    if (!scroller) return;
-
-    const scrollerCenter = scroller.scrollLeft + scroller.clientWidth / 2;
-
-    let closestIdx = 0;
-    let minAbsDist = Infinity;
-
-    const offsets = cardRefs.current.map((cardEl, idx) => {
-      if (!cardEl) return 0;
-      const cardCenter = cardEl.offsetLeft + cardEl.offsetWidth / 2;
-      const step = Math.max(cardEl.offsetWidth + 12, 1);
-      const normalized = (cardCenter - scrollerCenter) / step;
-
-      const absDist = Math.abs(normalized);
-      if (absDist < minAbsDist) {
-        minAbsDist = absDist;
-        closestIdx = idx;
-      }
-      return normalized;
-    });
-
-    setCardOffsets(offsets);
-    setSelectedIdx(closestIdx);
-  }, []);
-
-  useEffect(() => {
-    const scroller = scrollerRef.current;
-    if (!scroller) return;
-
-    const measure = () => {
-      const rect = scroller.getBoundingClientRect();
-      if (rect.width <= 0 || rect.height <= 0) return;
-
-      setScrollerWidth(rect.width);
+  const measureEventCard = useCallback(
+    (rect: { width: number; height: number }): CoverflowCardSize => {
       const isPortrait = rect.height > rect.width * 1.02;
       let width: number;
       let height: number;
@@ -113,38 +72,17 @@ export const EventsScreen: React.FC = () => {
         height = Math.min(rect.height * 0.94, 460);
       } else {
         height = Math.min(rect.height * 0.96, 340);
-        width = Math.min(rect.width - 36, Math.max(rect.width * 0.7, 300), 540);
+        width = Math.min(rect.width - 36, Math.max(rect.width * 0.64, 300), 500);
       }
 
-      setCardBox({
+      return {
         width: Math.max(180, Math.round(width)),
         height: Math.max(150, Math.round(height)),
-      });
-      window.requestAnimationFrame(update3DTransforms);
-    };
-
-    const observer = new ResizeObserver(measure);
-    observer.observe(scroller);
-    measure();
-    window.addEventListener('resize', measure);
-    return () => {
-      observer.disconnect();
-      window.removeEventListener('resize', measure);
-    };
-  }, [update3DTransforms]);
-
-  const scrollToIndex = (index: number) => {
-    const clamped = Math.max(0, Math.min(events.length - 1, index));
-    const scroller = scrollerRef.current;
-    const cardEl = cardRefs.current[clamped];
-    if (scroller && cardEl) {
-      scroller.scrollTo({
-        left: cardEl.offsetLeft + cardEl.offsetWidth / 2 - scroller.clientWidth / 2,
-        behavior: 'smooth',
-      });
-    }
-    setSelectedIdx(clamped);
-  };
+        vertical: isPortrait,
+      };
+    },
+    []
+  );
 
   return (
     <div className="h-dvh w-dvw bg-[#ECECEF] flex portrait:flex-col-reverse landscape:flex-row safe-area-landscape gap-2 overflow-hidden">
@@ -196,58 +134,31 @@ export const EventsScreen: React.FC = () => {
           </div>
         </header>
 
-        {/* Center 3D Horizontal Event Stage */}
-        <div
-          className="relative flex-1 min-h-0 w-full flex items-center overflow-hidden"
-          style={{ perspective: '1100px' }}
-        >
-          <div
-            ref={scrollerRef}
-            onScroll={update3DTransforms}
-            {...swipeGuard}
-            style={{
-              transformStyle: 'preserve-3d',
-              paddingInline: `${sidePadding}px`,
-            }}
-            className="relative w-full h-full flex items-center gap-3 sm:gap-4 overflow-x-auto overflow-y-hidden snap-x snap-mandatory no-scrollbar py-1"
-          >
-            {events.map((ev, idx) => {
+        {/* Center 3D Vinyl-Crate Event Stage */}
+        <div className="relative flex-1 min-h-0 w-full">
+          <CoverflowCarousel
+            items={events}
+            getKey={(ev) => ev.id}
+            measureCard={measureEventCard}
+            onIndexChange={setSelectedIdx}
+            onStepInteraction={() => soundEngine.playUiTap()}
+            ariaLabel="Live events carousel"
+            renderItem={(ev, _idx, { isSelected, centerCard }) => {
               const rec = prog.getEventProgress(ev.id);
-              const tier = getEffectiveEventTier(ev, rec.bracketRound);
               const opp = getEffectiveEventBotName(ev, rec.bracketRound);
               const table = getTableSkin(ev.tableSkinId);
               const claimable = ev.milestones.filter(
                 (m) => rec.points >= m.pointsRequired && !rec.claimedMilestoneIds.includes(m.id)
               ).length;
 
-              const offset = cardOffsets[idx] ?? idx;
-              const absOffset = Math.min(Math.abs(offset), 2.5);
-              const isSelected = idx === selectedIdx && absOffset < 0.45;
-
-              const scale = Math.max(0.84, 1 - absOffset * 0.12);
-              const rotateY = Math.max(-20, Math.min(20, -offset * 14));
-              const translateZ = -absOffset * 80;
-              const opacity = Math.max(0.68, 1 - absOffset * 0.18);
-
               return (
                 <div
-                  key={ev.id}
-                  ref={(el) => {
-                    cardRefs.current[idx] = el;
-                  }}
                   onClick={() => {
                     if (isSelected) return;
                     soundEngine.playUiTap();
-                    scrollToIndex(idx);
+                    centerCard();
                   }}
-                  style={{
-                    width: `${cardBox.width}px`,
-                    height: `${cardBox.height}px`,
-                    transform: `perspective(1100px) translate3d(0, 0, ${translateZ}px) rotateY(${rotateY}deg) scale(${scale})`,
-                    opacity,
-                    zIndex: Math.round(20 - absOffset * 5),
-                  }}
-                  className={`shrink-0 snap-center rounded-[22px] p-2 flex portrait:flex-col gap-2 sm:gap-3 transition-[box-shadow,border-color] duration-200 will-change-transform cursor-pointer border-2 overflow-hidden text-white ${
+                  className={`w-full h-full rounded-[22px] p-2 flex portrait:flex-col gap-2 sm:gap-3 transition-[box-shadow,border-color] duration-200 cursor-pointer border-2 overflow-hidden text-white ${
                     isSelected
                       ? 'bg-[#121318] border-[#F05A1A] ring-2 ring-[#F05A1A]/35 shadow-lg'
                       : 'bg-[#1A1C23] border-white/10 shadow-sm'
@@ -312,8 +223,7 @@ export const EventsScreen: React.FC = () => {
                     <div className="flex items-center justify-between gap-2 pt-1.5 border-t border-white/10">
                       <div className="min-w-0 text-[12px]">
                         <div className="text-white/85 truncate">
-                          vs <strong className="text-white">{opp}</strong>{' '}
-                          <span className="capitalize">({tier})</span>
+                          vs <strong className="text-white">{opp}</strong>
                         </div>
                         <div className="flex items-center gap-1 text-white/70 min-w-0">
                           <Award
@@ -331,7 +241,7 @@ export const EventsScreen: React.FC = () => {
                         onClick={(e) => {
                           e.stopPropagation();
                           soundEngine.playUiTap();
-                          if (!isSelected) scrollToIndex(idx);
+                          if (!isSelected) centerCard();
                           else startEventMatch(ev.id);
                         }}
                         className="press-feedback shrink-0 min-h-[44px] px-4 rounded-[12px] bg-[#F05A1A] hover:bg-[#E14F12] text-white font-bold text-[13px] inline-flex items-center gap-1.5 cursor-pointer transition-colors"
@@ -343,8 +253,8 @@ export const EventsScreen: React.FC = () => {
                   </div>
                 </div>
               );
-            })}
-          </div>
+            }}
+          />
         </div>
 
         {/* Active Card Position Indicator */}

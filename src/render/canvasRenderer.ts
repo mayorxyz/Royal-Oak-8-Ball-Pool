@@ -102,22 +102,53 @@ export function renderPoolTable(
 
   // 2. Pocket calling highlights (when call-pocket rules apply)
   if (state.showPocketCallRings) {
+    const hasSelection =
+      state.calledPocketId !== null && state.calledPocketId !== undefined;
+    const pulse =
+      typeof performance !== 'undefined'
+        ? 0.5 + 0.5 * Math.sin(performance.now() * 0.007)
+        : 0.7;
+
     for (const p of POCKETS) {
       const isCalled = state.calledPocketId === p.id;
       ctx.save();
-      ctx.beginPath();
-      ctx.arc(p.x, p.y, p.visualRadius + (isCalled ? 8 : 5), 0, Math.PI * 2);
-      if (isCalled) {
-        ctx.fillStyle = 'rgba(240, 90, 26, 0.24)';
+      if (!hasSelection) {
+        // Highlight all 6 pockets clearly so player sees where to tap
+        ctx.beginPath();
+        ctx.arc(p.x, p.y, p.visualRadius + 7 + pulse * 2.2, 0, Math.PI * 2);
+        ctx.strokeStyle = `rgba(255, 209, 102, ${0.42 + pulse * 0.34})`;
+        ctx.lineWidth = 2.4;
+        ctx.stroke();
+
+        ctx.beginPath();
+        ctx.arc(p.x, p.y, p.visualRadius + 4.5, 0, Math.PI * 2);
+        ctx.fillStyle = `rgba(255, 209, 102, ${0.15 + pulse * 0.12})`;
+        ctx.fill();
+        ctx.strokeStyle = 'rgba(255, 255, 255, 0.92)';
+        ctx.lineWidth = 2.1;
+        ctx.stroke();
+      } else if (isCalled) {
+        ctx.beginPath();
+        ctx.arc(p.x, p.y, p.visualRadius + 8, 0, Math.PI * 2);
+        ctx.fillStyle = 'rgba(240, 90, 26, 0.34)';
         ctx.fill();
         ctx.strokeStyle = '#F05A1A';
-        ctx.lineWidth = 3.2;
+        ctx.lineWidth = 3.4;
+        ctx.stroke();
+
+        ctx.beginPath();
+        ctx.arc(p.x, p.y, p.visualRadius + 3.5, 0, Math.PI * 2);
+        ctx.strokeStyle = 'rgba(255, 255, 255, 0.88)';
+        ctx.lineWidth = 1.5;
+        ctx.stroke();
       } else {
-        ctx.strokeStyle = 'rgba(255, 255, 255, 0.28)';
+        ctx.beginPath();
+        ctx.arc(p.x, p.y, p.visualRadius + 5, 0, Math.PI * 2);
+        ctx.strokeStyle = 'rgba(255, 255, 255, 0.4)';
         ctx.lineWidth = 1.6;
         ctx.setLineDash([4, 4]);
+        ctx.stroke();
       }
-      ctx.stroke();
       ctx.restore();
     }
   }

@@ -12,19 +12,13 @@ import {
 import { getLowestNineBall } from './bot';
 
 export function requiresNineBallPocketCall(
-  balls: Ball[],
+  _balls: Ball[],
   _playerGroup: PlayerGroup,
-  isBreak: boolean,
-  ruleSet: RuleSet,
-  winCondition?: StageWinCondition
+  _isBreak: boolean,
+  _ruleSet: RuleSet,
+  _winCondition?: StageWinCondition
 ): boolean {
-  if (isBreak) return false;
-  if (winCondition && winCondition.type !== 'match') return false;
-  if (ruleSet.callEveryShot) return true;
-  if (ruleSet.callNine) {
-    const lowest = getLowestNineBall(balls);
-    return lowest?.id === 9;
-  }
+  // Standard 9-Ball rules: contact lowest ball legally and any potted ball wins/continues
   return false;
 }
 
@@ -624,29 +618,6 @@ export function evaluateNineBallTurn(ctx: TurnContext): TurnOutcome {
 
   // Check legal 9-ball pot (break, combo, or direct)
   if (ninePocketed) {
-    const ninePocket = telemetry.pocketedBallPockets[9];
-    const mustCallNine = !isBreak && Boolean(ruleSet.callNine || ruleSet.callEveryShot);
-    if (mustCallNine && (calledPocketId === null || ninePocket !== calledPocketId)) {
-      respotBall(balls, 9);
-      return {
-        foul: false,
-        foulReason: null,
-        ballInHand: false,
-        kitchenOnly: false,
-        nextPlayer: opponent,
-        continueTurn: false,
-        assignedGroups: groups,
-        consecutiveFouls: nextConsec,
-        rackOver: false,
-        rackWinner: null,
-        winReason: null,
-        statusMessage: 'Uncalled 9-ball respotted · Turn passes',
-        nextOrderedIndex: orderedIndex,
-        bankDoneAfterShot,
-        comboDoneAfterShot,
-      };
-    }
-
     return {
       foul: false,
       foulReason: null,
@@ -670,35 +641,9 @@ export function evaluateNineBallTurn(ctx: TurnContext): TurnOutcome {
     };
   }
 
-  // Non-9 balls pocketed legally
+  // Non-9 balls pocketed legally — shooter ALWAYS continues in 9-Ball
   const potted = telemetry.pocketedBallIds.filter((id) => id !== 9);
   if (potted.length > 0) {
-    if (!isBreak && ruleSet.callEveryShot) {
-      const calledHit = potted.some(
-        (id) => calledPocketId !== null && telemetry.pocketedBallPockets[id] === calledPocketId
-      );
-      if (!calledHit) {
-        return {
-          foul: false,
-          foulReason: null,
-          ballInHand: false,
-          kitchenOnly: false,
-          nextPlayer: opponent,
-          continueTurn: false,
-          assignedGroups: groups,
-          consecutiveFouls: nextConsec,
-          rackOver: false,
-          rackWinner: null,
-          winReason: null,
-          statusMessage: 'Slop pot · Turn passes',
-          nextOrderedIndex: orderedIndex,
-          bankDoneAfterShot,
-          comboDoneAfterShot,
-          offerPushOut: isBreak && Boolean(ruleSet.pushOutAfterBreak),
-        };
-      }
-    }
-
     const nextLowest = getLowestNineBall(balls);
     return {
       foul: false,

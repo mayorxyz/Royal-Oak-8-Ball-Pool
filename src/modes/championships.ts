@@ -1,12 +1,10 @@
 import {
-  chooseBotCuePlacement,
-  findBankShotCandidates,
-  findComboCandidates,
-  findDirectPotCandidates,
-  findSafetyCandidate,
-  isSegmentClear,
-} from '../core/aiming';
-import { BALL_RADIUS } from '../core/constants';
+  getEightBallGroup,
+  planBotTurn,
+  planBotTurnAsync,
+  solveBotCuePlacement,
+  type BotTurnPlan,
+} from '../ai/botEngine';
 import type { Ball, ShotInput } from '../core/types';
 import {
   CHAMPIONSHIP_EXCLUSIVE_TABLES,
@@ -15,12 +13,10 @@ import {
 import type { BotTier } from '../economy/config';
 import { matchReward } from '../economy/formulas';
 import {
-  getEightBallGroup,
-  getEightBallLegalTargets,
-  rateShot as rateEightBall,
-} from './eightBall/bot';
-import { getLowestNineBall, rateShot as rateNineBall } from './nineBall/bot';
-import { type ChampionshipGameType, MODES_CONFIG } from './modesConfig';
+  type ChampionshipGameType,
+  type ChampionshipPocketCallMode,
+  MODES_CONFIG,
+} from './modesConfig';
 import type { PlayerGroup } from './types';
 
 export interface ChampionshipDef {
@@ -30,6 +26,8 @@ export interface ChampionshipDef {
   tableSkinId: string;
   tableSkin: WorldTableSkin;
   gameType: ChampionshipGameType;
+  pocketCallMode: ChampionshipPocketCallMode;
+  pocketCallLabel: string;
   starsToUnlockNext: number;
   baseDifficulty: number;
   shotTimeSec: number;
@@ -73,6 +71,50 @@ export function getSortedChampionshipTables(): WorldTableSkin[] {
   return [...CHAMPIONSHIP_EXCLUSIVE_TABLES];
 }
 
+export function getChampionshipPocketCallMode(
+  index1Based: number
+): ChampionshipPocketCallMode {
+  const cfg = MODES_CONFIG.championships.pocketCall;
+  if (index1Based >= cfg.everyShotStartIndex) return 'every_shot';
+  if (index1Based >= cfg.lastBallStartIndex) return 'last_ball';
+  return 'none';
+}
+
+export function getChampionshipPocketCallLabel(
+  mode: ChampionshipPocketCallMode,
+  gameType: ChampionshipGameType
+): string {
+  if (mode === 'every_shot') return 'Call All';
+  if (mode === 'last_ball') return gameType === 'nineBall' ? 'Call 9-Ball' : 'Call 8-Ball';
+  return 'Free Pots';
+}
+
+export function requiresChampionshipPocketCall(params: {
+  pocketCallMode: ChampionshipPocketCallMode;
+  gameType: ChampionshipGameType;
+  balls: Ball[];
+  playerGroup: PlayerGroup;
+  isBreak: boolean;
+}): boolean {
+  const { pocketCallMode, gameType, balls, playerGroup, isBreak } = params;
+  if (isBreak || pocketCallMode === 'none') return false;
+  if (pocketCallMode === 'every_shot') return true;
+
+  const activeObj = balls.filter((b) => b.id !== 0 && !b.pocketed && !b.sinking);
+  if (gameType === 'nineBall') {
+    const lowest = activeObj.reduce<number | null>(
+      (min, b) => (min === null || b.id < min ? b.id : min),
+      null
+    );
+    return lowest === 9;
+  }
+
+  if (playerGroup === 'solid' || playerGroup === 'stripe') {
+    return !activeObj.some((b) => getEightBallGroup(b.id) === playerGroup);
+  }
+  return false;
+}
+
 export function getChampionships(): ChampionshipDef[] {
   const cfg = MODES_CONFIG.championships;
   const tables = getSortedChampionshipTables();
@@ -91,6 +133,8 @@ export function getChampionships(): ChampionshipDef[] {
       cfg.gameTypeOverrides[tableSkin.id] ??
       cfg.gameTypeOverrides[String(index)] ??
       cfg.defaultGameType;
+    const pocketCallMode = getChampionshipPocketCallMode(index);
+    const pocketCallLabel = getChampionshipPocketCallLabel(pocketCallMode, gameType);
 
     const guideMultiplier = Math.max(
       cfg.guideScale.min,
@@ -104,6 +148,8 @@ export function getChampionships(): ChampionshipDef[] {
       tableSkinId: tableSkin.id,
       tableSkin,
       gameType,
+      pocketCallMode,
+      pocketCallLabel,
       starsToUnlockNext: starsToUnlockNext(index),
       baseDifficulty: computeChampionshipDifficulty(index, 0),
       shotTimeSec: cfg.shotTimeSec,
@@ -291,6 +337,96 @@ export function computeChampionshipCoins(params: {
   };
 }
 
+export function planChampionshipBotTurn(params: {
+  balls: Ball[];
+  gameType: ChampionshipGameType;
+  botGroup: PlayerGroup;
+  aiProfile: ChampionshipAIProfile;
+  isBreak: boolean;
+  pushOutAvailable?: boolean;
+  hasBallInHand?: boolean;
+  kitchenOnly?: boolean;
+}): BotTurnPlan {
+  const {
+    balls,
+    gameType,
+    botGroup,
+    aiProfile,
+    isBreak,
+    pushOutAvailable = false,
+    hasBallInHand = false,
+    kitchenOnly = false,
+  } = params;
+  const d = aiProfile.difficulty;
+
+  return planBotTurn(
+    {
+      balls,
+      gameType,
+      botGroup,
+      difficulty: aiProfile.economyTier,
+      isBreak,
+      pushOutAvailable,
+      aimErrorRadOverride: aiProfile.aimErrorRad,
+      powerJitterOverride: aiProfile.powerError,
+      shortlistOverride: 4 + Math.round(d * 6),
+      spinYChoicesOverride: d >= 0.3 ? [0, 0.7, -0.62, -0.18] : [0, 0.45, -0.35],
+      spinXChoicesOverride: d >= 0.45 ? [0, -0.45, 0.45] : [0],
+      powerBoostsOverride: d >= 0.55 ? [0.95, 1.04, 1.18] : [1.0, 1.12],
+      safetyCutoffOverride: 30,
+      snookerEnabled: d >= 0.35,
+    },
+    { hasBallInHand, kitchenOnly }
+  );
+}
+
+export function planChampionshipBotTurnAsync(params: {
+  balls: Ball[];
+  gameType: ChampionshipGameType;
+  botGroup: PlayerGroup;
+  aiProfile: ChampionshipAIProfile;
+  isBreak: boolean;
+  pushOutAvailable?: boolean;
+  hasBallInHand?: boolean;
+  kitchenOnly?: boolean;
+  signal?: AbortSignal;
+  frameBudgetMs?: number;
+}): Promise<BotTurnPlan> {
+  const {
+    balls,
+    gameType,
+    botGroup,
+    aiProfile,
+    isBreak,
+    pushOutAvailable = false,
+    hasBallInHand = false,
+    kitchenOnly = false,
+    signal,
+    frameBudgetMs = 5,
+  } = params;
+  const d = aiProfile.difficulty;
+
+  return planBotTurnAsync(
+    {
+      balls,
+      gameType,
+      botGroup,
+      difficulty: aiProfile.economyTier,
+      isBreak,
+      pushOutAvailable,
+      aimErrorRadOverride: aiProfile.aimErrorRad,
+      powerJitterOverride: aiProfile.powerError,
+      shortlistOverride: 4 + Math.round(d * 6),
+      spinYChoicesOverride: d >= 0.3 ? [0, 0.7, -0.62, -0.18] : [0, 0.45, -0.35],
+      spinXChoicesOverride: d >= 0.45 ? [0, -0.45, 0.45] : [0],
+      powerBoostsOverride: d >= 0.55 ? [0.95, 1.04, 1.18] : [1.0, 1.12],
+      safetyCutoffOverride: 30,
+      snookerEnabled: d >= 0.35,
+    },
+    { hasBallInHand, kitchenOnly, signal, frameBudgetMs }
+  );
+}
+
 export function computeChampionshipBotShot(params: {
   balls: Ball[];
   gameType: ChampionshipGameType;
@@ -300,154 +436,11 @@ export function computeChampionshipBotShot(params: {
   pushOutAvailable?: boolean;
   rng?: () => number;
 }): { shot: ShotInput; calledPocketId: number | null; isPushOut?: boolean } {
-  const {
-    balls,
-    gameType,
-    botGroup,
-    aiProfile,
-    isBreak,
-    pushOutAvailable = false,
-    rng = Math.random,
-  } = params;
-  const d = aiProfile.difficulty;
-  // Bell-curve miss: mostly tiny, occasionally bigger
-  const noise = () => Math.sqrt(-2 * Math.log(1 - rng())) * Math.cos(2 * Math.PI * rng());
-
-  const cue = balls.find((b) => b.id === 0);
-  if (!cue || cue.pocketed) {
-    return { shot: { angle: 0, power: 0.72, spinX: 0, spinY: 0 }, calledPocketId: 2 };
-  }
-
-  const legalTargets =
-    gameType === 'nineBall'
-      ? (() => {
-          const low = getLowestNineBall(balls);
-          return low ? [low] : [];
-        })()
-      : getEightBallLegalTargets(balls, botGroup);
-
-  if (legalTargets.length === 0) {
-    return { shot: { angle: 0, power: 0.5, spinX: 0, spinY: 0 }, calledPocketId: null };
-  }
-
-  if (isBreak) {
-    const target = gameType === 'nineBall' ? legalTargets[0] : balls.find((b) => !b.pocketed && b.id !== 0);
-    const baseAngle = target ? Math.atan2(target.y - cue.y, target.x - cue.x) : 0;
-    return {
-      shot: {
-        angle: baseAngle + noise() * aiProfile.aimErrorRad,
-        power: lerp(0.85, 0.97, d),
-        spinX: 0,
-        spinY: -0.1 * aiProfile.spinUse,
-      },
-      calledPocketId: null,
-    };
-  }
-
-  const direct = findDirectPotCandidates(cue, legalTargets, balls, {
-    avoidScratch: true,
-    highAccuracy: true,
-  });
-
-  const nineBall =
-    gameType === 'nineBall'
-      ? balls.find((b) => b.id === 9 && !b.pocketed && !b.sinking)
-      : undefined;
-  const combos =
-    nineBall && nineBall.id !== legalTargets[0].id
-      ? findComboCandidates(cue, legalTargets, [nineBall], balls)
-      : [];
-
-  const candidates = [...direct, ...combos];
-  const bestDirectScore = direct[0]?.score ?? -999;
-
-  if (
-    gameType === 'nineBall' &&
-    pushOutAvailable &&
-    bestDirectScore < 10 &&
-    combos.length === 0 &&
-    rng() < aiProfile.safetyPlayChance
-  ) {
-    return {
-      shot: { angle: Math.atan2(250 - cue.y, 550 - cue.x), power: 0.3, spinX: 0, spinY: 0 },
-      calledPocketId: null,
-      isPushOut: true,
-    };
-  }
-
-  const safety =
-    bestDirectScore < 34 && rng() < aiProfile.safetyPlayChance
-      ? findSafetyCandidate(cue, legalTargets, balls, d >= 0.5)
-      : null;
-
-  if (candidates.length === 0 || bestDirectScore < 22) {
-    candidates.push(...findBankShotCandidates(cue, legalTargets, balls));
-  }
-
-  if (candidates.length === 0) {
-    for (const target of legalTargets) {
-      const dx = target.x - cue.x;
-      const dy = target.y - cue.y;
-      const clear = isSegmentClear(
-        cue.x,
-        cue.y,
-        target.x,
-        target.y,
-        balls,
-        [0, target.id],
-        BALL_RADIUS * 1.75
-      );
-      candidates.push({
-        targetId: target.id,
-        pocketId: null,
-        angle: Math.atan2(dy, dx),
-        power: 0.4,
-        spinX: 0,
-        spinY: 0,
-        score: (clear ? 10 : -50) - Math.hypot(dx, dy) * 0.02,
-        alignment: 1,
-        kind: 'safety',
-      });
-    }
-  }
-
-  candidates.sort((a, b) => b.score - a.score);
-
-  // Test the best ideas on a copy of the table; later championships test more
-  const shortlist = candidates.slice(0, 3 + Math.round(d * 4));
-  if (safety) shortlist.push(safety);
-
-  let chosen = shortlist[0];
-  let best = -Infinity;
-  for (const c of shortlist) {
-    const spins = d >= 0.3 ? [c.spinY, 0.7, -0.6] : [c.spinY];
-    const powers = d >= 0.65 ? [1, 1.2] : [1];
-    for (const spinY of spins) {
-      for (const boost of powers) {
-        const power = Math.min(0.96, c.power * boost);
-        const shot = { angle: c.angle, power, spinX: 0, spinY };
-        const result =
-          gameType === 'nineBall'
-            ? rateNineBall(balls, shot)
-            : rateEightBall(balls, botGroup, shot);
-        const score = result + c.score * 0.2;
-        if (score > best) {
-          best = score;
-          chosen = { ...c, power, spinY };
-        }
-      }
-    }
-  }
-
-  const strain = 1 + (1 - chosen.alignment) * 0.5;
+  const plan = planChampionshipBotTurn(params);
   return {
-    shot: {
-      angle: chosen.angle + noise() * aiProfile.aimErrorRad * strain,
-      power: Math.max(0.12, Math.min(0.96, chosen.power * (1 + noise() * aiProfile.powerError))),
-      spinX: chosen.spinX,
-      spinY: chosen.spinY,
-    },
-    calledPocketId: chosen.pocketId ?? 2,
+    shot: plan.shot,
+    calledPocketId: plan.calledPocketId,
+    isPushOut: plan.isPushOut,
   };
 }
 
@@ -457,10 +450,5 @@ export function championshipBotPlaceCueBall(
   botGroup: PlayerGroup,
   kitchenOnly: boolean
 ): { x: number; y: number } {
-  if (gameType === 'nineBall') {
-    const low = getLowestNineBall(balls);
-    return chooseBotCuePlacement(balls, low ? [low] : [], kitchenOnly);
-  }
-  const legal = getEightBallLegalTargets(balls, botGroup);
-  return chooseBotCuePlacement(balls, legal, kitchenOnly);
+  return solveBotCuePlacement(balls, gameType, botGroup, kitchenOnly);
 }

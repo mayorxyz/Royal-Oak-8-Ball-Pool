@@ -68,10 +68,12 @@ export const SpinSelector: React.FC<SpinSelectorProps> = ({
     const cx = rect.left + rect.width / 2;
     const cy = rect.top + rect.height / 2;
     const maxR = rect.width * 0.36;
+    if (!Number.isFinite(maxR) || maxR <= 0) return;
 
     let dx = (clientX - cx) / maxR;
     let dy = -(clientY - cy) / maxR;
     const dist = Math.hypot(dx, dy);
+    if (!Number.isFinite(dist)) return;
     if (dist > 1) {
       dx /= dist;
       dy /= dist;
@@ -109,7 +111,7 @@ export const SpinSelector: React.FC<SpinSelectorProps> = ({
         onPointerDown={(e) => e.stopPropagation()}
         onClick={() => setOpen(true)}
         aria-label="Cue ball spin selector"
-        className="press-feedback w-11 h-11 shrink-0 rounded-full bg-white border border-[#ECECEE] hover:border-[#111111] flex items-center justify-center disabled:opacity-45 cursor-pointer"
+        className="press-feedback w-11 h-11 shrink-0 rounded-full bg-white border border-[#ECECEE] hover:border-[#111111] flex items-center justify-center disabled:opacity-80 cursor-pointer"
       >
         <div className="relative w-8 h-8 rounded-full flex items-center justify-center">
           <div className="absolute inset-0 flex items-center justify-center rounded-full">

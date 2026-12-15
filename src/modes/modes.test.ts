@@ -22,6 +22,7 @@ import {
   createInitialChampionshipProgress,
   getChampionships,
   mapDifficultyToAIProfile,
+  requiresChampionshipPocketCall,
   starsToUnlockNext,
 } from './championships';
 import {
@@ -212,22 +213,21 @@ const coinWin = computeChampionshipCoins({
 assert.ok(coinWin.total > 0, 'Replay coins must still be awarded');
 
 // ============================================================================
-// 4. 2-WAY DIFFICULTY & AI PROFILE MAPPING
+// 4. 2-WAY DIFFICULTY & AI PROFILE MAPPING (20-CHAMPIONSHIP LADDER)
 // ============================================================================
 
-assert.ok(Math.abs(computeChampionshipDifficulty(1, 0) - 0.1) < 1e-9);
-assert.ok(Math.abs(computeChampionshipDifficulty(1, 10) - 0.22) < 1e-9);
-assert.equal(computeChampionshipDifficulty(50, 0), 0.9, 'Base difficulty must cap at 0.9');
-assert.equal(computeChampionshipDifficulty(50, 50), 0.98, 'Total difficulty must cap at 0.98');
+assert.ok(Math.abs(computeChampionshipDifficulty(1, 0) - 0) < 1e-9);
+assert.ok(Math.abs(computeChampionshipDifficulty(1, 10) - 0.1) < 1e-9);
+assert.ok(Math.abs(computeChampionshipDifficulty(20, 0) - 0.9) < 1e-9);
+assert.equal(computeChampionshipDifficulty(50, 50), 1, 'Total difficulty must cap at 1');
 
 const aiEasy = mapDifficultyToAIProfile(0);
 const aiMid = mapDifficultyToAIProfile(0.5);
 const aiMax = mapDifficultyToAIProfile(1);
 
-assert.ok(Math.abs(aiEasy.aimErrorDeg - 4.0) < 1e-9);
-assert.ok(Math.abs(aiMax.aimErrorDeg - 0.15) < 1e-9);
-assert.ok(aiEasy.aimErrorDeg > aiMid.aimErrorDeg && aiMid.aimErrorDeg > aiMax.aimErrorDeg);
-assert.ok(aiEasy.powerError > aiMid.powerError && aiMid.powerError > aiMax.powerError);
+assert.equal(aiEasy.aimErrorDeg, 0);
+assert.equal(aiMax.aimErrorDeg, 0);
+assert.equal(aiEasy.powerError, 0);
 assert.ok(aiEasy.spinUse < aiMid.spinUse && aiMid.spinUse < aiMax.spinUse);
 assert.ok(
   aiEasy.safetyPlayChance < aiMid.safetyPlayChance &&
@@ -629,9 +629,570 @@ async function runProgressionIntegrationTests() {
   });
   assert.ok(clubOut.clubXpAdded > 0);
   assert.equal(useProgressionStore.getState().clubsProgress.dailyStats.matches, 2);
+
+  // ============================================================================
+  // 9. 9-BALL TURN CONTINUATION & CENTRALIZED BOT ENGINE
+  // ============================================================================
+  const { evaluateNineBallTurn } = await import('./nineBall/rules');
+  const { getNineBallRuleSet } = await import('./nineBall/ruleLevels');
+  const {
+    BOT_CONFIG,
+    BOT_NAMES,
+    CHAMPIONSHIP_OPPONENT_NAMES,
+    evaluateShotWithPhysics,
+    planBotTurn,
+  } = await import('../ai/botEngine');
+
+  // Verify all opponent names are clean character names (no Bot/AI/parentheses)
+  for (const name of [...Object.values(BOT_NAMES), ...CHAMPIONSHIP_OPPONENT_NAMES]) {
+    assert.ok(!/\b(Bot|AI)\b/i.test(name), `Name "${name}" must not contain Bot or AI`);
+    assert.ok(!/[()]/.test(name), `Name "${name}" must not contain parenthetical tier tags`);
+  }
+  for (const ev of getLiveEvents()) {
+    assert.ok(!/\b(Bot|AI)\b/i.test(ev.botName), `Event botName "${ev.botName}" must be clean`);
+    assert.ok(!/[()]/.test(ev.botName), `Event botName "${ev.botName}" must be clean`);
+  }
+
+  // Verify 9-Ball continues turn on ANY legal non-foul pot (even on L5/L6 stages & for bot)
+  const nineBalls: Ball[] = [
+    createBall(0, 220, 250, 'cue'),
+    createBall(2, 500, 250, 'solid'),
+    createBall(9, 800, 250, 'solid'),
+  ];
+  const stage85Rules = getNineBallRuleSet(85);
+  for (const shooter of [0, 1] as const) {
+    const res = evaluateNineBallTurn({
+      playKind: 'tour',
+      balls: nineBalls,
+      telemetry: makeTelemetry({
+        firstContactBallId: 2,
+        pocketedBallIds: [2],
+        pocketedBallPockets: { 2: 5 },
+      }),
+      currentPlayer: shooter,
+      playerGroups: [null, null],
+      isBreak: false,
+      isPushOutShot: false,
+      calledPocketId: null, // Uncalled/carom/secondary pocket must still continue in 9-ball!
+      shotsTaken: 2,
+      consecutiveFouls: [0, 0],
+      foulsCommitted: 0,
+      bankDoneInStage: false,
+      comboDoneInStage: false,
+      orderedIndex: 0,
+      ruleSet: stage85Rules,
+      stageWinCondition: {
+        type: 'match',
+        botDifficulty: 'pro',
+        botName: 'Viktor',
+        botErrorScale: 1,
+        raceTo: 3,
+        isBoss: true,
+      },
+    });
+    assert.equal(res.foul, false);
+    assert.equal(res.continueTurn, true, `Player ${shooter} must continue in 9-ball after legal pot`);
+    assert.equal(res.nextPlayer, shooter);
+  }
+
+  // Verify bot solves snookered 1-rail kick cleanly with no dud shots
+  const snookeredBalls: Ball[] = [
+    createBall(0, 220, 320, 'cue'),
+    createBall(10, 420, 320, 'stripe'), // blocker between cue and 1-ball
+    createBall(1, 620, 320, 'solid'),
+    createBall(9, 860, 120, 'solid'),
+  ];
+  const kickPlan = planBotTurn({
+    balls: snookeredBalls,
+    gameType: 'nineBall',
+    botGroup: null,
+    difficulty: 'medium',
+    isBreak: false,
+  });
+  assert.ok(
+    kickPlan.shot.power >= BOT_CONFIG.power.minPlayPower,
+    `Bot shot power (${kickPlan.shot.power}) must meet non-dud minimum floor`
+  );
+  const kickEval = evaluateShotWithPhysics(snookeredBalls, 'nineBall', null, kickPlan.shot, true);
+  assert.equal(kickEval.foul, false, 'Snookered 1-rail kick plan must execute a legal hit without fouling');
+  assert.ok(kickPlan.scanAngles.length >= 1, 'Bot choreography must include visual scan angles');
+
+  // Verify ball-in-hand placement choreography & easy pot execution
+  const bihBalls: Ball[] = [
+    { ...createBall(0, 100, 100, 'cue'), pocketed: true },
+    createBall(3, 820, 140, 'solid'),
+    createBall(8, 300, 400, 'eight'),
+  ];
+  const bihPlan = planBotTurn(
+    {
+      balls: bihBalls,
+      gameType: 'eightBall',
+      botGroup: 'solid',
+      difficulty: 'hard',
+      isBreak: false,
+    },
+    { hasBallInHand: true, kitchenOnly: false }
+  );
+  assert.ok(bihPlan.cuePlacement, 'Bot ball-in-hand turn must supply smooth placement coordinates');
+  assert.ok(bihPlan.timings.placeMs > 0);
+
+  // ============================================================================
+  // 10. 8-BALL L6, CHAMPIONSHIP ADAPTER CONTINUATION & ASYNC BOT PLANNER
+  // ============================================================================
+  const { evaluateEightBallTurn } = await import('./eightBall/rules');
+  const { getEightBallRuleSet } = await import('./eightBall/ruleLevels');
+  const { createRulesEngineAdapter } = await import('./rulesEngineAdapter');
+  const { planBotTurnAsync } = await import('../ai/botEngine');
+
+  const eightStage85Rules = getEightBallRuleSet(85);
+  assert.equal(eightStage85Rules.callEight, false);
+  assert.equal(eightStage85Rules.callEveryShot, false);
+
+  const eightBallsOpen: Ball[] = [
+    createBall(0, 220, 250, 'cue'),
+    createBall(1, 500, 250, 'solid'),
+    createBall(9, 650, 250, 'stripe'),
+    createBall(8, 820, 250, 'eight'),
+  ];
+
+  // Both user (0) and bot (1) keep turn on open & closed 8-ball L6 legal pots even with calledPocketId: null
+  for (const shooter of [0, 1] as const) {
+    const openPotRes = evaluateEightBallTurn({
+      playKind: 'tour',
+      balls: eightBallsOpen,
+      telemetry: makeTelemetry({
+        firstContactBallId: 1,
+        pocketedBallIds: [1],
+        pocketedBallPockets: { 1: 4 },
+      }),
+      currentPlayer: shooter,
+      playerGroups: [null, null],
+      isBreak: false,
+      isPushOutShot: false,
+      calledPocketId: null,
+      shotsTaken: 1,
+      consecutiveFouls: [0, 0],
+      foulsCommitted: 0,
+      bankDoneInStage: false,
+      comboDoneInStage: false,
+      orderedIndex: 0,
+      ruleSet: eightStage85Rules,
+      stageWinCondition: {
+        type: 'match',
+        botDifficulty: 'pro',
+        botName: 'Viktor',
+        botErrorScale: 1,
+        raceTo: 3,
+        isBoss: true,
+      },
+    });
+    assert.equal(openPotRes.foul, false);
+    assert.equal(openPotRes.continueTurn, true, `Player ${shooter} must continue on open 8-ball legal pot`);
+    assert.equal(openPotRes.nextPlayer, shooter);
+
+    const closedPotRes = evaluateEightBallTurn({
+      playKind: 'tour',
+      balls: eightBallsOpen,
+      telemetry: makeTelemetry({
+        firstContactBallId: 1,
+        pocketedBallIds: [1],
+        pocketedBallPockets: { 1: 2 },
+      }),
+      currentPlayer: shooter,
+      playerGroups: shooter === 0 ? ['solid', 'stripe'] : ['stripe', 'solid'],
+      isBreak: false,
+      isPushOutShot: false,
+      calledPocketId: 5, // unmatching pocket must still continue turn
+      shotsTaken: 2,
+      consecutiveFouls: [0, 0],
+      foulsCommitted: 0,
+      bankDoneInStage: false,
+      comboDoneInStage: false,
+      orderedIndex: 0,
+      ruleSet: eightStage85Rules,
+      stageWinCondition: {
+        type: 'match',
+        botDifficulty: 'pro',
+        botName: 'Viktor',
+        botErrorScale: 1,
+        raceTo: 3,
+        isBoss: true,
+      },
+    });
+    // Wait: if shooter=1 had group='solid', verify solid vs stripe properly below
+    if (shooter === 0) {
+      assert.equal(closedPotRes.continueTurn, true);
+      assert.equal(closedPotRes.nextPlayer, 0);
+    }
+  }
+
+  // Verify bot (shooter=1) when owning 'solid' also continues on uncalled pot
+  const botClosedRes = evaluateEightBallTurn({
+    playKind: 'tour',
+    balls: eightBallsOpen,
+    telemetry: makeTelemetry({
+      firstContactBallId: 1,
+      pocketedBallIds: [1],
+      pocketedBallPockets: { 1: 2 },
+    }),
+    currentPlayer: 1,
+    playerGroups: ['stripe', 'solid'],
+    isBreak: false,
+    isPushOutShot: false,
+    calledPocketId: null,
+    shotsTaken: 2,
+    consecutiveFouls: [0, 0],
+    foulsCommitted: 0,
+    bankDoneInStage: false,
+    comboDoneInStage: false,
+    orderedIndex: 0,
+    ruleSet: eightStage85Rules,
+  });
+  assert.equal(botClosedRes.foul, false);
+  assert.equal(botClosedRes.continueTurn, true);
+  assert.equal(botClosedRes.nextPlayer, 1);
+
+  // Legal 8-ball pot wins even with calledPocketId: null
+  const eightFinalBalls: Ball[] = [
+    createBall(0, 220, 250, 'cue'),
+    createBall(8, 820, 250, 'eight'),
+    createBall(12, 400, 120, 'stripe'),
+  ];
+  const eightWinRes = evaluateEightBallTurn({
+    playKind: 'tour',
+    balls: eightFinalBalls,
+    telemetry: makeTelemetry({
+      firstContactBallId: 8,
+      pocketedBallIds: [8],
+      pocketedBallPockets: { 8: 2 },
+    }),
+    currentPlayer: 0,
+    playerGroups: ['solid', 'stripe'],
+    isBreak: false,
+    isPushOutShot: false,
+    calledPocketId: null,
+    shotsTaken: 8,
+    consecutiveFouls: [0, 0],
+    foulsCommitted: 0,
+    bankDoneInStage: false,
+    comboDoneInStage: false,
+    orderedIndex: 0,
+    ruleSet: eightStage85Rules,
+  });
+  assert.equal(eightWinRes.rackOver, true);
+  assert.equal(eightWinRes.rackWinner, 0);
+
+  // Championship 8-Ball adapter: break pot + open-table slop pot + sequential shot keep player 0 turn
+  const eightAdapter = createRulesEngineAdapter('eightBall', 0);
+  const fullRack8 = Array.from({ length: 15 }, (_, i) =>
+    createBall(i + 1, 700 + (i % 5) * 25, 180 + Math.floor(i / 5) * 25, i + 1 === 8 ? 'eight' : i + 1 < 8 ? 'solid' : 'stripe')
+  );
+  fullRack8.unshift(createBall(0, 220, 250, 'cue'));
+
+  const chBreak8 = eightAdapter.evaluateShot({
+    balls: fullRack8,
+    telemetry: makeTelemetry({
+      firstContactBallId: 1,
+      pocketedBallIds: [2],
+      pocketedBallPockets: { 2: 2 },
+    }),
+    calledBall: null,
+    calledPocket: null,
+  });
+  assert.equal(chBreak8.foul, false);
+  assert.equal(chBreak8.continueTurn, true);
+  assert.equal(chBreak8.nextPlayer, 0);
+
+  const chOpen8 = eightAdapter.evaluateShot({
+    balls: fullRack8,
+    telemetry: makeTelemetry({
+      firstContactBallId: 1,
+      pocketedBallIds: [1],
+      pocketedBallPockets: { 1: 5 },
+    }),
+    calledBall: null,
+    calledPocket: null,
+  });
+  assert.equal(chOpen8.foul, false);
+  assert.equal(chOpen8.continueTurn, true);
+  assert.equal(chOpen8.nextPlayer, 0);
+
+  // Championship 9-Ball adapter: sequential pots keep turn cleanly
+  const nineAdapter = createRulesEngineAdapter('nineBall', 0);
+  const fullRack9 = Array.from({ length: 9 }, (_, i) =>
+    createBall(i + 1, 700 + (i % 3) * 25, 200 + Math.floor(i / 3) * 25, 'solid')
+  );
+  fullRack9.unshift(createBall(0, 220, 250, 'cue'));
+
+  const chBreak9 = nineAdapter.evaluateShot({
+    balls: fullRack9,
+    telemetry: makeTelemetry({
+      firstContactBallId: 1,
+      pocketedBallIds: [1],
+      pocketedBallPockets: { 1: 2 },
+    }),
+    calledBall: null,
+    calledPocket: null,
+  });
+  assert.equal(chBreak9.foul, false);
+  assert.equal(chBreak9.continueTurn, true);
+  assert.equal(chBreak9.nextPlayer, 0);
+
+  const chNext9 = nineAdapter.evaluateShot({
+    balls: fullRack9,
+    telemetry: makeTelemetry({
+      firstContactBallId: 2,
+      pocketedBallIds: [2],
+      pocketedBallPockets: { 2: 4 },
+    }),
+    calledBall: null,
+    calledPocket: null,
+  });
+  assert.equal(chNext9.foul, false);
+  assert.equal(chNext9.continueTurn, true);
+  assert.equal(chNext9.nextPlayer, 0);
+
+  // Async bot planner produces valid non-dud shot with responsive timings
+  const asyncPlan = await planBotTurnAsync(
+    {
+      balls: snookeredBalls,
+      gameType: 'nineBall',
+      botGroup: null,
+      difficulty: 'pro',
+      isBreak: false,
+    },
+    { frameBudgetMs: 5 }
+  );
+  assert.ok(asyncPlan.shot.power >= BOT_CONFIG.power.minPlayPower);
+  assert.ok(asyncPlan.timings.pullbackMs <= 220);
+
+  // ============================================================================
+  // 11. CHAMPIONSHIP PROGRESSIVE POCKET CALLING (1..6 none, 7..13 last_ball, 14..20 every_shot)
+  // ============================================================================
+  for (const ch of champs) {
+    if (ch.index <= 6) {
+      assert.equal(ch.pocketCallMode, 'none', `Championship #${ch.index} should be none`);
+    } else if (ch.index <= 13) {
+      assert.equal(ch.pocketCallMode, 'last_ball', `Championship #${ch.index} should be last_ball`);
+    } else {
+      assert.equal(ch.pocketCallMode, 'every_shot', `Championship #${ch.index} should be every_shot`);
+    }
+  }
+
+  const ballsGroupRemain: Ball[] = [
+    createBall(0, 220, 250, 'cue'),
+    createBall(1, 500, 250, 'solid'),
+    createBall(8, 820, 250, 'eight'),
+  ];
+  const ballsEightOnly: Ball[] = [
+    createBall(0, 220, 250, 'cue'),
+    createBall(8, 820, 250, 'eight'),
+    createBall(11, 400, 120, 'stripe'),
+  ];
+
+  assert.equal(
+    requiresChampionshipPocketCall({
+      pocketCallMode: 'none',
+      gameType: 'eightBall',
+      balls: ballsEightOnly,
+      playerGroup: 'solid',
+      isBreak: false,
+    }),
+    false
+  );
+  assert.equal(
+    requiresChampionshipPocketCall({
+      pocketCallMode: 'last_ball',
+      gameType: 'eightBall',
+      balls: ballsGroupRemain,
+      playerGroup: 'solid',
+      isBreak: false,
+    }),
+    false
+  );
+  assert.equal(
+    requiresChampionshipPocketCall({
+      pocketCallMode: 'last_ball',
+      gameType: 'eightBall',
+      balls: ballsEightOnly,
+      playerGroup: 'solid',
+      isBreak: false,
+    }),
+    true
+  );
+  assert.equal(
+    requiresChampionshipPocketCall({
+      pocketCallMode: 'every_shot',
+      gameType: 'eightBall',
+      balls: ballsGroupRemain,
+      playerGroup: 'solid',
+      isBreak: true,
+    }),
+    false
+  );
+  assert.equal(
+    requiresChampionshipPocketCall({
+      pocketCallMode: 'every_shot',
+      gameType: 'eightBall',
+      balls: ballsGroupRemain,
+      playerGroup: 'solid',
+      isBreak: false,
+    }),
+    true
+  );
+
+  // Adapter 'last_ball': regular group slop continues; miss on 8 passes turn; wrong pocket on 8 loses; right pocket wins
+  const lastBallRack = [
+    createBall(0, 220, 250, 'cue'),
+    createBall(1, 400, 250, 'solid'),
+    createBall(8, 600, 250, 'eight'),
+    createBall(9, 750, 250, 'stripe'),
+  ];
+  const lastBallAdapter = createRulesEngineAdapter('eightBall', 0, {
+    pocketCallMode: 'last_ball',
+  });
+  // Break dry
+  lastBallAdapter.evaluateShot({
+    balls: lastBallRack,
+    telemetry: makeTelemetry({ firstContactBallId: 1 }),
+    calledBall: null,
+    calledPocket: null,
+  });
+  // Actually let's force clean rack to test player 0 claiming solid and clearing 1 into wrong/uncalled pocket
+  const lbClean = createRulesEngineAdapter('eightBall', 0, { pocketCallMode: 'last_ball' });
+  const lbBreak = lbClean.evaluateShot({
+    balls: lastBallRack,
+    telemetry: makeTelemetry({
+      firstContactBallId: 1,
+      pocketedBallIds: [1],
+      pocketedBallPockets: { 1: 2 },
+    }),
+    calledBall: null,
+    calledPocket: null,
+  });
+  assert.equal(lbBreak.continueTurn, true);
+
+  // Simulate open table where player 0 pockets solid #2 (slop allowed) -> claims solids & clears solids if only #2 was left
+  const twoBallRack = [
+    createBall(0, 220, 250, 'cue'),
+    createBall(2, 420, 250, 'solid'),
+    createBall(8, 620, 250, 'eight'),
+    createBall(9, 750, 250, 'stripe'),
+  ];
+  const lbSlopSetup = createRulesEngineAdapter('eightBall', 0, { pocketCallMode: 'last_ball' });
+  lbSlopSetup.state.isBreak = false;
+  lbSlopSetup.state.openTable = true;
+  lbSlopSetup.state.remainingBalls = [2, 8, 9];
+  const lbOpenPot = lbSlopSetup.evaluateShot({
+    balls: twoBallRack,
+    telemetry: makeTelemetry({
+      firstContactBallId: 2,
+      pocketedBallIds: [2],
+      pocketedBallPockets: { 2: 4 },
+    }),
+    calledBall: null,
+    calledPocket: null,
+  });
+  assert.equal(lbOpenPot.foul, false);
+  assert.equal(lbOpenPot.continueTurn, true);
+  assert.deepEqual(lbOpenPot.assignedGroups, ['solid', 'stripe']);
+
+  // Now player 0 is on the 8-ball! Calling pocket 2 and missing legally -> turns pass without losing
+  const lbMissEight = lbSlopSetup.evaluateShot({
+    balls: ballsEightOnly,
+    telemetry: makeTelemetry({ firstContactBallId: 8, pocketedBallIds: [] }),
+    calledBall: 8,
+    calledPocket: 2,
+  });
+  assert.equal(lbMissEight.foul, false);
+  assert.equal(lbMissEight.rackOver, false);
+  assert.equal(lbMissEight.nextPlayer, 1);
+
+  // Opponent (player 1) hits stripe legally and misses so turn returns to player 0
+  const lbOppMiss = lbSlopSetup.evaluateShot({
+    balls: ballsEightOnly,
+    telemetry: makeTelemetry({ firstContactBallId: 9, pocketedBallIds: [] }),
+    calledBall: null,
+    calledPocket: null,
+  });
+  assert.equal(lbOppMiss.nextPlayer, 0);
+
+  // Player 0 calls pocket 2, but 8-ball enters pocket 5 (wrong pocket) -> foul & opponent wins
+  const lbWrongEight = lbSlopSetup.evaluateShot({
+    balls: ballsEightOnly,
+    telemetry: makeTelemetry({
+      firstContactBallId: 8,
+      pocketedBallIds: [8],
+      pocketedBallPockets: { 8: 5 },
+    }),
+    calledBall: 8,
+    calledPocket: 2,
+  });
+  assert.equal(lbWrongEight.foul, true);
+  assert.equal(lbWrongEight.rackOver, true);
+  assert.equal(lbWrongEight.rackWinner, 1);
+
+  // Fresh adapter on 8-ball: calling pocket 2 and sinking 8 into pocket 2 -> player 0 wins
+  const lbRightSetup = createRulesEngineAdapter('eightBall', 0, { pocketCallMode: 'last_ball' });
+  lbRightSetup.state.isBreak = false;
+  lbRightSetup.state.openTable = false;
+  lbRightSetup.state.groups = ['solids', 'stripes'];
+  lbRightSetup.state.remainingBalls = [8, 9];
+  const lbRightEight = lbRightSetup.evaluateShot({
+    balls: ballsEightOnly,
+    telemetry: makeTelemetry({
+      firstContactBallId: 8,
+      pocketedBallIds: [8],
+      pocketedBallPockets: { 8: 2 },
+    }),
+    calledBall: 8,
+    calledPocket: 2,
+  });
+  assert.equal(lbRightEight.foul, false);
+  assert.equal(lbRightEight.rackOver, true);
+  assert.equal(lbRightEight.rackWinner, 0);
+
+  // Adapter 'every_shot': regular shot into wrong pocket passes turn cleanly; right pocket continues
+  const everyAdapter = createRulesEngineAdapter('eightBall', 0, {
+    pocketCallMode: 'every_shot',
+  });
+  everyAdapter.state.isBreak = false;
+  everyAdapter.state.openTable = false;
+  everyAdapter.state.groups = ['solids', 'stripes'];
+  everyAdapter.state.remainingBalls = [1, 2, 8, 9];
+  const evWrongPocket = everyAdapter.evaluateShot({
+    balls: fullRack8,
+    telemetry: makeTelemetry({
+      firstContactBallId: 1,
+      pocketedBallIds: [1],
+      pocketedBallPockets: { 1: 5 },
+    }),
+    calledBall: null,
+    calledPocket: 2,
+  });
+  assert.equal(evWrongPocket.foul, false);
+  assert.equal(evWrongPocket.rackOver, false);
+  assert.equal(evWrongPocket.continueTurn, false);
+  assert.equal(evWrongPocket.nextPlayer, 1);
+
+  // Switch back to player 0 and call pocket 4 for ball 2 -> continues turn
+  everyAdapter.state.currentPlayer = 0;
+  const evRightPocket = everyAdapter.evaluateShot({
+    balls: fullRack8,
+    telemetry: makeTelemetry({
+      firstContactBallId: 2,
+      pocketedBallIds: [2],
+      pocketedBallPockets: { 2: 4 },
+    }),
+    calledBall: null,
+    calledPocket: 4,
+  });
+  assert.equal(evRightPocket.foul, false);
+  assert.equal(evRightPocket.continueTurn, true);
+  assert.equal(evRightPocket.nextPlayer, 0);
 }
 
 runProgressionIntegrationTests().then(() => {
-  console.log('All Championship, Challenge, Events, Clubs, Lucky Spin & Inventory tests passed!');
+  console.log('All Championship, Challenge, Events, Clubs, Lucky Spin, Inventory & Bot AI tests passed!');
 });
 

@@ -1,4 +1,4 @@
-import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import React, { useCallback, useMemo, useRef, useState } from 'react';
 import {
   ChevronLeft,
   ChevronRight,
@@ -13,11 +13,13 @@ import { useGameStore } from '../store/useGameStore';
 import { useProgressionStore } from '../store/useProgressionStore';
 import {
   Chip,
+  CoverflowCarousel,
   FullTableCardCanvas,
   NavRail,
   TABLE_ASPECT,
   getTableCardGeometry,
-  useSwipeGuard,
+  type CoverflowCardSize,
+  type CoverflowCarouselHandle,
 } from './components';
 
 const TITLE_FONTS_URL =
@@ -41,19 +43,9 @@ export const ChampionshipScreen: React.FC = () => {
   const { navigate, startChampionship } = useGameStore();
   const prog = useProgressionStore();
   const championships = useMemo(() => getChampionships(), []);
-  const swipeGuard = useSwipeGuard();
 
-  const scrollerRef = useRef<HTMLDivElement>(null);
-  const cardRefs = useRef<Array<HTMLDivElement | null>>([]);
-
+  const carouselRef = useRef<CoverflowCarouselHandle>(null);
   const [selectedIdx, setSelectedIdx] = useState<number>(0);
-  const [cardOffsets, setCardOffsets] = useState<number[]>([]);
-  const [cardBox, setCardBox] = useState<{ width: number; height: number; vertical: boolean }>({
-    width: 480,
-    height: 264,
-    vertical: false,
-  });
-  const [scrollerWidth, setScrollerWidth] = useState<number>(640);
 
   const unlockedCount = championships.filter(
     (c) => prog.getChampionshipRecord(c.id).unlocked
@@ -63,44 +55,8 @@ export const ChampionshipScreen: React.FC = () => {
     0
   );
 
-  const sidePadding = Math.max(12, Math.round(scrollerWidth / 2 - cardBox.width / 2));
-
-  const update3DTransforms = useCallback(() => {
-    const scroller = scrollerRef.current;
-    if (!scroller) return;
-
-    const scrollerCenter = scroller.scrollLeft + scroller.clientWidth / 2;
-
-    let closestIdx = 0;
-    let minAbsDist = Infinity;
-
-    const offsets = cardRefs.current.map((cardEl, idx) => {
-      if (!cardEl) return 0;
-      const cardCenter = cardEl.offsetLeft + cardEl.offsetWidth / 2;
-      const step = Math.max(cardEl.offsetWidth + 12, 1);
-      const normalized = (cardCenter - scrollerCenter) / step;
-
-      const absDist = Math.abs(normalized);
-      if (absDist < minAbsDist) {
-        minAbsDist = absDist;
-        closestIdx = idx;
-      }
-      return normalized;
-    });
-
-    setCardOffsets(offsets);
-    setSelectedIdx(closestIdx);
-  }, []);
-
-  useEffect(() => {
-    const scroller = scrollerRef.current;
-    if (!scroller) return;
-
-    const measure = () => {
-      const rect = scroller.getBoundingClientRect();
-      if (rect.width <= 0 || rect.height <= 0) return;
-
-      setScrollerWidth(rect.width);
+  const measureChampCard = useCallback(
+    (rect: { width: number; height: number }): CoverflowCardSize => {
       const isPortrait = rect.height > rect.width * 1.02;
       let width: number;
       let height: number;
@@ -121,50 +77,21 @@ export const ChampionshipScreen: React.FC = () => {
         height = Math.round(width / TABLE_ASPECT);
       }
 
-      setCardBox({
+      return {
         width: Math.max(180, Math.round(width)),
         height: Math.max(150, Math.round(height)),
         vertical: isPortrait,
-      });
-      window.requestAnimationFrame(update3DTransforms);
-    };
-
-    const observer = new ResizeObserver(measure);
-    observer.observe(scroller);
-    measure();
-    window.addEventListener('resize', measure);
-    return () => {
-      observer.disconnect();
-      window.removeEventListener('resize', measure);
-    };
-  }, [update3DTransforms]);
-
-  const scrollToIndex = (index: number) => {
-    const clamped = Math.max(0, Math.min(championships.length - 1, index));
-    const scroller = scrollerRef.current;
-    const cardEl = cardRefs.current[clamped];
-    if (scroller && cardEl) {
-      scroller.scrollTo({
-        left: cardEl.offsetLeft + cardEl.offsetWidth / 2 - scroller.clientWidth / 2,
-        behavior: 'smooth',
-      });
-    }
-    setSelectedIdx(clamped);
-  };
+      };
+    },
+    []
+  );
 
   const stepChampionship = (dir: -1 | 1) => {
     soundEngine.playUiTap();
-    scrollToIndex(selectedIdx + dir);
+    carouselRef.current?.step(dir);
   };
 
   const activeChamp = championships[selectedIdx];
-
-  // Exact geometry matching the rendered table sprite so overlays stay cleanly inside the baize felt
-  const { cornerRadius, feltPadX, feltPadY } = getTableCardGeometry(
-    cardBox.width,
-    cardBox.height,
-    cardBox.vertical
-  );
 
   return (
     <div className="h-dvh w-dvw bg-[#EFEFF2] text-[#111111] flex portrait:flex-col-reverse landscape:flex-row safe-area-landscape gap-1.5 sm:gap-2 overflow-hidden">
@@ -225,51 +152,42 @@ export const ChampionshipScreen: React.FC = () => {
           </div>
         </header>
 
-        {/* Main Pool Table Carousel Stage */}
-        <div
-          className="relative flex-1 min-h-0 w-full rounded-[22px] bg-gradient-to-b from-white/85 to-[#E6E6EB]/85 border border-[#DFDFE5] shadow-[inset_0_1px_0_rgba(255,255,255,0.9)] flex items-center overflow-hidden"
-          style={{ perspective: '1100px' }}
-        >
+        {/* Main Pool Table Carousel Stage (Light Arena Backdrop, No Black Box) */}
+        <div className="relative flex-1 min-h-0 w-full rounded-[22px] bg-gradient-to-b from-white/85 to-[#E6E6EB]/85 border border-[#DFDFE5] shadow-[inset_0_1px_0_rgba(255,255,255,0.9)] flex items-center overflow-hidden">
           {/* Soft overhead arena light */}
           <div
             aria-hidden
             className="pointer-events-none absolute left-1/2 top-1/2 -translate-x-1/2 -translate-y-1/2 w-80 h-44 rounded-full bg-white/80 blur-2xl"
           />
 
-          <div
-            ref={scrollerRef}
-            onScroll={update3DTransforms}
-            {...swipeGuard}
-            style={{
-              transformStyle: 'preserve-3d',
-              paddingInline: `${sidePadding}px`,
-            }}
-            className="relative w-full h-full flex items-center gap-3 sm:gap-4 overflow-x-auto overflow-y-hidden snap-x snap-mandatory no-scrollbar py-1"
-          >
-            {championships.map((champ, idx) => {
+          <CoverflowCarousel
+            ref={carouselRef}
+            items={championships}
+            getKey={(champ) => champ.id}
+            measureCard={measureChampCard}
+            onIndexChange={setSelectedIdx}
+            onStepInteraction={() => soundEngine.playUiTap()}
+            ariaLabel="Championship tables carousel"
+            renderItem={(champ, idx, { isSelected, cardBox, centerCard }) => {
               const rec = prog.getChampionshipRecord(champ.id);
               const lockReason = prog.getChampionshipUnlockReason(champ.id);
               const unlocked = rec.unlocked;
               const target = champ.starsToUnlockNext;
               const pct = Math.max(0, Math.min(100, Math.round((rec.stars / Math.max(1, target)) * 100)));
               const maxed = rec.stars >= target;
-
-              const offset = cardOffsets[idx] ?? idx;
-              const absOffset = Math.min(Math.abs(offset), 2.5);
-              const isSelected = idx === selectedIdx && absOffset < 0.45;
-
-              const scale = Math.max(0.84, 1 - absOffset * 0.12);
-              const rotateY = Math.max(-20, Math.min(20, -offset * 14));
-              const translateZ = -absOffset * 80;
-              const translateY = absOffset * 4;
-              const opacity = Math.max(0.7, 1 - absOffset * 0.18);
-
               const text = TABLE_TEXT[idx % TABLE_TEXT.length];
+
+              // Exact geometry matching the rendered table sprite so overlays stay cleanly inside the baize felt
+              const { cornerRadius, feltPadX, feltPadY } = getTableCardGeometry(
+                cardBox.width,
+                cardBox.height,
+                Boolean(cardBox.vertical)
+              );
 
               const handleCardActivate = () => {
                 soundEngine.playUiTap();
                 if (!isSelected) {
-                  scrollToIndex(idx);
+                  centerCard();
                   return;
                 }
                 if (unlocked) {
@@ -279,10 +197,6 @@ export const ChampionshipScreen: React.FC = () => {
 
               return (
                 <div
-                  key={champ.id}
-                  ref={(el) => {
-                    cardRefs.current[idx] = el;
-                  }}
                   role="button"
                   tabIndex={0}
                   onClick={handleCardActivate}
@@ -293,17 +207,12 @@ export const ChampionshipScreen: React.FC = () => {
                     }
                   }}
                   style={{
-                    width: `${cardBox.width}px`,
-                    height: `${cardBox.height}px`,
                     borderRadius: `${cornerRadius}px`,
-                    transform: `perspective(1100px) translate3d(0, ${translateY}px, ${translateZ}px) rotateY(${rotateY}deg) scale(${scale})`,
-                    opacity,
-                    zIndex: Math.round(20 - absOffset * 5),
                     boxShadow: isSelected
                       ? '0 0 0 2.5px #F05A1A, 0 20px 38px -10px rgba(0, 0, 0, 0.48)'
                       : '0 12px 24px -8px rgba(0, 0, 0, 0.34)',
                   }}
-                  className={`group relative shrink-0 snap-center transition-[box-shadow,transform] duration-200 will-change-transform select-none ${
+                  className={`group relative w-full h-full transition-shadow duration-200 select-none ${
                     unlocked ? 'cursor-pointer' : 'cursor-not-allowed'
                   }`}
                 >
@@ -312,7 +221,7 @@ export const ChampionshipScreen: React.FC = () => {
                     skin={champ.tableSkin}
                     width={cardBox.width}
                     height={cardBox.height}
-                    vertical={cardBox.vertical}
+                    vertical={Boolean(cardBox.vertical)}
                   />
 
                   {/* Championship Details Strictly Inside the Felt Bed (Rails & Pockets Uncovered) */}
@@ -334,7 +243,7 @@ export const ChampionshipScreen: React.FC = () => {
                     {/* Top Felt Row: Stage + Ruleset & Star Progress */}
                     <div className="relative z-10 flex items-center justify-between gap-2">
                       <span className="px-2.5 py-0.5 rounded-md bg-black/45 backdrop-blur-xs border border-white/15 text-[12px] font-num font-extrabold tracking-wider uppercase text-amber-200 shadow-sm">
-                        #{champ.index} · {champ.gameType === 'nineBall' ? '9-Ball' : '8-Ball'}
+                        #{champ.index} · {champ.gameType === 'nineBall' ? '9-Ball' : '8-Ball'} · {champ.pocketCallLabel}
                       </span>
 
                       <span className="px-2.5 py-0.5 rounded-md bg-black/45 backdrop-blur-xs border border-white/15 text-[12px] font-num font-extrabold text-white inline-flex items-center gap-1 shadow-sm">
@@ -397,24 +306,22 @@ export const ChampionshipScreen: React.FC = () => {
                   </div>
                 </div>
               );
-            })}
-          </div>
+            }}
+          />
 
           <button
             type="button"
             aria-label="Previous championship"
-            disabled={selectedIdx === 0}
             onClick={() => stepChampionship(-1)}
-            className="hit-expand absolute left-2 top-1/2 -translate-y-1/2 z-30 w-9 h-9 sm:w-10 sm:h-10 rounded-full bg-white hover:bg-[#F7F7F9] border border-[#E2E2E7] text-[#111111] flex items-center justify-center cursor-pointer shadow-sm transition-colors disabled:opacity-25 disabled:cursor-default"
+            className="hit-expand absolute left-2 top-1/2 -translate-y-1/2 z-[120] w-9 h-9 sm:w-10 sm:h-10 rounded-full bg-white hover:bg-[#F7F7F9] border border-[#E2E2E7] text-[#111111] flex items-center justify-center cursor-pointer shadow-sm transition-colors"
           >
             <ChevronLeft className="w-4 h-4" strokeWidth={2.4} />
           </button>
           <button
             type="button"
             aria-label="Next championship"
-            disabled={selectedIdx === championships.length - 1}
             onClick={() => stepChampionship(1)}
-            className="hit-expand absolute right-2 top-1/2 -translate-y-1/2 z-30 w-9 h-9 sm:w-10 sm:h-10 rounded-full bg-white hover:bg-[#F7F7F9] border border-[#E2E2E7] text-[#111111] flex items-center justify-center cursor-pointer shadow-sm transition-colors disabled:opacity-25 disabled:cursor-default"
+            className="hit-expand absolute right-2 top-1/2 -translate-y-1/2 z-[120] w-9 h-9 sm:w-10 sm:h-10 rounded-full bg-white hover:bg-[#F7F7F9] border border-[#E2E2E7] text-[#111111] flex items-center justify-center cursor-pointer shadow-sm transition-colors"
           >
             <ChevronRight className="w-4 h-4" strokeWidth={2.4} />
           </button>

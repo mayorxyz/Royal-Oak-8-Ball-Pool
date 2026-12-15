@@ -37,7 +37,7 @@ export const WorldCard: React.FC<WorldCardProps> = ({
       : `Clear W${Math.max(1, world.world - 1)} boss`);
 
   const sizeClass = showcase
-    ? 'snap-center rounded-[22px] p-4 sm:p-5 border-2'
+    ? 'w-full h-full rounded-[22px] p-4 sm:p-5 border-2'
     : `${
         fullWidth
           ? 'w-full h-[170px] h-short:h-[170px]'

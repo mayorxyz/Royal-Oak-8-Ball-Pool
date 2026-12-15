@@ -258,7 +258,7 @@ export function makeSphereRenderer(src: ImageData, diameter: number): SphereRend
   return {
     imageData: out, diameter: D,
     render(m: ArrayLike<number>): ImageData {
-      const [m0, m1, m2, m3, m4, m5, m6, m7, m8] = m;
+      const m0 = m[0], m1 = m[1], m2 = m[2], m3 = m[3], m4 = m[4], m5 = m[5], m6 = m[6], m7 = m[7], m8 = m[8];
       for (let k = 0; k < count; k++) {
         const nx = nxArr[k], ny = nyArr[k], nz = nzArr[k];
         const lx = m0 * nx + m3 * ny + m6 * nz, ly = m1 * nx + m4 * ny + m7 * nz, lz = m2 * nx + m5 * ny + m8 * nz;
