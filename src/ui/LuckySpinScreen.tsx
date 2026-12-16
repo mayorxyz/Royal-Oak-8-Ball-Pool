@@ -1,18 +1,23 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import {
+  Calendar,
   ChevronLeft,
   Disc,
+  Gift,
   Sparkles,
+  Trophy,
+  Zap,
 } from 'lucide-react';
 import { soundEngine } from '../audio/soundEngine';
 import {
   getDailySpinWheel,
+  getUpcomingSpinPreview,
   pickWeightedSpinSlice,
   SpinSlice,
 } from '../economy/luckySpin';
 import { useGameStore } from '../store/useGameStore';
 import { useProgressionStore } from '../store/useProgressionStore';
-import { formatNumber } from '../utils/format';
+import { formatDollar, formatNumber } from '../utils/format';
 import { Button, Chip, CurrencyIcon, Modal, NavRail } from './components';
 
 function polarToSvg(cx: number, cy: number, r: number, angleDeg: number): [number, number] {
@@ -33,11 +38,54 @@ function buildWedgePath(
   return `M ${cx} ${cy} L ${x1.toFixed(2)} ${y1.toFixed(2)} A ${r} ${r} 0 ${largeArc} 1 ${x2.toFixed(2)} ${y2.toFixed(2)} Z`;
 }
 
+function sliceKindTag(slice: SpinSlice): string {
+  switch (slice.kind) {
+    case 'coins':
+      return 'Cash';
+    case 'mystery_crate':
+      return 'Crate';
+    case 'boost_2x':
+      return 'Boost';
+    case 'spin_token':
+      return 'Token';
+    case 'spotlight_skin':
+      return slice.skinRarity === 'epic' ? 'Epic' : 'Rare';
+    case 'club_xp':
+      return 'Club XP';
+  }
+}
+
 export const LuckySpinScreen: React.FC = () => {
   const navigate = useGameStore((s) => s.navigate);
   const prog = useProgressionStore();
 
   const wheel = useMemo(() => getDailySpinWheel(), []);
+  const tomorrowWheel = useMemo(() => getUpcomingSpinPreview(), []);
+  const sliceCount = wheel.slices.length;
+  const sliceDeg = 360 / sliceCount;
+
+  const totalWeight = useMemo(
+    () => wheel.slices.reduce((acc, s) => acc + Math.max(1, s.weight), 0),
+    [wheel.slices]
+  );
+
+  const topCashJackpot = useMemo(() => {
+    let best = 0;
+    for (const s of wheel.slices) {
+      if (s.kind === 'coins' && s.amount > best) best = s.amount;
+    }
+    return best;
+  }, [wheel.slices]);
+
+  const tomorrowTopSlice = useMemo(() => {
+    const epic = tomorrowWheel.slices.find((s) => s.kind === 'spotlight_skin' && s.skinRarity === 'epic');
+    if (epic) return epic.label;
+    let bestCash = tomorrowWheel.slices.find((s) => s.kind === 'coins');
+    for (const s of tomorrowWheel.slices) {
+      if (s.kind === 'coins' && (!bestCash || s.amount > bestCash.amount)) bestCash = s;
+    }
+    return bestCash?.label ?? tomorrowWheel.slices[0]?.label ?? '';
+  }, [tomorrowWheel.slices]);
 
   const [rotationDeg, setRotationDeg] = useState<number>(0);
   const [spinning, setSpinning] = useState<boolean>(false);
@@ -66,20 +114,22 @@ export const LuckySpinScreen: React.FC = () => {
   const canFree = prog.canClaimFreeSpin();
   const canSpin = prog.canSpinWheel() && !spinning;
 
-  // Determine which wedge (0..7) is currently under the top pointer (0 deg)
+  // Determine which wedge is currently under the top pointer (0 deg)
   const activeSliceIndex = useMemo(() => {
     const normalized = ((rotationDeg % 360) + 360) % 360;
     const pointerAngle = (360 - normalized) % 360;
-    return Math.floor(pointerAngle / 45) % wheel.slices.length;
-  }, [rotationDeg, wheel.slices.length]);
+    return Math.floor(pointerAngle / sliceDeg) % sliceCount;
+  }, [rotationDeg, sliceDeg, sliceCount]);
+
+  const activeSlice = wheel.slices[activeSliceIndex] ?? wheel.slices[0];
 
   const handleSpin = () => {
     if (!canSpin) return;
     soundEngine.playUiTap();
 
     const { index, slice } = pickWeightedSpinSlice(wheel);
-    const sliceCenterDeg = index * 45 + 22.5;
-    const jitter = (Math.random() - 0.5) * 16;
+    const sliceCenterDeg = index * sliceDeg + sliceDeg / 2;
+    const jitter = (Math.random() - 0.5) * (sliceDeg * 0.42);
     const desiredMod = (360 - ((sliceCenterDeg + jitter) % 360) + 360) % 360;
     const currentMod = ((rotRef.current % 360) + 360) % 360;
     const deltaToTarget = (desiredMod - currentMod + 360) % 360;
@@ -91,8 +141,8 @@ export const LuckySpinScreen: React.FC = () => {
 
     let elapsedMs = 0;
     let lastTime = performance.now();
-    const durationMs = 3600;
-    let lastWedgeCross = Math.floor(startRot / 45);
+    const durationMs = 3800;
+    let lastWedgeCross = Math.floor(startRot / sliceDeg);
 
     const step = (now: number) => {
       if (!mountedRef.current) return;
@@ -107,14 +157,14 @@ export const LuckySpinScreen: React.FC = () => {
       rotRef.current = cur;
       setRotationDeg(cur);
 
-      const wedgeCross = Math.floor(cur / 45);
+      const wedgeCross = Math.floor(cur / sliceDeg);
       if (wedgeCross !== lastWedgeCross) {
         lastWedgeCross = wedgeCross;
         soundEngine.playUiTap();
         setPointerTick(true);
         window.setTimeout(() => {
           if (mountedRef.current) setPointerTick(false);
-        }, 70);
+        }, 65);
       }
 
       if (t < 1) {
@@ -144,7 +194,7 @@ export const LuckySpinScreen: React.FC = () => {
     <div className="h-dvh w-dvw bg-[#ECECEF] flex portrait:flex-col-reverse landscape:flex-row safe-area-landscape gap-2 overflow-hidden">
       <NavRail activeTab="home" />
 
-      <div className="flex-1 min-w-0 min-h-0 flex flex-col gap-2 overflow-hidden">
+      <div className="flex-1 min-w-0 min-h-0 flex flex-col gap-1.5 sm:gap-2 overflow-hidden">
         {/* Header Bar */}
         <header className="flex items-center justify-between gap-2 px-0.5 shrink-0">
           <div className="flex items-center gap-2 min-w-0">
@@ -160,11 +210,19 @@ export const LuckySpinScreen: React.FC = () => {
               <ChevronLeft className="w-5 h-5" strokeWidth={2.2} />
             </button>
             <div className="min-w-0">
-              <h1 className="text-[clamp(16px,2.2dvw,20px)] font-bold text-[#111111] tracking-tight leading-none truncate">
-                Daily Lucky Spin
-              </h1>
-              <p className="hidden sm:block text-[12px] text-[#7A7A82] mt-1 leading-none truncate">
-                Spin for cash, tokens, boosts &amp; spotlight skins
+              <div className="flex items-center gap-1.5 min-w-0">
+                <h1 className="text-[clamp(15px,2.1dvw,20px)] font-bold text-[#111111] tracking-tight leading-none truncate">
+                  {wheel.themeTitle}
+                </h1>
+                {topCashJackpot > 0 && (
+                  <span className="hidden md:inline-flex items-center gap-0.5 px-2 py-0.5 rounded-full bg-[#ECFDF3] border border-[#16A34A]/25 text-[#15803D] font-num font-bold text-[10px] shrink-0">
+                    <Trophy className="w-2.5 h-2.5" />
+                    Top {formatDollar(topCashJackpot)}
+                  </span>
+                )}
+              </div>
+              <p className="hidden sm:block text-[11px] text-[#7A7A82] mt-0.5 leading-none truncate">
+                {wheel.themeSubtitle}
               </p>
             </div>
           </div>
@@ -190,10 +248,29 @@ export const LuckySpinScreen: React.FC = () => {
           </div>
         </header>
 
-        {/* Interactive Wheel Stage */}
-        <div className="flex-1 min-h-0 flex overflow-hidden">
-          <section className="flex-1 h-full min-h-0 rounded-[20px] bg-white border border-[#E2E2E7] p-2 h-xs:p-1.5 flex flex-col items-center justify-center overflow-hidden">
-            <div className="relative flex-1 min-h-0 w-full flex items-center justify-center py-1">
+        {/* Zero-Scroll 2-Column Interactive Wheel + Rewards Panel */}
+        <div className="flex-1 min-h-0 grid grid-cols-12 gap-2 overflow-hidden">
+          {/* Left: 12-Wedge Interactive Wheel Stage */}
+          <section className="col-span-6 lg:col-span-5 h-full min-h-0 rounded-[20px] bg-white border border-[#E2E2E7] p-2 h-xs:p-1.5 flex flex-col items-center justify-between gap-1 overflow-hidden">
+            {/* Live Active Slice Readout */}
+            <div className="shrink-0 w-full flex items-center justify-between gap-2 px-1">
+              <span className="inline-flex items-center gap-1 text-[10px] font-bold uppercase tracking-wide text-[#7A7A82]">
+                <Zap className="w-3 h-3 text-[#F05A1A]" />
+                {spinning ? 'Rolling...' : 'Pointer'}
+              </span>
+              <span
+                className="inline-flex items-center gap-1.5 px-2 py-0.5 rounded-full text-[11px] font-bold font-num truncate max-w-[70%] border"
+                style={{
+                  backgroundColor: activeSlice.color,
+                  color: activeSlice.textColor,
+                  borderColor: 'rgba(17,17,17,0.14)',
+                }}
+              >
+                <span className="truncate">{activeSlice.label}</span>
+              </span>
+            </div>
+
+            <div className="relative flex-1 min-h-0 w-full flex items-center justify-center py-0.5">
               {/* Top Pointer Peg with Tick Nudge */}
               <div
                 style={{
@@ -201,20 +278,21 @@ export const LuckySpinScreen: React.FC = () => {
                     ? 'translate(-50%, 3px) rotate(-14deg)'
                     : 'translate(-50%, 0px) rotate(0deg)',
                 }}
-                className="absolute top-0.5 left-1/2 z-20 flex flex-col items-center pointer-events-none transition-transform duration-75"
+                className="absolute top-0 left-1/2 z-20 flex flex-col items-center pointer-events-none transition-transform duration-75"
               >
-                <div className="w-4 h-4 rounded-full bg-[#111111] border-2 border-white shadow-sm flex items-center justify-center">
+                <div className="w-3.5 h-3.5 rounded-full bg-[#111111] border-2 border-white shadow-sm flex items-center justify-center">
                   <span className="w-1.5 h-1.5 rounded-full bg-[#F05A1A]" />
                 </div>
-                <div className="w-0 h-0 -mt-0.5 border-l-[9px] border-l-transparent border-r-[9px] border-r-transparent border-t-[16px] border-t-[#F05A1A] drop-shadow-sm" />
+                <div className="w-0 h-0 -mt-0.5 border-l-[8px] border-l-transparent border-r-[8px] border-r-transparent border-t-[14px] border-t-[#F05A1A] drop-shadow-sm" />
               </div>
 
               <svg
                 viewBox="0 0 320 320"
-                className="w-auto h-full max-h-full max-w-full aspect-square select-none drop-shadow-[0_12px_20px_rgba(17,17,17,0.18)]"
+                className="w-auto h-full max-h-full max-w-full aspect-square select-none drop-shadow-[0_10px_18px_rgba(17,17,17,0.18)]"
                 aria-label="Daily lucky spin wheel"
               >
-                <circle cx="160" cy="160" r="153" fill="#121318" />
+                {/* Outer metallic bezel */}
+                <circle cx="160" cy="160" r="154" fill="#121318" />
                 <circle
                   cx="160"
                   cy="160"
@@ -222,14 +300,14 @@ export const LuckySpinScreen: React.FC = () => {
                   fill="none"
                   stroke="#F05A1A"
                   strokeWidth="1.5"
-                  strokeOpacity="0.45"
+                  strokeOpacity="0.5"
                 />
 
                 <g transform={`rotate(${rotationDeg.toFixed(2)} 160 160)`}>
                   {wheel.slices.map((slice, idx) => {
-                    const startDeg = idx * 45;
-                    const endDeg = startDeg + 45;
-                    const midDeg = startDeg + 22.5;
+                    const startDeg = idx * sliceDeg;
+                    const endDeg = startDeg + sliceDeg;
+                    const midDeg = startDeg + sliceDeg / 2;
                     const path = buildWedgePath(160, 160, 141, startDeg, endDeg);
                     const isPointed = idx === activeSliceIndex;
 
@@ -239,15 +317,16 @@ export const LuckySpinScreen: React.FC = () => {
                           d={path}
                           fill={slice.color}
                           stroke="#121318"
-                          strokeWidth="1.75"
+                          strokeWidth="1.4"
                         />
-                        <g transform={`rotate(${midDeg} 160 160)`}>
+                        {/* Radial text along wedge spoke so all 12 rewards stay crisp */}
+                        <g transform={`rotate(${midDeg - 90} 160 160)`}>
                           <text
-                            x="160"
-                            y="58"
+                            x="252"
+                            y="163.5"
                             textAnchor="middle"
                             fill={slice.textColor}
-                            fontSize="12.5"
+                            fontSize="10.2"
                             fontWeight="800"
                             fontFamily="system-ui, -apple-system, sans-serif"
                           >
@@ -259,18 +338,19 @@ export const LuckySpinScreen: React.FC = () => {
                   })}
                 </g>
 
-                {/* Outer rim studs */}
-                {Array.from({ length: 8 }).map((_, i) => {
-                  const [px, py] = polarToSvg(160, 160, 147.5, i * 45);
+                {/* 12 Outer rim lights */}
+                {Array.from({ length: sliceCount }).map((_, i) => {
+                  const [px, py] = polarToSvg(160, 160, 147.5, i * sliceDeg);
                   const isActiveStud = i === activeSliceIndex;
+                  const altGlow = i % 2 === 0;
                   return (
                     <circle
                       key={i}
                       cx={px}
                       cy={py}
-                      r={isActiveStud ? '3.8' : '2.8'}
-                      fill={isActiveStud ? '#F05A1A' : '#FFFFFF'}
-                      opacity={isActiveStud ? '1' : '0.8'}
+                      r={isActiveStud ? '3.8' : '2.5'}
+                      fill={isActiveStud ? '#F05A1A' : altGlow ? '#FDE68A' : '#FFFFFF'}
+                      opacity={isActiveStud ? '1' : '0.85'}
                     />
                   );
                 })}
@@ -279,7 +359,7 @@ export const LuckySpinScreen: React.FC = () => {
                 <circle
                   cx="160"
                   cy="160"
-                  r="31"
+                  r="33"
                   fill="#121318"
                   stroke="#FFFFFF"
                   strokeWidth="3"
@@ -287,7 +367,7 @@ export const LuckySpinScreen: React.FC = () => {
                 <circle
                   cx="160"
                   cy="160"
-                  r="12"
+                  r="13"
                   fill="#F05A1A"
                   className={spinning ? 'animate-pulse' : ''}
                 />
@@ -299,7 +379,7 @@ export const LuckySpinScreen: React.FC = () => {
                 disabled={!canSpin}
                 onClick={handleSpin}
                 aria-label="Spin the lucky wheel"
-                className={`press-feedback absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 z-10 w-[clamp(54px,11vmin,78px)] h-[clamp(54px,11vmin,78px)] rounded-full flex flex-col items-center justify-center gap-0.5 border-[3px] border-white cursor-pointer transition-all disabled:cursor-not-allowed disabled:opacity-60 ${
+                className={`press-feedback absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 z-10 w-[clamp(50px,10.5vmin,74px)] h-[clamp(50px,10.5vmin,74px)] rounded-full flex flex-col items-center justify-center gap-0.5 border-[3px] border-white cursor-pointer transition-all disabled:cursor-not-allowed disabled:opacity-60 ${
                   hasAvailableSpin
                     ? 'bg-gradient-to-b from-[#FF7A3D] to-[#E14F12] text-white shadow-[0_4px_14px_rgba(240,90,26,0.55),inset_0_1px_0_rgba(255,255,255,0.5)]'
                     : 'bg-[#2A2A2E] text-white/70 shadow-[0_4px_12px_rgba(0,0,0,0.45)]'
@@ -317,6 +397,101 @@ export const LuckySpinScreen: React.FC = () => {
               </button>
             </div>
           </section>
+
+          {/* Right: 12-Reward Prize Board + Tomorrow Preview + Action */}
+          <aside className="col-span-6 lg:col-span-7 h-full min-h-0 rounded-[20px] bg-white border border-[#E2E2E7] p-2.5 h-xs:p-2 flex flex-col justify-between gap-1.5 overflow-hidden">
+            <div className="shrink-0 flex items-center justify-between gap-2">
+              <div className="flex items-center gap-1.5 min-w-0">
+                <Gift className="w-3.5 h-3.5 text-[#F05A1A] shrink-0" />
+                <span className="text-[12px] font-bold text-[#111111] truncate">
+                  Today&apos;s {sliceCount} Wheel Prizes
+                </span>
+              </div>
+              <span className="text-[10px] font-semibold text-[#7A7A82] shrink-0">
+                {canFree ? '1 free spin ready' : 'Resets daily'}
+              </span>
+            </div>
+
+            {/* Compact Zero-Scroll 2x6 Grid of All 12 Wedges */}
+            <div className="flex-1 min-h-0 grid grid-cols-2 grid-rows-6 gap-1 overflow-hidden">
+              {wheel.slices.map((slice, idx) => {
+                const isPointed = idx === activeSliceIndex;
+                const chancePct = Math.max(1, Math.round((slice.weight / totalWeight) * 100));
+                const isCash = slice.kind === 'coins';
+                return (
+                  <div
+                    key={slice.id}
+                    className={`rounded-[10px] px-2 py-1 border flex items-center justify-between gap-1.5 min-w-0 overflow-hidden transition-colors ${
+                      isPointed
+                        ? 'bg-[#FFF5F0] border-[#F05A1A] shadow-[0_0_0_1px_rgba(240,90,26,0.25)]'
+                        : 'bg-[#F8F8FA] border-[#ECECEF]'
+                    }`}
+                  >
+                    <div className="flex items-center gap-1.5 min-w-0">
+                      <span
+                        className="w-2.5 h-2.5 rounded-full shrink-0 border border-black/15"
+                        style={{ backgroundColor: slice.color }}
+                      />
+                      <span
+                        className={`text-[10px] sm:text-[11px] font-bold truncate font-num ${
+                          isCash ? 'text-[#15803D]' : 'text-[#111111]'
+                        }`}
+                      >
+                        {slice.label}
+                      </span>
+                    </div>
+                    <div className="flex items-center gap-1 shrink-0">
+                      <span className="hidden md:inline text-[9px] font-semibold uppercase tracking-wide text-[#8A8A92]">
+                        {sliceKindTag(slice)}
+                      </span>
+                      <span className="text-[9px] sm:text-[10px] font-num font-bold text-[#6E6E74]">
+                        {chancePct}%
+                      </span>
+                    </div>
+                  </div>
+                );
+              })}
+            </div>
+
+            {/* Bottom Strip: Tomorrow Preview + Spin CTA */}
+            <div className="shrink-0 flex items-center justify-between gap-2 pt-1 border-t border-[#ECECEF]">
+              <div className="min-w-0 flex items-center gap-1.5">
+                <div className="w-7 h-7 rounded-[9px] bg-[#F4F4F7] border border-[#E6E6EC] flex items-center justify-center shrink-0">
+                  <Calendar className="w-3.5 h-3.5 text-[#55555C]" />
+                </div>
+                <div className="min-w-0">
+                  <div className="text-[9px] uppercase tracking-wide font-bold text-[#8A8A92] leading-none">
+                    Tomorrow
+                  </div>
+                  <div className="text-[11px] font-bold text-[#111111] truncate leading-tight mt-0.5">
+                    {tomorrowWheel.themeTitle} · <span className="text-[#15803D]">{tomorrowTopSlice}</span>
+                  </div>
+                </div>
+              </div>
+
+              <button
+                type="button"
+                disabled={!canSpin}
+                onClick={handleSpin}
+                className={`press-feedback min-h-[44px] px-3.5 sm:px-4 rounded-[12px] text-[12px] font-bold flex items-center justify-center gap-1.5 shrink-0 transition-all cursor-pointer disabled:cursor-not-allowed disabled:opacity-55 ${
+                  hasAvailableSpin
+                    ? 'bg-[#F05A1A] hover:bg-[#DC4F12] text-white shadow-[0_3px_0_#A83304] active:translate-y-[1px]'
+                    : 'bg-[#E8E8EC] text-[#7A7A82]'
+                }`}
+              >
+                <Sparkles className="w-3.5 h-3.5 shrink-0" />
+                <span>
+                  {spinning
+                    ? 'Spinning...'
+                    : canFree
+                    ? 'Spin Free'
+                    : prog.inventory.spinTokens > 0
+                    ? `Use Token (${formatNumber(prog.inventory.spinTokens)})`
+                    : 'Come Back Tomorrow'}
+                </span>
+              </button>
+            </div>
+          </aside>
         </div>
       </div>
 

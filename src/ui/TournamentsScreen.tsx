@@ -1,14 +1,14 @@
-import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { ChevronLeft, ChevronRight, Crown, Lock, Play, Trophy } from 'lucide-react';
+import React, { useCallback, useMemo, useRef, useState } from 'react';
+import { Crown, Lock, Play, Trophy } from 'lucide-react';
 import { soundEngine } from '../audio/soundEngine';
 import {
   TOURNAMENTS,
-  getRoundLabel,
   getTournamentById,
   getUserCurrentMatch,
   getUserCurrentOpponent,
   type BotStyle,
   type BracketMatch,
+  type TournamentBracketState,
   type TournamentDef,
 } from '../modes/tournaments';
 import { useGameStore } from '../store/useGameStore';
@@ -103,13 +103,6 @@ export const TournamentsScreen: React.FC = () => {
 
   const carouselRef = useRef<CoverflowCarouselHandle>(null);
   const [selectedIdx, setSelectedIdx] = useState<number>(0);
-  const [roundIdx, setRoundIdx] = useState<number>(bracket?.currentRoundIndex ?? 0);
-
-  useEffect(() => {
-    if (bracket) {
-      setRoundIdx(Math.min(bracket.currentRoundIndex, Math.max(0, bracket.rounds.length - 1)));
-    }
-  }, [bracket?.tournamentId, bracket?.currentRoundIndex, bracket?.rounds.length]);
 
   const userMatch = useMemo(() => (bracket ? getUserCurrentMatch(bracket) : null), [bracket]);
   const opponent = useMemo(() => (bracket ? getUserCurrentOpponent(bracket) : null), [bracket]);
@@ -148,14 +141,6 @@ export const TournamentsScreen: React.FC = () => {
     },
     []
   );
-
-  const safeRoundIdx = bracket
-    ? Math.max(0, Math.min(roundIdx, bracket.rounds.length - 1))
-    : 0;
-  const activeRoundMatches = bracket ? bracket.rounds[safeRoundIdx] ?? [] : [];
-  const isCurrentRound =
-    Boolean(bracket) && bracket!.status === 'active' && bracket!.currentRoundIndex === safeRoundIdx;
-  const activeRoundRaceTo = activeRoundMatches[0]?.raceTo ?? 1;
 
   return (
     <div className="h-dvh w-dvw bg-[#EFEFF2] text-[#111111] flex flex-col safe-area-landscape gap-1.5 sm:gap-2 overflow-hidden">
@@ -387,53 +372,61 @@ export const TournamentsScreen: React.FC = () => {
               </div>
             </div>
           ) : (
-            <div className="flex-1 min-h-0 flex flex-col gap-1.5 overflow-hidden">
-              {/* Compact Match Status Bar */}
-              <div className="shrink-0 rounded-[16px] bg-white border border-[#E2E2E7] px-2.5 py-1.5 text-[#111111] flex items-center justify-between gap-2">
-                <div className="flex items-center gap-2.5 min-w-0">
+            <div className="flex-1 min-h-0 flex flex-col gap-1 overflow-hidden">
+              {/* Ultra-Compact Match Status Bar */}
+              <div className="shrink-0 rounded-[12px] bg-white border border-[#E2E2E7] px-2 py-1 text-[#111111] flex items-center justify-between gap-2">
+                <div className="flex items-center gap-2 min-w-0">
                   <TournamentTrophySvg
                     motif={activeTourn.theme.trophyPalette.motif}
                     primary={activeTourn.theme.trophyPalette.primary}
                     secondary={activeTourn.theme.trophyPalette.secondary}
-                    size={36}
+                    size={26}
                     className="shrink-0"
                   />
-                  <div className="min-w-0">
-                    <div className="text-[11px] font-bold text-[#15803D] truncate">
-                      {activeTourn.name} · {formatDollar(activeTourn.winnerPrize)}
-                    </div>
-                    <div className="text-[13px] sm:text-[15px] font-black italic uppercase truncate leading-tight">
+                  <div className="min-w-0 flex items-center gap-2 flex-wrap">
+                    <span className="text-[11px] sm:text-[13px] font-black italic uppercase truncate leading-none">
                       {bracket.status === 'active' && userMatch
                         ? opponent
                           ? `You vs ${opponent.name}`
                           : 'Match ready'
                         : bracket.lastSummaryMessage ??
                           (bracket.status === 'champion' ? 'Champion!' : 'Knocked out')}
-                    </div>
+                    </span>
+                    <span className="text-[10px] font-bold text-[#15803D] truncate leading-none hidden min-[560px]:inline">
+                      {activeTourn.name} · {formatDollar(activeTourn.winnerPrize)}
+                    </span>
                     {userMatch && (
-                      <div className="text-[10px] text-[#6E6E74] truncate hidden sm:block">
+                      <span className="text-[9.5px] text-[#6E6E74] truncate leading-none hidden md:inline">
                         {gameLabel(userMatch.gameType)}
                         {userMatch.raceTo > 1 ? ` · Bo${userMatch.raceTo * 2 - 1}` : ''}
                         {opponent ? ` · ${styleLabel(opponent.style)} (${formatNumber(opponent.rating)})` : ''}
-                      </div>
+                      </span>
                     )}
                   </div>
                 </div>
 
-                <div className="flex items-center gap-1.5 shrink-0">
+                <div className="flex items-center gap-1 shrink-0">
                   {bracket.status === 'active' ? (
                     <>
-                      <ArcadeButton tone="plain" onClick={() => setConfirmAbandonOpen(true)}>
+                      <ArcadeButton
+                        tone="plain"
+                        className="!min-h-[34px] !h-[34px] !px-2.5 !text-[10px] !rounded-[9px]"
+                        onClick={() => setConfirmAbandonOpen(true)}
+                      >
                         Quit
                       </ArcadeButton>
-                      <ArcadeButton onClick={() => startTournamentMatch()}>
-                        <Play className="w-3.5 h-3.5" fill="currentColor" /> Break
+                      <ArcadeButton
+                        className="!min-h-[34px] !h-[34px] !px-3 !text-[10px] !rounded-[9px]"
+                        onClick={() => startTournamentMatch()}
+                      >
+                        <Play className="w-3 h-3" fill="currentColor" /> Break
                       </ArcadeButton>
                     </>
                   ) : (
                     <>
                       <ArcadeButton
                         tone="plain"
+                        className="!min-h-[34px] !h-[34px] !px-2.5 !text-[10px] !rounded-[9px]"
                         onClick={() => {
                           prog.dismissFinishedTournamentBracket();
                           setTab('circuit');
@@ -442,8 +435,12 @@ export const TournamentsScreen: React.FC = () => {
                         New
                       </ArcadeButton>
                       {bracket.status === 'champion' && (
-                        <ArcadeButton tone="gold" onClick={() => setTab('cabinet')}>
-                          <Trophy className="w-3.5 h-3.5" /> Trophies
+                        <ArcadeButton
+                          tone="gold"
+                          className="!min-h-[34px] !h-[34px] !px-2.5 !text-[10px] !rounded-[9px]"
+                          onClick={() => setTab('cabinet')}
+                        >
+                          <Trophy className="w-3 h-3" /> Trophies
                         </ArcadeButton>
                       )}
                     </>
@@ -451,94 +448,21 @@ export const TournamentsScreen: React.FC = () => {
                 </div>
               </div>
 
-              {/* Felt Bracket Arena: Round Switcher + Paged Match Cards (Zero Scroll) */}
+              {/* Felt Bracket Arena: Full Symmetrical Left/Right Tree with Final in the Middle */}
               <div
-                className="relative flex-1 min-h-0 rounded-[18px] p-1.5 sm:p-2 overflow-hidden flex flex-col"
+                className="relative flex-1 min-h-0 rounded-[14px] p-1 sm:p-1.5 overflow-hidden flex flex-col"
                 style={{
                   background: `linear-gradient(160deg, ${activeTourn.theme.tableSkin.railWoodLight}, ${activeTourn.theme.tableSkin.railWoodDark})`,
                   border: `2px solid ${activeTourn.theme.tableSkin.railTrim}`,
                 }}
               >
                 <div
-                  className="flex-1 min-h-0 rounded-[12px] p-2 sm:p-2.5 text-white border border-black/40 flex flex-col gap-1.5 overflow-hidden"
+                  className="flex-1 min-h-0 rounded-[10px] px-1.5 py-1 sm:px-2 sm:py-1.5 text-white border border-black/40 flex flex-col gap-1 overflow-hidden"
                   style={{
-                    background: `radial-gradient(ellipse at 50% 30%, ${activeTourn.theme.tableSkin.feltPrimary}, ${activeTourn.theme.tableSkin.feltSecondary})`,
+                    background: `radial-gradient(ellipse at 50% 35%, ${activeTourn.theme.tableSkin.feltPrimary}, ${activeTourn.theme.tableSkin.feltSecondary})`,
                   }}
                 >
-                  {/* Round Switcher Header */}
-                  <div className="shrink-0 flex items-center justify-between gap-2">
-                    <button
-                      type="button"
-                      disabled={safeRoundIdx <= 0}
-                      onClick={() => {
-                        soundEngine.playUiTap();
-                        setRoundIdx((r) => Math.max(0, r - 1));
-                      }}
-                      aria-label="Previous round"
-                      className={`w-11 h-11 min-w-[44px] min-h-[44px] rounded-full bg-black/45 border border-white/20 flex items-center justify-center text-white transition-opacity ${
-                        safeRoundIdx <= 0 ? 'opacity-30 cursor-not-allowed' : 'cursor-pointer hover:bg-black/65'
-                      }`}
-                    >
-                      <ChevronLeft className="w-5 h-5" />
-                    </button>
-
-                    <div
-                      className={`px-3 py-1.5 rounded-[10px] text-center ${
-                        isCurrentRound
-                          ? 'bg-[#FFD23F] text-[#2A1308]'
-                          : 'bg-black/45 text-white'
-                      }`}
-                    >
-                      <div className="text-[12px] sm:text-[13px] font-black uppercase leading-tight">
-                        {getRoundLabel(bracket.totalRounds, safeRoundIdx)}
-                      </div>
-                      <div className="text-[10px] font-bold opacity-85">
-                        {gameLabel(activeRoundMatches[0]?.gameType ?? 'eightBall')}
-                        {activeRoundRaceTo > 1 ? ` · Best of ${activeRoundRaceTo * 2 - 1}` : ''}
-                        {` · Round ${safeRoundIdx + 1}/${bracket.totalRounds}`}
-                      </div>
-                    </div>
-
-                    <button
-                      type="button"
-                      disabled={safeRoundIdx >= bracket.rounds.length - 1}
-                      onClick={() => {
-                        soundEngine.playUiTap();
-                        setRoundIdx((r) => Math.min(bracket.rounds.length - 1, r + 1));
-                      }}
-                      aria-label="Next round"
-                      className={`w-11 h-11 min-w-[44px] min-h-[44px] rounded-full bg-black/45 border border-white/20 flex items-center justify-center text-white transition-opacity ${
-                        safeRoundIdx >= bracket.rounds.length - 1
-                          ? 'opacity-30 cursor-not-allowed'
-                          : 'cursor-pointer hover:bg-black/65'
-                      }`}
-                    >
-                      <ChevronRight className="w-5 h-5" />
-                    </button>
-                  </div>
-
-                  {/* Paged Matches in Selected Round */}
-                  <div className="flex-1 min-h-0 flex flex-col overflow-hidden">
-                    <PagedGrid
-                      items={activeRoundMatches}
-                      getKey={(m) => m.id}
-                      resetKey={`${bracket.tournamentId}-${safeRoundIdx}`}
-                      minCols={1}
-                      maxCols={2}
-                      minRows={1}
-                      maxRows={4}
-                      minItemWidth={210}
-                      minItemHeight={58}
-                      gap={8}
-                      theme="dark"
-                      renderItem={(match) => (
-                        <BracketMatchCard
-                          match={match}
-                          active={isCurrentRound && match.isUserMatch && !match.completed}
-                        />
-                      )}
-                    />
-                  </div>
+                  <SymmetricalBracketTree bracket={bracket} tourn={activeTourn} />
                 </div>
               </div>
             </div>
@@ -712,7 +636,276 @@ export const TournamentsScreen: React.FC = () => {
   );
 };
 
-const BracketMatchCard: React.FC<{ match: BracketMatch; active: boolean }> = ({ match, active }) => {
+type BracketDensity = 'normal' | 'compact' | 'micro' | 'nano';
+
+function shortRoundCode(totalRounds: number, roundIdx: number): string {
+  const fromFinal = totalRounds - 1 - roundIdx;
+  if (fromFinal <= 0) return 'FINAL';
+  if (fromFinal === 1) return 'SF';
+  if (fromFinal === 2) return 'QF';
+  if (fromFinal === 3) return 'R16';
+  return 'R32';
+}
+
+function compactEntrantName(name: string, isUser: boolean, density: BracketDensity): string {
+  if (isUser) return 'You';
+  if (density === 'normal' || density === 'compact') return name;
+  const first = name.split(' ')[0] ?? name;
+  return first;
+}
+
+const BracketConnector: React.FC<{
+  sourceCount: number;
+  direction: 'ltr' | 'rtl' | 'flat';
+  highlight?: boolean;
+}> = ({ sourceCount, direction, highlight = false }) => {
+  const strokeColor = highlight ? '#FFD23F' : 'rgba(255,255,255,0.28)';
+
+  if (direction === 'flat') {
+    return (
+      <svg
+        viewBox="0 0 12 100"
+        preserveAspectRatio="none"
+        className="w-2 sm:w-3 h-full shrink-0 overflow-visible"
+        aria-hidden="true"
+      >
+        <line
+          x1="0"
+          y1="50"
+          x2="12"
+          y2="50"
+          stroke={strokeColor}
+          strokeWidth={highlight ? 2 : 1.4}
+          vectorEffect="non-scaling-stroke"
+        />
+      </svg>
+    );
+  }
+
+  const pairCount = Math.max(1, Math.floor(sourceCount / 2));
+  const paths: string[] = [];
+  for (let p = 0; p < pairCount; p++) {
+    const yTop = ((2 * p + 0.5) / sourceCount) * 100;
+    const yBot = ((2 * p + 1.5) / sourceCount) * 100;
+    const yMid = (yTop + yBot) / 2;
+    if (direction === 'ltr') {
+      paths.push(
+        `M 0 ${yTop.toFixed(2)} H 6 V ${yBot.toFixed(2)} H 0 M 6 ${yMid.toFixed(2)} H 12`
+      );
+    } else {
+      paths.push(
+        `M 12 ${yTop.toFixed(2)} H 6 V ${yBot.toFixed(2)} H 12 M 6 ${yMid.toFixed(2)} H 0`
+      );
+    }
+  }
+
+  return (
+    <svg
+      viewBox="0 0 12 100"
+      preserveAspectRatio="none"
+      className="w-2 sm:w-2.5 h-full shrink-0 overflow-visible"
+      aria-hidden="true"
+    >
+      {paths.map((d, i) => (
+        <path
+          key={i}
+          d={d}
+          fill="none"
+          stroke={strokeColor}
+          strokeWidth={1.3}
+          vectorEffect="non-scaling-stroke"
+        />
+      ))}
+    </svg>
+  );
+};
+
+const SymmetricalBracketTree: React.FC<{
+  bracket: TournamentBracketState;
+  tourn: TournamentDef;
+}> = ({ bracket, tourn }) => {
+  const totalRounds = bracket.rounds.length;
+  const finalRoundIdx = totalRounds - 1;
+  const finalMatch = bracket.rounds[finalRoundIdx]?.[0] ?? null;
+
+  const density: BracketDensity =
+    tourn.playerCount <= 4
+      ? 'normal'
+      : tourn.playerCount <= 8
+      ? 'compact'
+      : tourn.playerCount <= 16
+      ? 'micro'
+      : 'nano';
+
+  const leftRounds = Array.from({ length: finalRoundIdx }, (_, r) => {
+    const list = bracket.rounds[r] ?? [];
+    return {
+      roundIdx: r,
+      matches: list.slice(0, Math.ceil(list.length / 2)),
+    };
+  });
+
+  const rightRounds = Array.from({ length: finalRoundIdx }, (_, idx) => {
+    const r = finalRoundIdx - 1 - idx;
+    const list = bracket.rounds[r] ?? [];
+    return {
+      roundIdx: r,
+      matches: list.slice(Math.ceil(list.length / 2)),
+    };
+  });
+
+  const isRoundCurrent = (r: number) =>
+    bracket.status === 'active' && bracket.currentRoundIndex === r;
+
+  const renderColumn = (
+    matches: BracketMatch[],
+    roundIdx: number,
+    keyPrefix: string
+  ) => {
+    const activeRound = isRoundCurrent(roundIdx);
+    const label = shortRoundCode(totalRounds, roundIdx);
+    return (
+      <div
+        key={`${keyPrefix}-${roundIdx}`}
+        className="flex-1 min-w-0 h-full flex flex-col overflow-hidden"
+      >
+        <div className="shrink-0 flex justify-center mb-0.5">
+          <span
+            className={`px-1.5 py-[1px] rounded-[5px] text-[8px] sm:text-[9px] font-black uppercase tracking-wider leading-tight ${
+              activeRound ? 'bg-[#FFD23F] text-[#2A1308]' : 'bg-black/35 text-white/80'
+            }`}
+          >
+            {label}
+          </span>
+        </div>
+        <div
+          className="flex-1 min-h-0 grid"
+          style={{ gridTemplateRows: `repeat(${Math.max(1, matches.length)}, minmax(0, 1fr))` }}
+        >
+          {matches.map((match) => (
+            <div
+              key={match.id}
+              className="min-h-0 flex items-center justify-center py-[1px] sm:py-[2px]"
+            >
+              <BracketMatchCard
+                match={match}
+                active={activeRound && match.isUserMatch && !match.completed}
+                density={density}
+              />
+            </div>
+          ))}
+        </div>
+      </div>
+    );
+  };
+
+  return (
+    <div className="flex-1 min-h-0 w-full flex items-stretch overflow-hidden">
+      {/* Left side rounds progressing inward (outer -> SF) */}
+      {leftRounds.map((col, idx) => (
+        <React.Fragment key={`L-${col.roundIdx}`}>
+          {renderColumn(col.matches, col.roundIdx, 'L')}
+          {idx < leftRounds.length - 1 ? (
+            <div className="h-full pt-[15px] sm:pt-[17px] flex items-stretch shrink-0">
+              <BracketConnector sourceCount={col.matches.length} direction="ltr" />
+            </div>
+          ) : (
+            <div className="h-full pt-[15px] sm:pt-[17px] flex items-stretch shrink-0">
+              <BracketConnector
+                sourceCount={1}
+                direction="flat"
+                highlight={Boolean(finalMatch?.entrantA)}
+              />
+            </div>
+          )}
+        </React.Fragment>
+      ))}
+
+      {/* Center Championship Final */}
+      <div className="flex-[1.2] min-w-0 h-full flex flex-col overflow-hidden">
+        <div className="shrink-0 flex justify-center mb-0.5">
+          <span
+            className={`px-2 py-[1px] rounded-[5px] text-[8px] sm:text-[9px] font-black uppercase tracking-wider leading-tight ${
+              isRoundCurrent(finalRoundIdx)
+                ? 'bg-[#FFD23F] text-[#2A1308]'
+                : 'bg-black/45 text-[#FFD23F]'
+            }`}
+          >
+            FINAL
+          </span>
+        </div>
+        <div className="flex-1 min-h-0 flex flex-col items-center justify-center gap-1 py-0.5">
+          <TournamentTrophySvg
+            motif={tourn.theme.trophyPalette.motif}
+            primary={tourn.theme.trophyPalette.primary}
+            secondary={tourn.theme.trophyPalette.secondary}
+            size={density === 'nano' ? 24 : density === 'micro' ? 28 : 34}
+            className="shrink-0 drop-shadow-[0_3px_6px_rgba(0,0,0,0.5)]"
+          />
+          {finalMatch && (
+            <div className="w-full max-w-[165px]">
+              <BracketMatchCard
+                match={finalMatch}
+                active={isRoundCurrent(finalRoundIdx) && finalMatch.isUserMatch && !finalMatch.completed}
+                density={density === 'nano' ? 'micro' : density === 'micro' ? 'compact' : 'normal'}
+                isFinal
+              />
+            </div>
+          )}
+          <div className="text-[8px] sm:text-[9px] font-num font-black text-[#4ADE80] bg-black/40 px-1.5 py-[1px] rounded-full truncate max-w-full">
+            {formatDollar(tourn.winnerPrize)}
+          </div>
+        </div>
+      </div>
+
+      {/* Right side rounds progressing outward (SF -> outer) */}
+      {rightRounds.map((col, idx) => (
+        <React.Fragment key={`R-${col.roundIdx}`}>
+          {idx === 0 ? (
+            <div className="h-full pt-[15px] sm:pt-[17px] flex items-stretch shrink-0">
+              <BracketConnector
+                sourceCount={1}
+                direction="flat"
+                highlight={Boolean(finalMatch?.entrantB)}
+              />
+            </div>
+          ) : (
+            <div className="h-full pt-[15px] sm:pt-[17px] flex items-stretch shrink-0">
+              <BracketConnector sourceCount={col.matches.length} direction="rtl" />
+            </div>
+          )}
+          {renderColumn(col.matches, col.roundIdx, 'R')}
+        </React.Fragment>
+      ))}
+    </div>
+  );
+};
+
+const BracketMatchCard: React.FC<{
+  match: BracketMatch;
+  active: boolean;
+  density: BracketDensity;
+  isFinal?: boolean;
+}> = ({ match, active, density, isFinal = false }) => {
+  const rowClasses =
+    density === 'nano'
+      ? 'px-1 py-0 text-[7px] sm:text-[8px] leading-[1.15]'
+      : density === 'micro'
+      ? 'px-1 py-[1px] text-[8px] sm:text-[9px] leading-tight'
+      : density === 'compact'
+      ? 'px-1.5 py-0.5 text-[9.5px] sm:text-[10.5px] leading-tight'
+      : 'px-2 py-1 text-[10.5px] sm:text-[11.5px] leading-tight';
+
+  const crownSize =
+    density === 'nano'
+      ? 'w-2 h-2'
+      : density === 'micro'
+      ? 'w-2.5 h-2.5'
+      : 'w-3 h-3';
+
+  const showSeed = density === 'normal' || density === 'compact';
+  const showRating = density === 'normal';
+
   const renderRow = (entrant: BracketMatch['entrantA'], side: 0 | 1) => {
     const won = Boolean(entrant && match.winnerId === entrant.id);
     const out = Boolean(match.completed && entrant && match.winnerId && !won);
@@ -720,32 +913,45 @@ const BracketMatchCard: React.FC<{ match: BracketMatch; active: boolean }> = ({ 
 
     return (
       <div
-        className={`px-2.5 py-1.5 flex items-center justify-between gap-2 text-[11px] sm:text-[12px] ${
+        title={entrant ? `${entrant.seed}. ${entrant.name} (${entrant.rating})` : 'TBD'}
+        className={`flex-1 min-h-0 flex items-center justify-between gap-1 ${rowClasses} ${
           entrant?.isUser ? 'bg-[#F05A1A] text-white' : ''
         } ${out ? 'opacity-45' : ''}`}
       >
         {entrant ? (
           <span className={`truncate ${won || entrant.isUser ? 'font-black' : 'font-semibold'}`}>
-            {entrant.seed}. {entrant.name}
+            {showSeed ? `${entrant.seed}. ` : ''}
+            {compactEntrantName(entrant.name, entrant.isUser, density)}
           </span>
         ) : (
           <span className="opacity-50">TBD</span>
         )}
-        <span className="flex items-center gap-1 shrink-0 font-num font-bold">
-          {entrant && !match.completed && formatNumber(entrant.rating)}
-          {won && <Crown className="w-3 h-3" fill="currentColor" />}
+        <span className="flex items-center gap-0.5 shrink-0 font-num font-bold">
+          {showRating && entrant && !match.completed && formatNumber(entrant.rating)}
+          {won && <Crown className={crownSize} fill="currentColor" />}
           {match.completed && score}
         </span>
       </div>
     );
   };
 
+  const maxCardHeight =
+    density === 'nano'
+      ? 'max-h-[24px] sm:max-h-[28px]'
+      : density === 'micro'
+      ? 'max-h-[34px] sm:max-h-[42px]'
+      : density === 'compact'
+      ? 'max-h-[46px] sm:max-h-[54px]'
+      : 'max-h-[58px] sm:max-h-[68px]';
+
   return (
     <div
-      className={`w-full h-full rounded-[10px] overflow-hidden bg-[#F4EAD5] text-[#2A1308] divide-y divide-[#2A1308]/15 flex flex-col justify-center ${
+      className={`w-full h-full ${maxCardHeight} rounded-[6px] sm:rounded-[8px] overflow-hidden bg-[#F4EAD5] text-[#2A1308] divide-y divide-[#2A1308]/15 flex flex-col justify-center ${
         active
-          ? 'ring-[3px] ring-[#F05A1A] shadow-[0_6px_14px_rgba(0,0,0,0.4)]'
-          : 'shadow-[0_3px_0_rgba(0,0,0,0.35)]'
+          ? 'ring-2 ring-[#F05A1A] shadow-[0_3px_10px_rgba(0,0,0,0.45)]'
+          : isFinal
+          ? 'ring-2 ring-[#FFD23F] shadow-[0_4px_12px_rgba(0,0,0,0.45)]'
+          : 'shadow-[0_2px_0_rgba(0,0,0,0.32)]'
       }`}
       style={{ textShadow: 'none' }}
     >

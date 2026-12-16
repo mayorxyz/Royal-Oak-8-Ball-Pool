@@ -12,6 +12,7 @@ interface CanvasBoxProps {
   draw: (ctx: CanvasRenderingContext2D, width: number, height: number, dpr: number) => void;
   deps: unknown[];
   className?: string;
+  fill?: boolean;
 }
 
 const CanvasPreviewBox: React.FC<CanvasBoxProps> = ({
@@ -20,6 +21,7 @@ const CanvasPreviewBox: React.FC<CanvasBoxProps> = ({
   draw,
   deps,
   className = '',
+  fill = false,
 }) => {
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
 
@@ -28,12 +30,27 @@ const CanvasPreviewBox: React.FC<CanvasBoxProps> = ({
     if (!canvas) return;
 
     const render = () => {
-      const { width } = canvas.getBoundingClientRect();
+      const { width, height } = canvas.getBoundingClientRect();
       if (width <= 0) return;
+
+      const dpr = getSafeDpr();
+      if (fill) {
+        if (height <= 0) return;
+        const cssW = Math.max(1, Math.round(width));
+        const cssH = Math.max(1, Math.round(height));
+        canvas.width = Math.round(cssW * dpr);
+        canvas.height = Math.round(cssH * dpr);
+        const ctx = canvas.getContext('2d');
+        if (!ctx) return;
+
+        ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+        ctx.clearRect(0, 0, cssW, cssH);
+        draw(ctx, cssW, cssH, dpr);
+        return;
+      }
 
       // Size the backing store for the rendered CSS width, not just the
       // preview's logical dimensions, so wide previews stay crisp on HiDPI screens.
-      const dpr = getSafeDpr();
       const pixelScale = Math.min(4, Math.max(1.5, (width / logicalWidth) * dpr));
       canvas.width = Math.round(logicalWidth * pixelScale);
       canvas.height = Math.round(logicalHeight * pixelScale);
@@ -55,13 +72,13 @@ const CanvasPreviewBox: React.FC<CanvasBoxProps> = ({
       window.removeEventListener('resize', render);
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [logicalWidth, logicalHeight, ...deps]);
+  }, [logicalWidth, logicalHeight, fill, ...deps]);
 
   return (
     <canvas
       ref={canvasRef}
-      style={{ aspectRatio: `${logicalWidth} / ${logicalHeight}` }}
-      className={`w-full block ${className}`}
+      style={fill ? undefined : { aspectRatio: `${logicalWidth} / ${logicalHeight}` }}
+      className={`${fill ? 'w-full h-full' : 'w-full'} block ${className}`}
     />
   );
 };
@@ -83,12 +100,14 @@ export const CuePreviewCanvas: React.FC<{
 export const TablePreviewCanvas: React.FC<{
   table: TableClothSkin | WorldTableSkin;
   compact?: boolean;
-}> = ({ table, compact = false }) => (
-  <div className="rounded-[12px] overflow-hidden bg-[#F4F4F6]">
+  fill?: boolean;
+}> = ({ table, compact = false, fill = false }) => (
+  <div className={fill ? 'w-full h-full overflow-hidden' : 'rounded-[12px] overflow-hidden bg-[#F4F4F6]'}>
     <CanvasPreviewBox
       logicalWidth={compact ? 200 : 340}
       logicalHeight={compact ? 114 : 186}
-      deps={[table.id, compact]}
+      fill={fill}
+      deps={[table.id, compact, fill]}
       draw={(ctx, w, h, dpr) => drawMiniTablePreview(ctx, table, 0, 0, w, h, dpr)}
     />
   </div>

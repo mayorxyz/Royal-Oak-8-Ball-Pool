@@ -137,19 +137,23 @@ export const StageDetailsPanel: React.FC<StageDetailsPanelProps> = ({
             <p className="text-[11px] sm:text-[12px] text-[#7A7A80] leading-snug line-clamp-2">
               {stage.subtitle}
             </p>
-            <div className="flex-1 min-h-0 relative rounded-[14px] bg-gradient-to-br from-[#23252C] via-[#17181D] to-[#0E0F12] p-2 flex items-center gap-2.5 border border-white/15 overflow-hidden">
-              <div className="relative z-10 w-[80px] sm:w-[96px] shrink-0 rounded-[9px] overflow-hidden ring-1 ring-white/20 shadow-[0_4px_10px_rgba(0,0,0,0.55)]">
-                <TablePreviewCanvas table={worldTable} compact />
+            <div className="flex-1 min-h-0 relative rounded-[14px] bg-[#141519] p-2.5 sm:p-3 flex items-end border border-white/15 overflow-hidden">
+              <div className="absolute inset-0 z-0">
+                <TablePreviewCanvas table={worldTable} fill />
+                <div
+                  aria-hidden="true"
+                  className="pointer-events-none absolute inset-0 bg-gradient-to-t from-black/80 via-black/35 to-black/10"
+                />
               </div>
-              <div className="relative z-10 min-w-0 flex-1">
-                <span className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded-[5px] bg-white/12 text-[10px] font-semibold text-white/90 border border-white/15">
+              <div className="relative z-10 min-w-0 flex-1 drop-shadow-[0_1px_3px_rgba(0,0,0,0.85)]">
+                <span className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded-[5px] bg-black/45 backdrop-blur-[2px] text-[10px] font-semibold text-white/95 border border-white/20">
                   <Sparkles className="w-2.5 h-2.5 text-[#F05A1A]" />
                   World table
                 </span>
-                <div className="text-[12px] sm:text-[13px] font-bold text-white truncate mt-0.5">
+                <div className="text-[13px] sm:text-[14px] font-bold text-white truncate mt-0.5">
                   {worldTable.name}
                 </div>
-                <div className="text-[10px] sm:text-[11px] text-white/65 truncate capitalize">
+                <div className="text-[10px] sm:text-[11px] text-white/80 truncate capitalize">
                   {worldTable.rarity} cloth · {worldTable.pocketType}
                 </div>
               </div>

@@ -603,9 +603,9 @@ for (let offset = 0; offset < 7; offset++) {
   const d = new Date(2026, 6, 5 + offset); // Sun..Sat
   const wheel = getDailySpinWheel(d);
   seenSpinThemes.add(wheel.themeTitle);
-  assert.equal(wheel.slices.length, 8, `Expected 8 slices on day offset ${offset}`);
+  assert.equal(wheel.slices.length, 12, `Expected 12 slices on day offset ${offset}`);
   const picked = pickWeightedSpinSlice(wheel, () => 0.42);
-  assert.ok(picked.index >= 0 && picked.index < 8);
+  assert.ok(picked.index >= 0 && picked.index < 12);
   assert.ok(picked.slice.label.length > 0);
 }
 assert.equal(seenSpinThemes.size, 7, 'Each day of the week must have a distinct Lucky Spin theme');
