@@ -734,6 +734,7 @@ export interface ProgressionStore extends NonWalletPersistedData, WalletMirrorSt
   };
   recordChallengeOutcome: (params: {
     level: number;
+    slotIndex?: number;
     won: boolean;
     ballsPocketedByUser: number;
     maxStreakInMatch: number;
@@ -946,7 +947,7 @@ function applyMatchClubAndBoost(
   ) {
     boostBonusCoins = wallet.credit(
       params.rawEarnCoins,
-      `2x Coin Boost · ${params.boostLabel}`,
+      `2x Cash Boost · ${params.boostLabel}`,
       'earn'
     );
     draft.inventory = {
@@ -1201,7 +1202,7 @@ export const useProgressionStore = create<ProgressionStore>((set, get) => ({
     }
     const debited = wallet.debit(fee, `Entry fee · vs Bot (${tier})`, 'fee');
     if (!debited) {
-      return { ok: false, fee, reason: 'Insufficient coins' };
+      return { ok: false, fee, reason: 'Insufficient balance' };
     }
     set(readWalletMirror());
     return { ok: true, fee };
@@ -1507,9 +1508,9 @@ export const useProgressionStore = create<ProgressionStore>((set, get) => ({
     };
   },
 
-  recordChallengeOutcome: ({ level, won, ballsPocketedByUser, maxStreakInMatch }) => {
+  recordChallengeOutcome: ({ level, slotIndex = 0, won, ballsPocketedByUser, maxStreakInMatch }) => {
     const state = get();
-    const reward = won ? challengeRewardCoins(level) : 0;
+    const reward = won ? challengeRewardCoins(level, slotIndex) : 0;
     if (reward > 0) {
       wallet.credit(reward, `Challenge · Level ${level}`, 'earn');
     }
@@ -1578,11 +1579,11 @@ export const useProgressionStore = create<ProgressionStore>((set, get) => ({
     }
     const balance = wallet.getBalance();
     if (balance < tourn.entryFee) {
-      return { ok: false, reason: `Need ${tourn.entryFee} coins to enter` };
+      return { ok: false, reason: `Need $${tourn.entryFee.toLocaleString('en-US')} to enter` };
     }
     const debited = wallet.debit(tourn.entryFee, `Tournament Entry · ${tourn.name}`, 'fee');
     if (!debited) {
-      return { ok: false, reason: `Need ${tourn.entryFee} coins to enter` };
+      return { ok: false, reason: `Need $${tourn.entryFee.toLocaleString('en-US')} to enter` };
     }
 
     const bracket = createTournamentBracket(tourn);
@@ -1876,8 +1877,8 @@ export const useProgressionStore = create<ProgressionStore>((set, get) => ({
         clubXp: rolled.joinedClubId ? rolled.clubXp + slice.amount : rolled.clubXp,
       };
       headline = rolled.joinedClubId
-        ? `+${slice.amount} Club XP & ${bonusCoins} Coins`
-        : `${bonusCoins} Coins`;
+        ? `+${slice.amount.toLocaleString('en-US')} Club XP & $${bonusCoins.toLocaleString('en-US')}`
+        : `$${bonusCoins.toLocaleString('en-US')}`;
       detail = rolled.joinedClubId
         ? 'Applied to weekly Club Chest'
         : 'Join a club to collect weekly Club XP';
@@ -1889,7 +1890,7 @@ export const useProgressionStore = create<ProgressionStore>((set, get) => ({
         detail = `New ${granted.category === 'cue' ? 'Cue' : granted.category === 'table' ? 'Table' : 'Ball Set'} added to Inventory`;
       } else {
         coinsGained = wallet.credit(350, 'Lucky Spin · Duplicate skin fallback', 'prize');
-        headline = '350 Coins';
+        headline = '$350';
         detail = 'All featured skins already owned';
       }
     }
@@ -1946,8 +1947,8 @@ export const useProgressionStore = create<ProgressionStore>((set, get) => ({
     };
 
     const granted = grantRandomUnownedSkin(draft);
-    let title = '350 Coins';
-    let detail = 'All collection skins already owned — coin payout added';
+    let title = '$350';
+    let detail = 'All collection skins already owned — cash payout added';
     let coinsFallback = 0;
 
     if (granted.unlocked && granted.name) {
@@ -1956,7 +1957,7 @@ export const useProgressionStore = create<ProgressionStore>((set, get) => ({
         granted.category === 'cue' ? 'Cue' : granted.category === 'table' ? 'Table' : 'Ball Set'
       } in your Inventory`;
     } else {
-      coinsFallback = wallet.credit(350, 'Mystery Crate · Coin payout', 'prize');
+      coinsFallback = wallet.credit(350, 'Mystery Crate · Cash payout', 'prize');
     }
 
     const ach = evaluateAndClaimAchievements(draft);

@@ -548,7 +548,7 @@ function CoverflowCarouselInner<T>(
       style={{
         perspective: '1100px',
         transformStyle: 'preserve-3d',
-        touchAction: 'pan-y',
+        touchAction: 'none',
       }}
       className={`relative w-full h-full flex items-center justify-center overflow-hidden select-none ${className}`}
     >

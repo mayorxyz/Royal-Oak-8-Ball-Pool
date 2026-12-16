@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { ArrowRight, Award, Coins, Home, RotateCcw, Sparkles, Star, Trophy } from 'lucide-react';
+import { ArrowRight, Award, Home, RotateCcw, Sparkles, Star, Trophy } from 'lucide-react';
 import { soundEngine } from '../audio/soundEngine';
 import { ACHIEVEMENTS } from '../data/achievements';
 import { entryFee, isTierUnlocked } from '../economy/formulas';
@@ -7,7 +7,8 @@ import { getGameMode } from '../modes';
 import { StageDef } from '../modes/types';
 import { useGameStore } from '../store/useGameStore';
 import { useProgressionStore } from '../store/useProgressionStore';
-import { Button, Chip, TopBar } from './components';
+import { formatDollar, formatNumber } from '../utils/format';
+import { Button, Chip, CurrencyIcon, TopBar } from './components';
 import { NewRuleModal } from './tours';
 
 export const ResultsScreen: React.FC = () => {
@@ -64,48 +65,54 @@ export const ResultsScreen: React.FC = () => {
     : 0;
 
   return (
-    <div className="h-dvh w-dvw bg-[#F2F2F4] flex flex-col safe-area-landscape gap-2 overflow-hidden p-2">
+    <div className="h-dvh w-dvw bg-[#F2F2F4] flex flex-col safe-area-landscape gap-1.5 overflow-hidden">
       <TopBar
         title={resultSummary.title}
         leftMode="back"
         onLeftClick={handleExit}
         rightContent={
-          <Chip variant={resultSummary.won ? 'accent' : 'neutral'} className="text-[10px] font-bold uppercase tracking-wider px-2 py-0.5">
+          <Chip variant={resultSummary.won ? 'accent' : 'neutral'} className="text-[11px] font-bold uppercase tracking-wider px-2.5 py-1">
             {resultSummary.won ? 'Victory' : 'Frame Ended'}
           </Chip>
         }
       />
 
-      {/* SINGLE CONSOLIDATED CARD */}
-      <div className="flex-1 min-h-0 max-w-6xl w-full mx-auto">
-        <div className="h-full bg-white rounded-2xl shadow-xl border border-[#ECECEE] flex flex-col landscape:flex-row overflow-hidden">
-          
+      {/* Consolidated Zero-Scroll Landscape Card */}
+      <div className="flex-1 min-h-0 max-w-5xl w-full mx-auto overflow-hidden">
+        <div className="h-full bg-white rounded-[18px] shadow-soft border border-[#ECECEE] flex flex-row overflow-hidden">
           {/* LEFT: Visual Summary & Economy */}
-          <div className="landscape:w-2/5 portrait:w-full bg-[#FAFAFA] border-b landscape:border-b-0 landscape:border-r border-[#ECECEE] p-4 flex flex-col justify-between gap-4">
-            <div className="space-y-3">
-              <div className="flex items-center justify-between">
-                {(resultSummary.isTour || isChampionship) && (
-                  <div className="flex gap-1">
-                    {[1, 2, 3].map((n) => (
-                      <Star key={n} className={`w-5 h-5 ${n <= resultSummary.stars ? 'text-[#F05A1A] fill-[#F05A1A]' : 'text-[#D9D9DD]'}`} strokeWidth={1.75} />
-                    ))}
-                  </div>
-                )}
-              </div>
-              
-              <div>
-                <h2 className="text-xl font-black text-[#111111] leading-tight">{resultSummary.title}</h2>
-                <p className="text-sm text-[#8A8A8E] mt-1">{resultSummary.subtitle}</p>
+          <div className="w-[42%] bg-[#FAFAFA] border-r border-[#ECECEE] p-3 h-xs:p-2 flex flex-col justify-between gap-2 overflow-hidden">
+            <div className="space-y-1.5 min-w-0">
+              {(resultSummary.isTour || isChampionship) && (
+                <div className="flex gap-1">
+                  {[1, 2, 3].map((n) => (
+                    <Star
+                      key={n}
+                      className={`w-4 h-4 sm:w-5 sm:h-5 ${n <= resultSummary.stars ? 'text-[#F05A1A] fill-[#F05A1A]' : 'text-[#D9D9DD]'}`}
+                      strokeWidth={1.75}
+                    />
+                  ))}
+                </div>
+              )}
+
+              <div className="min-w-0">
+                <h2 className="text-[clamp(15px,2.3dvw,20px)] font-black text-[#111111] leading-tight truncate">
+                  {resultSummary.title}
+                </h2>
+                <p className="text-[11px] sm:text-[12px] text-[#8A8A8E] mt-0.5 line-clamp-2">
+                  {resultSummary.subtitle}
+                </p>
               </div>
 
-              {/* Mode Specific Status */}
               {(isChampionship || isEvent || isClub || isTournament) && (
-                <div className="rounded-xl bg-white border border-[#ECECEE] p-3 space-y-2 shadow-sm">
+                <div className="rounded-[12px] bg-white border border-[#ECECEE] p-2 space-y-1 shadow-2xs">
                   {isChampionship && resultSummary.championshipStarsTarget !== undefined && (
                     <div>
-                      <div className="flex justify-between text-[11px] mb-1">
-                        <span className="font-medium text-[#111111]">Championship Progress</span>
-                        <span className="font-num font-bold text-[#F05A1A]">{resultSummary.championshipStarsAfter}/{resultSummary.championshipStarsTarget}</span>
+                      <div className="flex justify-between text-[10px] sm:text-[11px] mb-1">
+                        <span className="font-medium text-[#111111]">Championship</span>
+                        <span className="font-num font-bold text-[#F05A1A]">
+                          {formatNumber(resultSummary.championshipStarsAfter ?? 0)}/{formatNumber(resultSummary.championshipStarsTarget)}
+                        </span>
                       </div>
                       <div className="h-1.5 w-full rounded-full bg-[#F2F2F4] overflow-hidden">
                         <div className="h-full rounded-full bg-[#F05A1A]" style={{ width: `${champPct}%` }} />
@@ -113,67 +120,65 @@ export const ResultsScreen: React.FC = () => {
                     </div>
                   )}
                   {isEvent && resultSummary.eventPointsEarned !== undefined && (
-                    <div className="flex justify-between text-xs">
+                    <div className="flex justify-between text-[11px]">
                       <span className="text-[#8A8A8E]">Event Points</span>
-                      <span className="font-bold text-[#F05A1A]">+{resultSummary.eventPointsEarned}</span>
+                      <span className="font-num font-bold text-[#F05A1A]">+{formatNumber(resultSummary.eventPointsEarned)}</span>
                     </div>
                   )}
                   {isClub && resultSummary.clubXpAdded !== undefined && resultSummary.clubXpAdded > 0 && (
-                    <div className="flex justify-between text-xs">
-                      <span className="text-[#8A8A8E]">Club XP Earned</span>
-                      <span className="font-bold text-[#F05A1A]">+{resultSummary.clubXpAdded}</span>
+                    <div className="flex justify-between text-[11px]">
+                      <span className="text-[#8A8A8E]">Club XP</span>
+                      <span className="font-num font-bold text-[#F05A1A]">+{formatNumber(resultSummary.clubXpAdded)}</span>
                     </div>
                   )}
                 </div>
               )}
             </div>
 
-            {/* Big Economy Delta */}
-            <div className="bg-[#111111] text-white rounded-xl p-4 shadow-lg relative overflow-hidden">
-              <div className="absolute top-0 right-0 p-2 opacity-10">
-                <Coins className="w-16 h-16" />
+            {/* Economy Delta Card */}
+            <div className="bg-[#111111] text-white rounded-[14px] p-2.5 sm:p-3 shadow-md relative overflow-hidden shrink-0">
+              <div className="absolute top-0 right-0 p-1.5 opacity-15 pointer-events-none">
+                <CurrencyIcon tone="bright" className="w-12 h-12" strokeWidth={2.2} />
               </div>
               <div className="relative z-10">
-                <div className="text-[10px] uppercase tracking-widest text-gray-400 mb-2">Net Balance Change</div>
-                <div className="flex items-baseline gap-2">
-                  <span className="text-3xl font-black font-num text-[#F05A1A]">
-                    {netDelta >= 0 ? '+' : ''}{netDelta}
+                <div className="text-[10px] uppercase tracking-wider text-gray-400">Net Balance</div>
+                <div className="flex items-baseline gap-1 mt-0.5">
+                  <span className="text-[clamp(20px,3.2dvw,28px)] font-black font-num text-[#22C55E] leading-none">
+                    {formatDollar(netDelta, { signed: true })}
                   </span>
-                  <span className="text-xs text-gray-400">coins</span>
                 </div>
-                <div className="mt-2 pt-2 border-t border-white/10 flex justify-between text-[11px] text-gray-400">
-                  <span>Start: {coinsBefore}</span>
-                  <span>End: {coinsAfter}</span>
+                <div className="mt-1.5 pt-1.5 border-t border-white/10 flex justify-between text-[10px] text-gray-400 font-num">
+                  <span>Before: {formatDollar(coinsBefore)}</span>
+                  <span>Now: {formatDollar(coinsAfter)}</span>
                 </div>
               </div>
             </div>
           </div>
 
           {/* RIGHT: Breakdown, Achievements & Actions */}
-          <div className="landscape:w-3/5 portrait:w-full flex flex-col min-h-0">
-            
-            {/* Scrollable Content Area */}
-            <div className="flex-1 overflow-y-auto custom-scroll p-4 space-y-6">
-              
-              {/* Achievement Carousel */}
+          <div className="w-[58%] flex flex-col justify-between min-h-0 overflow-hidden">
+            <div className="flex-1 min-h-0 p-3 h-xs:p-2 flex flex-col justify-between gap-2 overflow-hidden">
+              {/* New Achievements (Compact Grid, No Scroll) */}
               {resultSummary.newlyUnlockedAchievements.length > 0 && (
-                <div>
-                  <div className="flex items-center gap-2 mb-3">
-                    <Sparkles className="w-4 h-4 text-[#F05A1A]" />
-                    <h3 className="text-sm font-bold uppercase tracking-wide text-[#111111]">New Achievements</h3>
+                <div className="shrink-0">
+                  <div className="flex items-center gap-1.5 mb-1">
+                    <Sparkles className="w-3.5 h-3.5 text-[#F05A1A]" />
+                    <h3 className="text-[11px] font-bold uppercase tracking-wide text-[#111111]">
+                      Unlocked ({resultSummary.newlyUnlockedAchievements.length})
+                    </h3>
                   </div>
-                  <div className="flex gap-3 overflow-x-auto pb-2 custom-scroll">
-                    {resultSummary.newlyUnlockedAchievements.map((id) => {
+                  <div className="grid grid-cols-2 gap-1.5">
+                    {resultSummary.newlyUnlockedAchievements.slice(0, 2).map((id) => {
                       const def = ACHIEVEMENTS.find((a) => a.id === id);
                       return (
-                        <div key={id} className="min-w-[160px] p-3 rounded-lg bg-gradient-to-br from-[#FFF1EA] to-white border border-[#F05A1A]/20 flex flex-col gap-2">
-                          <div className="flex justify-between items-start">
-                            <Award className="w-5 h-5 text-[#F05A1A]" />
-                            <span className="text-[10px] font-bold bg-[#F05A1A] text-white px-1.5 py-0.5 rounded">
-                              +{def?.rewardCoins}
-                            </span>
-                          </div>
-                          <div className="text-xs font-bold text-[#111111] line-clamp-2">{def?.title}</div>
+                        <div key={id} className="px-2 py-1.5 rounded-[10px] bg-[#FFF6F1] border border-[#F05A1A]/20 flex items-center justify-between gap-1.5 min-w-0">
+                          <span className="inline-flex items-center gap-1 text-[11px] font-bold text-[#111111] truncate">
+                            <Award className="w-3.5 h-3.5 text-[#F05A1A] shrink-0" />
+                            <span className="truncate">{def?.title}</span>
+                          </span>
+                          <span className="text-[10px] font-num font-bold text-[#16A34A] shrink-0">
+                            +{formatDollar(def?.rewardCoins ?? 0)}
+                          </span>
                         </div>
                       );
                     })}
@@ -181,55 +186,57 @@ export const ResultsScreen: React.FC = () => {
                 </div>
               )}
 
-              {/* Detailed Breakdown */}
-              <div>
-                <h3 className="text-sm font-bold uppercase tracking-wide text-[#111111] mb-3">Coin Breakdown</h3>
-                <div className="bg-[#F8F8F9] rounded-xl divide-y divide-[#ECECEE]">
-                  <div className="px-4 py-2.5 flex justify-between text-xs">
+              {/* Compact Reward Breakdown */}
+              <div className="flex-1 min-h-0 flex flex-col justify-center overflow-hidden">
+                <h3 className="text-[11px] font-bold uppercase tracking-wide text-[#111111] mb-1 shrink-0">
+                  Payout Breakdown
+                </h3>
+                <div className="bg-[#F8F8F9] rounded-[12px] border border-[#ECECEE] divide-y divide-[#ECECEE] overflow-hidden text-[11px] sm:text-[12px]">
+                  <div className="px-3 py-1.5 flex justify-between">
                     <span className="text-[#8A8A8E]">Base reward</span>
-                    <span className="font-num font-semibold text-[#111111]">+{resultSummary.baseCoins}</span>
+                    <span className="font-num font-semibold text-[#111111]">+{formatDollar(resultSummary.baseCoins)}</span>
                   </div>
                   {(resultSummary.bonusCoins > 0 || isVsBot) && (
-                    <div className="px-4 py-2.5 flex justify-between text-xs">
+                    <div className="px-3 py-1.5 flex justify-between">
                       <span className="text-[#8A8A8E]">{resultSummary.isTour ? 'World bonus' : 'Shot bonuses'}</span>
-                      <span className="font-num font-semibold text-[#111111]">+{resultSummary.bonusCoins}</span>
+                      <span className="font-num font-semibold text-[#111111]">+{formatDollar(resultSummary.bonusCoins)}</span>
                     </div>
                   )}
                   {(resultSummary.prizeCoins > 0 || isVsBot) && (
-                    <div className="px-4 py-2.5 flex justify-between text-xs">
+                    <div className="px-3 py-1.5 flex justify-between">
                       <span className="text-[#8A8A8E]">Match prize</span>
-                      <span className="font-num font-semibold text-[#F05A1A]">+{resultSummary.prizeCoins}</span>
+                      <span className="font-num font-semibold text-[#16A34A]">+{formatDollar(resultSummary.prizeCoins)}</span>
                     </div>
                   )}
                   {resultSummary.entryFeePaid > 0 && (
-                    <div className="px-4 py-2.5 flex justify-between text-xs">
+                    <div className="px-3 py-1.5 flex justify-between">
                       <span className="text-[#8A8A8E]">Entry fee</span>
-                      <span className="font-num font-semibold text-[#111111]">-{resultSummary.entryFeePaid}</span>
+                      <span className="font-num font-semibold text-[#111111]">-{formatDollar(resultSummary.entryFeePaid)}</span>
                     </div>
                   )}
                   {resultSummary.floorTopUpCoins > 0 && (
-                    <div className="px-4 py-2.5 flex justify-between text-xs">
+                    <div className="px-3 py-1.5 flex justify-between">
                       <span className="text-[#8A8A8E]">Floor protection</span>
-                      <span className="font-num font-semibold text-[#F05A1A]">+{resultSummary.floorTopUpCoins}</span>
+                      <span className="font-num font-semibold text-[#16A34A]">+{formatDollar(resultSummary.floorTopUpCoins)}</span>
                     </div>
                   )}
-                  <div className="px-4 py-2.5 flex justify-between text-xs bg-white rounded-b-xl">
+                  <div className="px-3 py-1.5 flex justify-between bg-white">
                     <span className="font-bold text-[#111111]">Total Credited</span>
-                    <span className="font-num font-bold text-[#F05A1A]">+{resultSummary.coinsEarned}</span>
+                    <span className="font-num font-bold text-[#16A34A]">+{formatDollar(resultSummary.coinsEarned)}</span>
                   </div>
                 </div>
               </div>
             </div>
 
-            {/* Sticky Action Footer */}
-            <div className="shrink-0 p-4 border-t border-[#ECECEE] bg-white flex flex-wrap sm:flex-nowrap gap-3">
+            {/* Action Footer */}
+            <div className="shrink-0 px-3 py-2 border-t border-[#ECECEE] bg-white flex gap-2">
               <Button
                 variant="secondary"
                 icon={<Home className="w-4 h-4" />}
                 onClick={handleExit}
-                className="flex-1 min-h-[48px] text-sm font-semibold"
+                className="flex-1 min-h-[44px]"
               >
-                {resultSummary.isTour ? 'Tours' : isTournament ? 'Bracket' : isChampionship ? 'Championships' : isChallenge ? 'Challenges' : isEvent ? 'Events' : 'Home'}
+                {resultSummary.isTour ? 'Tours' : isTournament ? 'Bracket' : isChampionship ? 'Champs' : isChallenge ? 'Challenges' : isEvent ? 'Events' : 'Home'}
               </Button>
 
               {isTournament ? (
@@ -240,7 +247,7 @@ export const ResultsScreen: React.FC = () => {
                     soundEngine.playUiTap();
                     navigate(resultSummary.tournamentWonCup ? 'tournament_trophy' : 'tournaments');
                   }}
-                  className="flex-[1.5] min-h-[48px] text-sm font-semibold"
+                  className="flex-[1.4] min-h-[44px]"
                 >
                   {resultSummary.tournamentWonCup ? 'View Trophy' : 'View Bracket'}
                 </Button>
@@ -252,9 +259,9 @@ export const ResultsScreen: React.FC = () => {
                     soundEngine.playUiTap();
                     startChallenge(resultSummary.nextChallengeLevel!);
                   }}
-                  className="flex-[1.5] min-h-[48px] text-sm font-semibold"
+                  className="flex-[1.4] min-h-[44px]"
                 >
-                  Next Level ({resultSummary.nextChallengeLevel})
+                  Next Lv.{resultSummary.nextChallengeLevel}
                 </Button>
               ) : nextStage ? (
                 <Button
@@ -268,7 +275,7 @@ export const ResultsScreen: React.FC = () => {
                       startTourStage(resultSummary.tourId, nextStage!.id);
                     }
                   }}
-                  className="flex-[1.5] min-h-[48px] text-sm font-semibold"
+                  className="flex-[1.4] min-h-[44px]"
                 >
                   Next Stage
                 </Button>
@@ -281,9 +288,9 @@ export const ResultsScreen: React.FC = () => {
                     const started = restartCurrentMatch();
                     if (!started) navigate('mode_select');
                   }}
-                  className="flex-[1.5] min-h-[48px] text-sm font-semibold"
+                  className="flex-[1.4] min-h-[44px]"
                 >
-                  {isVsBot ? `Replay · ${replayFee}` : 'Replay Match'}
+                  {isVsBot ? `Replay · ${formatDollar(replayFee)}` : 'Replay'}
                 </Button>
               ) : (
                 <Button
@@ -292,7 +299,7 @@ export const ResultsScreen: React.FC = () => {
                     soundEngine.playUiTap();
                     navigate('mode_select');
                   }}
-                  className="flex-[1.5] min-h-[48px] text-sm font-semibold"
+                  className="flex-[1.4] min-h-[44px]"
                 >
                   Choose Mode
                 </Button>

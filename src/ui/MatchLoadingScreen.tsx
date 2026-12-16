@@ -161,13 +161,20 @@ export const MatchLoadingScreen: React.FC = () => {
 
   const rack = useMemo(() => buildRack(isNine ? DIAMOND_ROWS : TRIANGLE_ROWS), [isNine]);
 
+  const orientationBlocked = useGameStore((s) => s.orientationBlocked);
+
   useEffect(() => {
-    const start = performance.now();
+    let elapsed = 0;
+    let lastTime = performance.now();
     let rafId = 0;
 
     const tick = (now: number) => {
-      const p = Math.min(1, (now - start) / LOAD_MS);
-      // Ease out cubic for a smooth, premium "locking in" finish
+      const dt = Math.min(100, Math.max(0, now - lastTime));
+      lastTime = now;
+      if (!useGameStore.getState().orientationBlocked && !document.hidden) {
+        elapsed += dt;
+      }
+      const p = Math.min(1, elapsed / LOAD_MS);
       const eased = 0.1 + (1 - Math.pow(1 - p, 3)) * 0.9;
       setProgress(eased);
       if (p < 1) {
@@ -179,7 +186,7 @@ export const MatchLoadingScreen: React.FC = () => {
 
     rafId = window.requestAnimationFrame(tick);
     return () => window.cancelAnimationFrame(rafId);
-  }, [navigate]);
+  }, [navigate, orientationBlocked]);
 
   const pct = Math.round(progress * 100);
   const status =
@@ -234,25 +241,25 @@ export const MatchLoadingScreen: React.FC = () => {
         .ml-enter { animation: ml-enter 400ms cubic-bezier(0.16, 1, 0.3, 1) both; }
       `}</style>
 
-      <div className="w-full max-w-lg px-4 flex flex-col items-center gap-4 h-compact:gap-3 ml-enter">
+      <div className="w-full max-w-lg px-3 flex flex-col items-center gap-3 h-compact:gap-2 h-xs:gap-1.5 ml-enter">
         {/* Header Info */}
-        <div className="text-center min-w-0 w-full space-y-1">
-          <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-white/70 border border-white/80 backdrop-blur-sm shadow-sm">
+        <div className="text-center min-w-0 w-full space-y-0.5">
+          <div className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full bg-white/70 border border-white/80 backdrop-blur-sm shadow-sm h-xs:hidden">
             <span className="w-1.5 h-1.5 rounded-full bg-[#10B981] animate-pulse" />
             <p className="text-[10px] tracking-[0.15em] uppercase text-[#555] font-bold">
               Preparing Table
             </p>
           </div>
-          <h1 className="text-[clamp(16px,3.5dvw,20px)] font-bold text-[#111111] mt-2 truncate px-2">
+          <h1 className="text-[clamp(15px,3dvw,20px)] font-bold text-[#111111] truncate px-2 leading-tight">
             {matchLabel}
           </h1>
-          <p className="text-[12px] text-[#8A8A8E] font-medium">{subLabel}</p>
+          <p className="text-[11px] sm:text-[12px] text-[#8A8A8E] font-medium truncate">{subLabel}</p>
         </div>
 
         {/* Break Animation Container */}
         <div
-          className="ml-table-container w-full max-w-[440px] h-compact:max-w-[300px] rounded-[22px] border-[3px] border-[#2a1a0e] bg-[#2a1a0e] p-1.5"
-          style={{ boxShadow: '0 24px 40px -12px rgba(17,17,17,0.5), inset 0 1px 0 rgba(255,255,255,0.1)' }}
+          className="ml-table-container w-full max-w-[420px] h-compact:max-w-[270px] h-xs:max-w-[215px] rounded-[18px] border-[3px] border-[#2a1a0e] bg-[#2a1a0e] p-1"
+          style={{ boxShadow: '0 20px 32px -12px rgba(17,17,17,0.5), inset 0 1px 0 rgba(255,255,255,0.1)' }}
         >
           <svg viewBox="0 0 320 180" className="w-full h-auto block rounded-[16px]" aria-hidden="true">
             <defs>
@@ -379,26 +386,27 @@ export const MatchLoadingScreen: React.FC = () => {
         </div>
 
         {/* Progress Section */}
-        <div className="w-full max-w-[320px] space-y-2">
+        <div className="w-full max-w-[300px] space-y-1">
           <div className="h-1.5 w-full rounded-full bg-[#E4E4E8] overflow-hidden shadow-[inset_0_1px_2px_rgba(17,17,17,0.1)] relative">
             <div
               className="h-full rounded-full bg-gradient-to-r from-[#F05A1A] to-[#FF8C42] shadow-[0_0_10px_rgba(240,90,26,0.4)] transition-all duration-100 ease-linear"
               style={{ width: `${pct}%` }}
             />
           </div>
-          <div className="flex justify-between items-center text-[11px] font-medium">
-            <span className="text-[#6B7280] flex items-center gap-2">
-              <span className="w-1.5 h-1.5 rounded-full bg-[#F05A1A] animate-pulse" />
-              {status} {tableName ? `· ${tableName}` : ''}
+          <div className="flex justify-between items-center text-[11px] font-medium gap-2">
+            <span className="text-[#6B7280] flex items-center gap-1.5 truncate">
+              <span className="w-1.5 h-1.5 rounded-full bg-[#F05A1A] animate-pulse shrink-0" />
+              <span className="truncate">{status} {tableName ? `· ${tableName}` : ''}</span>
             </span>
-            <span className="font-mono text-[#111111] tabular-nums">{pct}%</span>
+            <span className="font-mono text-[#111111] tabular-nums shrink-0">{pct}%</span>
           </div>
         </div>
 
         {/* Skip Button */}
         <button
+          type="button"
           onClick={() => navigate('game')}
-          className="group flex items-center gap-2 px-5 py-2 rounded-full bg-white border border-[#E4E4E8] text-[#111111] text-[13px] font-semibold shadow-sm transition-all duration-200 hover:shadow-md hover:scale-[1.02] active:scale-[0.98]"
+          className="group min-h-[44px] flex items-center gap-2 px-5 rounded-full bg-white border border-[#E4E4E8] text-[#111111] text-[13px] font-semibold shadow-sm transition-all duration-200 hover:shadow-md active:scale-[0.98] cursor-pointer"
         >
           <Play className="w-3.5 h-3.5 fill-current transition-transform group-hover:translate-x-0.5" />
           <span>Enter table now</span>

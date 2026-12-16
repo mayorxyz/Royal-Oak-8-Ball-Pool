@@ -1,7 +1,6 @@
 import React, { useCallback, useMemo, useRef, useState } from 'react';
 import {
   ChevronLeft,
-  Coins,
   Lock,
   Star,
   Trophy,
@@ -10,9 +9,11 @@ import { soundEngine } from '../audio/soundEngine';
 import { getChampionships } from '../modes/championships';
 import { useGameStore } from '../store/useGameStore';
 import { useProgressionStore } from '../store/useProgressionStore';
+import { formatNumber } from '../utils/format';
 import {
   Chip,
   CoverflowCarousel,
+  CurrencyIcon,
   FullTableCardCanvas,
   NavRail,
   TABLE_ASPECT,
@@ -103,7 +104,7 @@ export const ChampionshipScreen: React.FC = () => {
                 soundEngine.playUiTap();
                 navigate('menu');
               }}
-              className="press-feedback hit-expand w-9 h-9 sm:w-10 sm:h-10 rounded-full bg-white hover:bg-[#F7F7F9] border border-[#E2E2E7] text-[#111111] flex items-center justify-center cursor-pointer shadow-xs shrink-0 transition-colors"
+              className="press-feedback w-11 h-11 min-w-[44px] min-h-[44px] rounded-full bg-white hover:bg-[#F7F7F9] border border-[#E2E2E7] text-[#111111] flex items-center justify-center cursor-pointer shadow-xs shrink-0 transition-colors"
             >
               <ChevronLeft className="w-5 h-5" strokeWidth={2.2} />
             </button>
@@ -134,14 +135,14 @@ export const ChampionshipScreen: React.FC = () => {
               className="py-1 px-2 sm:py-1.5 sm:px-2.5 rounded-full bg-white border border-[#E2E2E7] text-[#111111] shadow-2xs"
             >
               <Star className="w-3.5 h-3.5 text-[#F05A1A] fill-[#F05A1A]" strokeWidth={2} />
-              <span className="font-num font-bold text-[12px]">{totalStars}</span>
+              <span className="font-num font-bold text-[12px]">{formatNumber(totalStars)}</span>
             </Chip>
             <Chip
               variant="neutral"
               className="py-1 px-2 sm:py-1.5 sm:px-2.5 rounded-full bg-white border border-[#E2E2E7] text-[#111111] shadow-2xs"
             >
-              <Coins className="w-3.5 h-3.5 text-[#F05A1A]" strokeWidth={2} />
-              <span className="font-num font-bold text-[12px]">{prog.coins}</span>
+              <CurrencyIcon className="w-3.5 h-3.5" strokeWidth={2.4} />
+              <span className="font-num font-bold text-[12px]">{formatNumber(prog.coins)}</span>
             </Chip>
           </div>
         </header>
@@ -229,50 +230,50 @@ export const ChampionshipScreen: React.FC = () => {
                     />
 
                     {/* Top Felt Row: Stage + Ruleset & Star Progress */}
-                    <div className="relative z-10 flex items-center justify-between gap-2">
-                      <span className="px-2.5 py-0.5 rounded-md bg-black/45 backdrop-blur-xs border border-white/15 text-[12px] font-num font-extrabold tracking-wider uppercase text-amber-200 shadow-sm">
+                    <div className="relative z-10 flex items-center justify-between gap-1.5">
+                      <span className="px-2 py-0.5 rounded-md bg-black/50 border border-white/15 text-[10px] sm:text-[12px] font-num font-extrabold tracking-wide uppercase text-amber-200 shadow-sm truncate">
                         #{champ.index} · {champ.gameType === 'nineBall' ? '9-Ball' : '8-Ball'} · {champ.pocketCallLabel}
                       </span>
 
-                      <span className="px-2.5 py-0.5 rounded-md bg-black/45 backdrop-blur-xs border border-white/15 text-[12px] font-num font-extrabold text-white inline-flex items-center gap-1 shadow-sm">
+                      <span className="px-2 py-0.5 rounded-md bg-black/50 border border-white/15 text-[10px] sm:text-[12px] font-num font-extrabold text-white inline-flex items-center gap-1 shadow-sm shrink-0">
                         <Star
-                          className="w-3.5 h-3.5 text-amber-300 fill-amber-300"
+                          className="w-3 h-3 text-amber-300 fill-amber-300"
                           strokeWidth={2}
                         />
-                        {rec.stars}/{target}
+                        {formatNumber(rec.stars)}/{formatNumber(target)}
                       </span>
                     </div>
 
                     {/* Center Stylized Championship Title & Table Metadata */}
-                    <div className="relative z-10 my-auto text-center px-2">
-                      <div className="text-[12px] h-short:hidden font-bold uppercase tracking-[0.14em] text-white/90 drop-shadow-[0_1px_4px_rgba(0,0,0,0.85)]">
+                    <div className="relative z-10 my-auto text-center px-1.5">
+                      <div className="text-[11px] h-short:hidden font-bold uppercase tracking-[0.14em] text-white/90 drop-shadow-[0_1px_4px_rgba(0,0,0,0.85)]">
                         {champ.tableSkin.name}
                       </div>
-                      <h3 className="mt-1 text-[clamp(20px,3.6dvw,28px)] h-short:text-[18px] leading-tight line-clamp-2">
+                      <h3 className="mt-0.5 text-[clamp(16px,3.2dvw,26px)] h-short:text-[16px] h-xs:text-[15px] leading-tight line-clamp-2">
                         <span className="inline-block" style={text.style}>
                           {champ.name}
                         </span>
                       </h3>
-                      <div className="mt-1 text-[12px] font-bold italic text-white drop-shadow-[0_1px_4px_rgba(0,0,0,0.9)] truncate">
+                      <div className="mt-0.5 text-[11px] h-xs:hidden font-bold italic text-white drop-shadow-[0_1px_4px_rgba(0,0,0,0.9)] truncate">
                         {maxed ? 'Championship cleared' : text.line}
                       </div>
                     </div>
 
                     {/* Bottom Felt Row: Tap Prompt & Progress Bar */}
-                    <div className="relative z-10 space-y-1.5">
-                      <div className="flex items-center justify-between text-[12px] font-num font-bold text-white drop-shadow-[0_1px_4px_rgba(0,0,0,0.9)]">
-                        <span>
+                    <div className="relative z-10 space-y-1">
+                      <div className="flex items-center justify-between text-[11px] sm:text-[12px] font-num font-bold text-white drop-shadow-[0_1px_4px_rgba(0,0,0,0.9)]">
+                        <span className="truncate">
                           {unlocked
                             ? isSelected
                               ? maxed
-                                ? 'Tap table · Coin match'
+                                ? 'Tap table · Cash match'
                                 : 'Tap table to play'
                               : 'Tap to center'
                             : 'Locked'}
                         </span>
-                        <span>{pct}%</span>
+                        <span className="shrink-0">{pct}%</span>
                       </div>
-                      <div className="h-2 w-full rounded-full bg-black/45 overflow-hidden border border-white/15">
+                      <div className="h-1.5 sm:h-2 w-full rounded-full bg-black/45 overflow-hidden border border-white/15">
                         <div
                           className="h-full rounded-full bg-[#F05A1A] transition-all duration-300"
                           style={{ width: `${pct}%` }}

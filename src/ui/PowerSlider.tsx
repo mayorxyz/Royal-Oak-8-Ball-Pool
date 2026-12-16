@@ -127,7 +127,12 @@ export const PowerSlider: React.FC<PowerSliderProps> = ({
 
     const render = (now: number) => {
       if (!mounted) return;
-      const dt = Math.min(0.05, (now - lastFrameTimeRef.current) / 1000);
+      if (typeof document !== 'undefined' && document.hidden) {
+        lastFrameTimeRef.current = now;
+        rafRef.current = requestAnimationFrame(render);
+        return;
+      }
+      const dt = Math.min(0.05, Math.max(0, (now - lastFrameTimeRef.current) / 1000));
       lastFrameTimeRef.current = now;
 
       // 1. Update smooth cue position based on current motion phase
@@ -182,7 +187,7 @@ export const PowerSlider: React.FC<PowerSliderProps> = ({
       const canvas = canvasRef.current;
       const { width: w, height: h } = trackSize;
       if (canvas && w > 0 && h > 0) {
-        const dpr = Math.min(typeof window !== 'undefined' ? window.devicePixelRatio || 1 : 1, 2);
+        const dpr = Math.min(typeof window !== 'undefined' ? window.devicePixelRatio || 1 : 1, 3);
         const targetW = Math.round(w * dpr);
         const targetH = Math.round(h * dpr);
         if (canvas.width !== targetW || canvas.height !== targetH) {
@@ -485,8 +490,12 @@ export const PowerSlider: React.FC<PowerSliderProps> = ({
   }
 
   return (
-    <div className="w-9 flex flex-col items-center gap-1 select-none py-0.5 touch-none-canvas">
-      <span className="text-[10px] font-num font-bold tracking-tight text-[#1A1A1A] shrink-0 leading-none">
+    <div className="w-11 flex-1 min-h-[108px] max-h-[290px] flex flex-col items-center gap-1 select-none py-0.5 touch-none-canvas">
+      <span
+        className={`text-[10px] font-num font-bold tracking-tight shrink-0 leading-none ${
+          isCancelZone ? 'text-[#F05A1A]' : 'text-[#1A1A1A]'
+        }`}
+      >
         {active ? (isCancelZone ? 'Cancel' : `${displayPct}%`) : 'Power'}
       </span>
 
@@ -509,7 +518,8 @@ export const PowerSlider: React.FC<PowerSliderProps> = ({
           e.stopPropagation();
           finishDrag(true);
         }}
-        className={`relative w-8.5 h-[clamp(120px,38dvh,280px)] rounded-[13px] border-[1.5px] overflow-hidden transition-all duration-150 touch-none-canvas shadow-[inset_0_2px_5px_rgba(0,0,0,0.6),0_2px_6px_rgba(0,0,0,0.18)] ${
+        aria-label="Shot power slider"
+        className={`relative w-11 min-w-[44px] flex-1 min-h-[90px] rounded-[13px] border-[1.5px] overflow-hidden transition-all duration-150 touch-none-canvas shadow-[inset_0_2px_5px_rgba(0,0,0,0.6),0_2px_6px_rgba(0,0,0,0.18)] ${
           disabled
             ? 'border-[#DCDCE0] opacity-45 cursor-not-allowed'
             : active

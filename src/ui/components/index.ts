@@ -1,5 +1,6 @@
 export { Card } from './Card';
 export { Chip } from './Chip';
+export { CurrencyIcon } from './CurrencyIcon';
 export { Button } from './Button';
 export { TopBar } from './TopBar';
 export { NavRail, type NavTab } from './NavRail';
@@ -22,6 +23,7 @@ export {
   TABLE_ASPECT,
   getTableCardGeometry,
 } from './FullTableCardCanvas';
+export { PagedGrid, type PagedGridLayout } from './PagedGrid';
 export {
   CoverflowCarousel,
   type CoverflowCardSize,

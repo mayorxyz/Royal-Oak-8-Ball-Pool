@@ -37,7 +37,7 @@ export const ExitConfirmModal: React.FC<ExitConfirmModalProps> = ({
           <LogOut className="w-5 h-5" strokeWidth={1.75} />
         </div>
         <p className="text-[13px] text-[#8A8A8E] leading-relaxed">
-          Your coins, skins, and tour progress are saved automatically.
+          Your balance, skins, and tour progress are saved automatically.
         </p>
       </div>
     </Modal>

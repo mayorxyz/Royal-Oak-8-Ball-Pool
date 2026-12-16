@@ -102,6 +102,28 @@ export function registerAndroidBackHandler(onBack: () => void): () => void {
   };
 }
 
+export function registerAppStateListener(
+  onStateChange: (isActive: boolean) => void
+): () => void {
+  let removeCapListener: (() => void) | undefined;
+
+  if (isNativeCapacitor()) {
+    CapApp.addListener('appStateChange', ({ isActive }) => {
+      onStateChange(isActive);
+    })
+      .then((handle) => {
+        removeCapListener = () => {
+          void handle.remove();
+        };
+      })
+      .catch(() => {});
+  }
+
+  return () => {
+    removeCapListener?.();
+  };
+}
+
 export async function exitNativeApp(): Promise<void> {
   if (!isNativeCapacitor()) return;
   try {

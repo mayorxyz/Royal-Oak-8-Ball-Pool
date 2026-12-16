@@ -105,6 +105,7 @@ export interface GameSessionState {
   screen: ScreenId;
   history: ScreenId[];
   paused: boolean;
+  orientationBlocked: boolean;
   exitConfirmOpen: boolean;
   matchKey: number;
   selectedMapTourId: TourId;
@@ -116,6 +117,7 @@ export interface GameSessionState {
   activeStageId: string | null;
   activeChampionshipId: string | null;
   activeChallengeLevel: number;
+  activeChallengeSlot: number;
   activeEventId: string | null;
   activeClubName: string | null;
   activeTournamentId: TournamentId | null;
@@ -162,13 +164,14 @@ export interface GameSessionState {
   setSelectedMapTourId: (tourId: TourId) => void;
   goBack: () => void;
   setPaused: (paused: boolean) => void;
+  setOrientationBlocked: (blocked: boolean) => void;
   setExitConfirmOpen: (open: boolean) => void;
   startVsBot: (difficulty: BotTier, variant?: PoolVariant) => boolean;
   startLocal2P: (variant?: PoolVariant) => void;
   startPractice: (variant?: PoolVariant) => void;
   startTourStage: (tourId: TourId, stageId: string) => void;
   startChampionship: (champId: string) => void;
-  startChallenge: (level: number) => void;
+  startChallenge: (level: number, slotIndex?: number) => void;
   startEventMatch: (eventId: string) => void;
   startTournamentMatch: () => boolean;
   restartCurrentMatch: () => boolean;
@@ -218,6 +221,7 @@ export const useGameStore = create<GameSessionState>((set, get) => ({
   screen: 'splash',
   history: [],
   paused: false,
+  orientationBlocked: false,
   exitConfirmOpen: false,
   matchKey: 1,
   selectedMapTourId: 'eightBall',
@@ -229,6 +233,7 @@ export const useGameStore = create<GameSessionState>((set, get) => ({
   activeStageId: null,
   activeChampionshipId: null,
   activeChallengeLevel: 1,
+  activeChallengeSlot: 0,
   activeEventId: null,
   activeClubName: null,
   activeTournamentId: null,
@@ -320,6 +325,11 @@ export const useGameStore = create<GameSessionState>((set, get) => ({
     }),
 
   setPaused: (paused) => set({ paused }),
+  setOrientationBlocked: (orientationBlocked) =>
+    set((s) => ({
+      orientationBlocked,
+      paused: orientationBlocked && s.screen === 'game' ? true : s.paused,
+    })),
   setExitConfirmOpen: (exitConfirmOpen) => set({ exitConfirmOpen }),
 
   startVsBot: (difficulty, variant = 'eightBall') => {
@@ -593,9 +603,10 @@ export const useGameStore = create<GameSessionState>((set, get) => ({
     }));
   },
 
-  startChallenge: (level) => {
+  startChallenge: (level, slotIndex = 0) => {
     const safeLevel = Math.max(1, Math.floor(level));
-    const ch = generateChallenge(safeLevel);
+    const safeSlot = Math.max(0, Math.floor(slotIndex));
+    const ch = generateChallenge(safeLevel, safeSlot);
     const shotLimit = ch.timeLimitSec ?? MODES_CONFIG.challenges.shotClockPerShotSec;
     set((s) => ({
       screen: 'loading',
@@ -611,6 +622,7 @@ export const useGameStore = create<GameSessionState>((set, get) => ({
       activeStageId: null,
       activeChampionshipId: null,
       activeChallengeLevel: safeLevel,
+      activeChallengeSlot: safeSlot,
       activeEventId: null,
       activeClubName: null,
       activeEntryFee: 0,
@@ -779,7 +791,7 @@ export const useGameStore = create<GameSessionState>((set, get) => ({
       s.startChampionship(s.activeChampionshipId);
       return true;
     } else if (s.playKind === 'challenge') {
-      s.startChallenge(s.activeChallengeLevel);
+      s.startChallenge(s.activeChallengeLevel, s.activeChallengeSlot);
       return true;
     } else if (s.playKind === 'event' && s.activeEventId) {
       s.startEventMatch(s.activeEventId);

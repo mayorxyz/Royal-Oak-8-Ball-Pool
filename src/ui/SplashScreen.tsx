@@ -138,36 +138,36 @@ export const SplashScreen: React.FC = () => {
         .splash-ready { animation: splash-ready 1.8s ease-out infinite; }
       `}</style>
 
-      <div className="w-full max-w-md flex flex-col items-center text-center gap-4 h-compact:gap-2 px-4 animate-card-enter">
-        {/* Title row, same type as the home header */}
+      <div className="w-full max-w-md flex flex-col items-center text-center gap-3.5 h-compact:gap-2 h-xs:gap-1.5 px-3 animate-card-enter">
+        {/* Title row */}
         <div>
-          <h1 className="text-[clamp(22px,4.2dvw,28px)] font-semibold text-[#111111] leading-none tracking-[-0.02em]">
+          <h1 className="text-[clamp(18px,3.6dvw,28px)] font-semibold text-[#111111] leading-none tracking-[-0.02em]">
             Royal Oak Pool
           </h1>
-          <p className="text-[12px] text-[#8A8A8E] mt-1.5 leading-none">
+          <p className="text-[11px] sm:text-[12px] text-[#8A8A8E] mt-1 leading-none">
             8-ball &amp; 9-ball · 120Hz pocket physics
           </p>
         </div>
 
         {/* Fanned mode cards */}
-        <div className="relative w-full h-[210px] h-compact:h-[130px]">
+        <div className="relative w-full h-[200px] h-compact:h-[126px] h-xs:h-[104px] overflow-visible">
           {FAN.map((c, i) => (
             <div
               key={i}
-              className="absolute left-1/2 top-0 -ml-[70px] h-compact:-ml-[48px] w-[140px] h-compact:w-[96px] h-[196px] h-compact:h-[122px] splash-fan"
+              className="absolute left-1/2 top-0 -ml-[68px] h-compact:-ml-[45px] h-xs:-ml-[38px] w-[136px] h-compact:w-[90px] h-xs:w-[76px] h-[190px] h-compact:h-[118px] h-xs:h-[98px] splash-fan"
               style={
                 {
                   zIndex: c.z,
                   animationDelay: `${c.delay}ms`,
-                  '--fx': `${c.x}px`,
+                  '--fx': `calc(${c.x}px * min(1, (var(--app-w, 844px) - 80px) / 560px))`,
                   '--fr': `${c.rot}deg`,
                   '--fs': c.scale,
                 } as React.CSSProperties
               }
             >
               <div
-                className={`relative w-full h-full overflow-hidden rounded-[22px] h-compact:rounded-[16px] border-2 bg-[#111111] ${c.border}`}
-                style={{ boxShadow: `0 18px 30px -10px rgba(0,0,0,0.5), 0 8px 20px -4px ${c.glow}` }}
+                className={`relative w-full h-full overflow-hidden rounded-[20px] h-compact:rounded-[14px] border-2 bg-[#111111] ${c.border}`}
+                style={{ boxShadow: `0 16px 26px -10px rgba(0,0,0,0.48), 0 6px 16px -4px ${c.glow}` }}
               >
                 <img
                   src={c.img}
@@ -201,13 +201,13 @@ export const SplashScreen: React.FC = () => {
 
         {/* Progress */}
         <div className="w-full max-w-[260px]">
-          <div className="h-2 w-full rounded-full bg-[#E4E4E8] overflow-hidden shadow-[inset_0_1px_2px_rgba(17,17,17,0.12)]">
+          <div className="h-1.5 sm:h-2 w-full rounded-full bg-[#E4E4E8] overflow-hidden shadow-[inset_0_1px_2px_rgba(17,17,17,0.12)]">
             <div
               className="h-full rounded-full bg-[#F05A1A] transition-[width] duration-75"
               style={{ width: `${pct}%` }}
             />
           </div>
-          <div className="mt-1.5 flex justify-between text-[11px] text-[#8A8A8E] font-num">
+          <div className="mt-1 flex justify-between text-[11px] text-[#8A8A8E] font-num">
             <span>{ready ? 'Ready' : 'Loading tables'}</span>
             <span>{pct}%</span>
           </div>
@@ -215,9 +215,9 @@ export const SplashScreen: React.FC = () => {
 
         <Button
           variant="primary"
-          icon={<Play className="w-5 h-5" strokeWidth={1.75} />}
+          icon={<Play className="w-4 h-4" strokeWidth={1.75} />}
           onClick={handleEnter}
-          className={`w-full sm:w-auto min-w-[220px] min-h-[46px] ${ready ? 'splash-ready' : ''}`}
+          className={`w-auto min-w-[200px] min-h-[44px] ${ready ? 'splash-ready' : ''}`}
         >
           Enter hall
         </Button>

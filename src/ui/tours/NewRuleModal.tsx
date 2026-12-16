@@ -34,34 +34,35 @@ export const NewRuleModal: React.FC<NewRuleModalProps> = ({
         </Chip>
       }
       footer={
-        <div className="flex items-center justify-end gap-2.5">
-          <Button variant="secondary" onClick={onCancel}>
+        <div className="flex items-center justify-end gap-2">
+          <Button variant="secondary" onClick={onCancel} className="min-h-[44px]">
             Back
           </Button>
           <Button
             variant="primary"
             icon={<Play className="w-4 h-4" strokeWidth={1.75} />}
             onClick={onDismissAndPlay}
+            className="min-h-[44px]"
           >
             Got it, start stage
           </Button>
         </div>
       }
     >
-      <div className="flex items-center gap-2.5 px-1">
-        <div className="w-10 h-10 rounded-full bg-[#FFF1EA] text-[#F05A1A] flex items-center justify-center shrink-0">
-          <ShieldAlert className="w-5 h-5" strokeWidth={1.75} />
+      <div className="flex items-center gap-2 px-0.5">
+        <div className="w-8 h-8 rounded-full bg-[#FFF1EA] text-[#F05A1A] flex items-center justify-center shrink-0">
+          <ShieldAlert className="w-4 h-4" strokeWidth={1.75} />
         </div>
-        <p className="text-[12px] text-[#8A8A8E] leading-snug">
+        <p className="text-[11px] sm:text-[12px] text-[#8A8A8E] leading-snug">
           New tour rule active for this tier. Review before break.
         </p>
       </div>
 
-      <div className="rounded-[16px] bg-[#F4F4F6] p-3.5 space-y-2">
+      <div className="rounded-[14px] bg-[#F4F4F6] p-2.5 sm:p-3 grid grid-cols-1 sm:grid-cols-2 gap-1.5">
         {ruleSet.bullets.map((line) => (
-          <div key={line} className="flex items-start gap-2 text-[13px] text-[#111111]">
+          <div key={line} className="flex items-start gap-1.5 text-[11px] sm:text-[12px] text-[#111111]">
             <CheckCircle2
-              className="w-4 h-4 text-[#F05A1A] shrink-0 mt-0.5"
+              className="w-3.5 h-3.5 text-[#F05A1A] shrink-0 mt-0.5"
               strokeWidth={1.75}
             />
             <span className="leading-snug">{line}</span>

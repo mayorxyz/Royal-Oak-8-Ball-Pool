@@ -5,6 +5,7 @@ import {
   OUTER_WIDTH,
   RAIL_THICKNESS,
   TABLE_HEIGHT,
+  TABLE_WIDTH,
 } from '../core/constants';
 import { POCKETS } from '../core/pockets';
 import { Ball } from '../core/types';
@@ -26,6 +27,8 @@ export interface RenderTableState {
   legalTargetIds?: number[] | null;
   forbiddenBallIds?: number[] | null;
   challengeTargetZone?: { x: number; y: number; radius: number } | null;
+  challengeTargetPocketId?: number | null;
+  challengeOrderedBallIds?: number[] | null;
   showPocketCallRings?: boolean;
   calledPocketId?: number | null;
   firstContactOnly?: boolean;
@@ -97,6 +100,47 @@ export function renderPoolTable(
     ctx.textBaseline = 'middle';
     ctx.fillStyle = 'rgba(255, 255, 255, 0.92)';
     ctx.fillText('CUE ZONE', z.x, z.y);
+    ctx.restore();
+  }
+
+  // 1.6 Challenge designated target pocket highlight (target_pocket challenge)
+  if (
+    state.challengeTargetPocketId !== null &&
+    state.challengeTargetPocketId !== undefined &&
+    POCKETS[state.challengeTargetPocketId]
+  ) {
+    const p = POCKETS[state.challengeTargetPocketId];
+    const pulse =
+      typeof performance !== 'undefined'
+        ? 0.5 + 0.5 * Math.sin(performance.now() * 0.008)
+        : 0.7;
+    ctx.save();
+    ctx.beginPath();
+    ctx.arc(p.x, p.y, p.visualRadius + 10 + pulse * 3, 0, Math.PI * 2);
+    ctx.strokeStyle = `rgba(34, 197, 94, ${0.55 + pulse * 0.35})`;
+    ctx.lineWidth = 3.2;
+    ctx.stroke();
+
+    ctx.beginPath();
+    ctx.arc(p.x, p.y, p.visualRadius + 4.5, 0, Math.PI * 2);
+    ctx.fillStyle = 'rgba(34, 197, 94, 0.28)';
+    ctx.fill();
+    ctx.strokeStyle = '#FFFFFF';
+    ctx.lineWidth = 2;
+    ctx.stroke();
+
+    // Small inward TARGET tag anchored inside table bounds near the pocket
+    const labelX = Math.max(46, Math.min(TABLE_WIDTH - 46, p.x + (p.x < 100 ? 34 : p.x > TABLE_WIDTH - 100 ? -34 : 0)));
+    const labelY = Math.max(24, Math.min(TABLE_HEIGHT - 24, p.y + (p.y < 80 ? 36 : -36)));
+    ctx.fillStyle = 'rgba(22, 163, 74, 0.94)';
+    ctx.beginPath();
+    ctx.roundRect(labelX - 28, labelY - 9, 56, 18, 9);
+    ctx.fill();
+    ctx.font = '800 9px Inter, system-ui, sans-serif';
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.fillStyle = '#FFFFFF';
+    ctx.fillText('TARGET', labelX, labelY + 0.5);
     ctx.restore();
   }
 
@@ -207,6 +251,31 @@ export function renderPoolTable(
       ctx.stroke();
       ctx.restore();
     }
+  }
+
+  // 5.25 Ordered sequence badges (ordered_pot challenge)
+  if (state.challengeOrderedBallIds && state.challengeOrderedBallIds.length > 0) {
+    state.challengeOrderedBallIds.forEach((bId, seqIdx) => {
+      const ob = state.balls.find((b) => b.id === bId && !b.pocketed && !b.sinking);
+      if (!ob) return;
+      const isNext = state.targetBallId === bId;
+      ctx.save();
+      const bx = ob.x + BALL_RADIUS * 0.85;
+      const by = ob.y - BALL_RADIUS * 0.85;
+      ctx.beginPath();
+      ctx.arc(bx, by, 8, 0, Math.PI * 2);
+      ctx.fillStyle = isNext ? '#16A34A' : 'rgba(17, 17, 17, 0.85)';
+      ctx.fill();
+      ctx.lineWidth = 1.4;
+      ctx.strokeStyle = '#FFFFFF';
+      ctx.stroke();
+      ctx.font = '800 9px Inter, system-ui, sans-serif';
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      ctx.fillStyle = '#FFFFFF';
+      ctx.fillText(String(seqIdx + 1), bx, by + 0.5);
+      ctx.restore();
+    });
   }
 
   // 5.5 Forbidden ball rings (Challenge avoid_forbidden)

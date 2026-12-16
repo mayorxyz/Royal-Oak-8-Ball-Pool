@@ -58,7 +58,7 @@ const WEEKLY_THEMES: DayThemeTemplate[] = [
   // Sunday (0)
   {
     title: 'Sunday Grand Showcase',
-    subtitle: 'Featured Epic skin drop, mystery crate & jackpot coins',
+    subtitle: 'Featured Epic skin drop, mystery crate & jackpot cash',
     slices: [
       { label: '750 Coins', shortLabel: '750', kind: 'coins', amount: 750, weight: 8 },
       { label: '100 Coins', shortLabel: '100', kind: 'coins', amount: 100, weight: 22 },
@@ -73,7 +73,7 @@ const WEEKLY_THEMES: DayThemeTemplate[] = [
   // Monday (1)
   {
     title: 'Monday Bankroll Kickoff',
-    subtitle: 'Heavy coin payouts & starter match boosters',
+    subtitle: 'Heavy cash payouts & starter match boosters',
     slices: [
       { label: '500 Coins', shortLabel: '500', kind: 'coins', amount: 500, weight: 10 },
       { label: '75 Coins', shortLabel: '75', kind: 'coins', amount: 75, weight: 24 },
@@ -103,7 +103,7 @@ const WEEKLY_THEMES: DayThemeTemplate[] = [
   // Wednesday (3)
   {
     title: 'Midweek Double Boost',
-    subtitle: 'Stacked 2x Coin Boost packs & extra free spin tokens',
+    subtitle: 'Stacked 2x Cash Boost packs & extra free spin tokens',
     slices: [
       { label: '2x Coin Boost (x2)', shortLabel: '2x (x2)', kind: 'boost_2x', amount: 2, weight: 10 },
       { label: '100 Coins', shortLabel: '100', kind: 'coins', amount: 100, weight: 22 },
@@ -118,7 +118,7 @@ const WEEKLY_THEMES: DayThemeTemplate[] = [
   // Thursday (4)
   {
     title: 'Thursday Club Rally',
-    subtitle: 'Club chest XP surges, coins & rare table drops',
+    subtitle: 'Club chest XP surges, cash & rare table drops',
     slices: [
       { label: '250 Club XP', shortLabel: '+250 XP', kind: 'club_xp', amount: 250, weight: 12 },
       { label: '110 Coins', shortLabel: '110', kind: 'coins', amount: 110, weight: 22 },
@@ -133,7 +133,7 @@ const WEEKLY_THEMES: DayThemeTemplate[] = [
   // Friday (5)
   {
     title: 'Friday High-Roller Vault',
-    subtitle: '1,000-coin top wedge & pro match payouts',
+    subtitle: '$1,000 top wedge & pro match payouts',
     slices: [
       { label: '1,000 Coins', shortLabel: '1,000', kind: 'coins', amount: 1000, weight: 5 },
       { label: '150 Coins', shortLabel: '150', kind: 'coins', amount: 150, weight: 24 },
@@ -195,8 +195,13 @@ export function getDailySpinWheel(date: Date = new Date()): DailySpinWheelConfig
 
     if (raw.kind === 'coins') {
       amount = Math.max(ECONOMY_CONFIG.roundTo, Math.round((raw.amount * coinScale) / 25) * 25);
-      label = `${amount.toLocaleString()} Coins`;
-      shortLabel = amount >= 1000 ? `${(amount / 1000).toFixed(amount % 1000 === 0 ? 0 : 1)}k` : String(amount);
+      label = `$${amount.toLocaleString('en-US')}`;
+      shortLabel = `$${amount.toLocaleString('en-US')}`;
+    } else if (raw.kind === 'boost_2x') {
+      label = label.replace(/Coin Boost/gi, 'Cash Boost');
+    } else if (raw.kind === 'club_xp') {
+      label = `${amount.toLocaleString('en-US')} Club XP`;
+      shortLabel = `+${amount.toLocaleString('en-US')} XP`;
     }
 
     return {

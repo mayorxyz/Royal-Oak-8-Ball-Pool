@@ -1,7 +1,8 @@
 import React from 'react';
-import { Coins, X } from 'lucide-react';
+import { X } from 'lucide-react';
 import { BallSetSkin, CueSkin, TableClothSkin, getPrice } from '../../data/skins';
-import { Button, Chip } from '../components';
+import { formatDollar, formatNumber } from '../../utils/format';
+import { Button, Chip, CurrencyIcon } from '../components';
 import { RarityChip } from './RarityChip';
 import {
   BallSetPreviewCanvas,
@@ -40,62 +41,68 @@ export const PurchaseSheet: React.FC<PurchaseSheetProps> = ({
     <div
       role="dialog"
       aria-modal="true"
-      className="fixed inset-0 z-40 bg-black/45 flex portrait:items-end portrait:justify-center landscape:justify-end"
+      className="fixed inset-0 z-40 bg-black/50 flex items-center justify-center p-2 sm:p-3 safe-area-inset"
       onClick={onCancel}
     >
       <div
-        className="w-full portrait:max-h-[88dvh] portrait:rounded-t-[24px] portrait:border-t landscape:w-[min(360px,calc(100dvw-20px))] landscape:h-dvh landscape:border-l landscape:rounded-l-[24px] bg-white border-[#ECECEE] flex flex-col overflow-hidden animate-panel-right safe-area-inset"
+        className="w-full max-w-[540px] max-w-[calc(var(--app-w,100dvw)-16px)] max-h-[calc(var(--app-h,100dvh)-16px)] rounded-[20px] bg-white border border-[#ECECEE] shadow-soft flex flex-col overflow-hidden animate-card-enter"
         onClick={(e) => e.stopPropagation()}
       >
-        <div className="shrink-0 p-3.5 border-b border-[#ECECEE] flex items-start justify-between gap-2.5">
+        <div className="shrink-0 px-3.5 py-2 border-b border-[#ECECEE] flex items-center justify-between gap-2">
           <div className="min-w-0 flex-1">
-            <div className="flex items-center gap-2 flex-wrap">
-              <h2 className="text-[clamp(16px,2.2dvw,18px)] font-semibold text-[#111111] leading-tight">
+            <div className="flex items-center gap-2">
+              <h2 className="text-[clamp(15px,2.1dvw,18px)] font-semibold text-[#111111] leading-tight truncate">
                 {item.name}
               </h2>
               <RarityChip rarity={item.rarity} />
             </div>
-            <p className="text-[12px] text-[#8A8A8E] mt-1 leading-snug">{item.description}</p>
+            <p className="text-[11px] text-[#8A8A8E] mt-0.5 truncate">{item.description}</p>
           </div>
           <button
             type="button"
             onClick={onCancel}
             aria-label="Close purchase confirmation"
-            className="press-feedback w-11 h-11 rounded-full bg-[#F4F4F6] hover:bg-[#ECECEE] flex items-center justify-center text-[#111111] shrink-0 cursor-pointer"
+            className="press-feedback w-11 h-11 min-w-[44px] min-h-[44px] rounded-full bg-[#F4F4F6] hover:bg-[#ECECEE] flex items-center justify-center text-[#111111] shrink-0 cursor-pointer"
           >
             <X className="w-5 h-5" strokeWidth={1.75} />
           </button>
         </div>
 
-        <div className="flex-1 min-h-0 overflow-y-auto custom-scroll p-3.5 space-y-3">
-          {category === 'cues' && <CuePreviewCanvas cue={item} />}
-          {category === 'tables' && <TablePreviewCanvas table={item} compact />}
-          {category === 'balls' && <BallSetPreviewCanvas ballSet={item} />}
+        <div className="flex-1 min-h-0 overflow-hidden p-3 h-xs:p-2 grid grid-cols-2 gap-3 items-center">
+          <div className="min-w-0 h-full max-h-[150px] flex items-center justify-center overflow-hidden">
+            {category === 'cues' && <CuePreviewCanvas cue={item} />}
+            {category === 'tables' && (
+              <div className="w-full max-w-[200px]">
+                <TablePreviewCanvas table={item} compact />
+              </div>
+            )}
+            {category === 'balls' && <BallSetPreviewCanvas ballSet={item} />}
+          </div>
 
-          <div className="rounded-[16px] bg-[#F4F4F6] p-3 space-y-1.5 text-[13px]">
-            <div className="flex items-center justify-between">
-              <span className="text-[#8A8A8E]">Current balance</span>
-              <span className="font-num font-semibold text-[#111111] inline-flex items-center gap-1">
-                <Coins className="w-3.5 h-3.5 text-[#F05A1A]" strokeWidth={1.75} />
-                {coins}
+          <div className="rounded-[14px] bg-[#F4F4F6] p-2.5 space-y-1.5 text-[12px] sm:text-[13px]">
+            <div className="flex items-center justify-between gap-2">
+              <span className="text-[#8A8A8E]">Balance</span>
+              <span className="font-num font-semibold text-[#111111] inline-flex items-center gap-0.5">
+                <CurrencyIcon className="w-3.5 h-3.5" strokeWidth={2.4} />
+                {formatNumber(coins)}
               </span>
             </div>
-            <div className="flex items-center justify-between">
-              <span className="text-[#8A8A8E]">Item price</span>
-              <span className="font-num font-semibold text-[#111111]">-{price}</span>
+            <div className="flex items-center justify-between gap-2">
+              <span className="text-[#8A8A8E]">Price</span>
+              <span className="font-num font-semibold text-[#111111]">-{formatDollar(price)}</span>
             </div>
-            <div className="pt-1.5 border-t border-[#ECECEE] flex items-center justify-between">
-              <span className="font-semibold text-[#111111]">Remaining coins</span>
+            <div className="pt-1.5 border-t border-[#E4E4E8] flex items-center justify-between gap-2">
+              <span className="font-semibold text-[#111111]">After</span>
               <Chip variant={canAfford ? 'accent' : 'neutral'}>
                 <span className="font-num font-semibold">
-                  {canAfford ? remaining : `Need ${Math.abs(remaining)} more`}
+                  {canAfford ? formatDollar(remaining) : `Need ${formatDollar(Math.abs(remaining))}`}
                 </span>
               </Chip>
             </div>
           </div>
         </div>
 
-        <div className="shrink-0 p-3.5 border-t border-[#ECECEE] bg-white grid grid-cols-2 gap-2.5">
+        <div className="shrink-0 px-3.5 py-2 border-t border-[#ECECEE] bg-white grid grid-cols-2 gap-2.5">
           <Button variant="secondary" fullWidth onClick={onCancel} className="min-h-[44px]">
             Cancel
           </Button>
@@ -103,11 +110,11 @@ export const PurchaseSheet: React.FC<PurchaseSheetProps> = ({
             variant="primary"
             fullWidth
             disabled={!canAfford}
-            icon={<Coins className="w-4 h-4" strokeWidth={1.75} />}
+            icon={<CurrencyIcon tone="bright" className="w-4 h-4" strokeWidth={2.5} />}
             onClick={onConfirm}
             className="min-h-[44px]"
           >
-            Buy & equip
+            Buy &amp; equip
           </Button>
         </div>
       </div>

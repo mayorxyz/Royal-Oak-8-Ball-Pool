@@ -4,6 +4,7 @@
 @custom-variant portrait (@media (orientation: portrait));
 @custom-variant landscape (@media (orientation: landscape));
 @custom-variant w-compact (@media (max-width: 639px));
+@custom-variant h-xs (@media (orientation: landscape) and (max-height: 365px));
 @custom-variant h-compact (@media (orientation: landscape) and (max-height: 399px));
 @custom-variant h-short (@media (orientation: landscape) and (max-height: 520px));
 @custom-variant h-regular (@media (min-height: 400px) and (max-height: 700px));
@@ -11,6 +12,8 @@
 
 @layer base {
   :root {
+    --app-w: 100dvw;
+    --app-h: 100dvh;
     --bg-app: #F2F2F4;
     --bg-card: #FFFFFF;
     --border-card: #ECECEE;
@@ -37,8 +40,12 @@
   html,
   body,
   #root {
-    height: 100dvh;
-    width: 100dvw;
+    position: fixed;
+    inset: 0;
+    height: var(--app-h, 100dvh);
+    width: var(--app-w, 100dvw);
+    max-height: var(--app-h, 100dvh);
+    max-width: var(--app-w, 100dvw);
     margin: 0;
     padding: 0;
     overflow: hidden;
@@ -51,6 +58,17 @@
     -webkit-touch-callout: none;
     -webkit-user-select: none;
     user-select: none;
+    -webkit-text-size-adjust: 100%;
+  }
+
+  /* Ensure every top-level screen fits strictly inside the true visible viewport */
+  #root > .h-dvh,
+  #root > .app-screen {
+    height: var(--app-h, 100dvh);
+    width: var(--app-w, 100dvw);
+    max-height: var(--app-h, 100dvh);
+    max-width: var(--app-w, 100dvw);
+    overflow: hidden;
   }
 }
 
@@ -89,13 +107,14 @@
 }
 
 .safe-area-landscape {
-  padding-top: max(clamp(6px, 1.5dvh, 10px), env(safe-area-inset-top, 0px));
-  padding-right: max(clamp(8px, 1.5dvw, 14px), env(safe-area-inset-right, 0px));
-  padding-bottom: max(clamp(6px, 1.5dvh, 10px), env(safe-area-inset-bottom, 0px));
-  padding-left: max(clamp(8px, 1.5dvw, 14px), env(safe-area-inset-left, 0px));
+  padding-top: max(clamp(4px, 1.2dvh, 10px), env(safe-area-inset-top, 0px));
+  padding-right: max(clamp(6px, 1.4dvw, 14px), env(safe-area-inset-right, 0px));
+  padding-bottom: max(clamp(4px, 1.2dvh, 10px), env(safe-area-inset-bottom, 0px));
+  padding-left: max(clamp(6px, 1.4dvw, 14px), env(safe-area-inset-left, 0px));
 }
 
-#root > .h-dvh:not(.pool-game-screen):not(.pool-cinematic-screen) {
+#root > .h-dvh:not(.pool-game-screen):not(.pool-cinematic-screen),
+#root > .app-screen:not(.pool-game-screen):not(.pool-cinematic-screen) {
   background-image:
     radial-gradient(ellipse 70% 50% at 50% 20%, rgba(255, 255, 255, 0.52) 0%, transparent 58%),
     linear-gradient(rgba(234, 236, 239, 0.58), rgba(220, 223, 229, 0.68)),

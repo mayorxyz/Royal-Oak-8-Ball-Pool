@@ -112,7 +112,7 @@ export const SpinSelector: React.FC<SpinSelectorProps> = ({
         onPointerDown={(e) => e.stopPropagation()}
         onClick={() => setOpen(true)}
         aria-label="Cue ball spin selector"
-        className="press-feedback relative w-11 h-11 shrink-0 rounded-full bg-white border border-[#ECECEE] hover:border-[#111111] flex items-center justify-center disabled:opacity-80 cursor-pointer transition-colors shadow-sm"
+        className="press-feedback relative w-11 h-11 min-w-[44px] min-h-[44px] shrink-0 rounded-full bg-white border border-[#ECECEE] hover:border-[#111111] flex items-center justify-center disabled:opacity-80 cursor-pointer transition-colors shadow-sm"
       >
         <div className="relative w-8 h-8 rounded-full flex items-center justify-center">
           <div className="absolute inset-0 flex items-center justify-center rounded-full">
@@ -130,10 +130,10 @@ export const SpinSelector: React.FC<SpinSelectorProps> = ({
         open={open}
         onClose={() => setOpen(false)}
         hideHeader
-        maxWidthClass="max-w-[184px]!"
+        maxWidthClass="max-w-[210px]!"
         zLayer="modal"
       >
-        <div className="flex flex-col items-center gap-3 py-2">
+        <div className="flex flex-col items-center gap-2 py-1">
           <div
             ref={padRef}
             onPointerDown={(e) => {
@@ -173,9 +173,25 @@ export const SpinSelector: React.FC<SpinSelectorProps> = ({
               <div className="absolute inset-[4px] rounded-full bg-white/40" />
             </div>
           </div>
-          
-          <div className="text-[10px] font-bold text-[#8A8A8E] uppercase tracking-wider">
-            Drag to adjust spin
+
+          <div className="flex items-center gap-2 w-full">
+            <button
+              type="button"
+              onClick={() => {
+                onChange(0, 0);
+                setOpen(false);
+              }}
+              className="flex-1 min-h-[44px] rounded-xl bg-[#F4F4F6] text-[#111111] text-[11px] font-bold cursor-pointer"
+            >
+              Center
+            </button>
+            <button
+              type="button"
+              onClick={() => setOpen(false)}
+              className="flex-1 min-h-[44px] rounded-xl bg-[#111111] text-white text-[11px] font-bold cursor-pointer"
+            >
+              Done
+            </button>
           </div>
         </div>
       </Modal>

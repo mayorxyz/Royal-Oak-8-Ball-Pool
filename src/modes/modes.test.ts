@@ -30,6 +30,7 @@ import {
   createChallengeInitialRuntime,
   evaluateChallengeShot,
   generateChallenge,
+  generateChallengeBoard,
   getUnlockedChallengeTypes,
   validateChallengeLayout,
 } from './challenges';
@@ -45,6 +46,7 @@ import {
   getEffectiveEventTier,
   getLiveEvents,
 } from './events';
+import { formatDollar, formatNumber } from '../utils/format';
 import {
   buildClubRosterWithPlayer,
   CLUB_CHEST_TIERS,
@@ -258,10 +260,13 @@ for (const lvl of [1, 3, 5, 8, 11, 14, 18, 22, 75, 250]) {
   }
 }
 
-// Unlock gates check
+// Unlock gates check (all 11 procedural challenge types)
 assert.deepEqual(getUnlockedChallengeTypes(1), ['pocket_n_in_m']);
+assert.equal(generateChallenge(2).type, 'ordered_pot');
 assert.equal(generateChallenge(3).type, 'bank_only');
+assert.equal(generateChallenge(4).type, 'target_pocket');
 assert.equal(generateChallenge(5).type, 'no_foul_clear');
+assert.equal(generateChallenge(6).type, 'trick_layout');
 assert.equal(generateChallenge(8).type, 'streak');
 assert.equal(generateChallenge(11).type, 'position_play');
 assert.equal(generateChallenge(14).type, 'spin_shot');
@@ -287,7 +292,30 @@ for (let level = 1; level <= 500; level++) {
   assert.ok(challengeRewardCoins(level) >= MODES_CONFIG.challenges.rewards.baseCoins);
 }
 
-assert.equal(seenTypes.size, 8, 'All 8 challenge types must appear across levels 1..500');
+assert.equal(seenTypes.size, 11, 'All 11 challenge types must appear across levels 1..500');
+
+// Multi-option challenge board check: 4 distinct challenge types at every tier, all winnable
+for (const lvl of [1, 2, 5, 10, 25, 100, 350, 999]) {
+  const board = generateChallengeBoard(lvl, 4);
+  assert.equal(board.length, 4, `Board at level ${lvl} must offer 4 choices`);
+  const boardTypes = new Set(board.map((c) => c.type));
+  assert.equal(boardTypes.size, 4, `Board at level ${lvl} must offer 4 distinct challenge types`);
+  for (const ch of board) {
+    const check = validateChallengeLayout(ch);
+    assert.equal(
+      check.valid,
+      true,
+      `Board level ${lvl} slot ${ch.slotIndex} (${ch.type}) invalid: ${check.reason}`
+    );
+  }
+}
+
+// Gradual difficulty scaling across tiers (rewards and complexity rise smoothly)
+assert.ok(
+  challengeRewardCoins(100) > challengeRewardCoins(10) &&
+    challengeRewardCoins(10) > challengeRewardCoins(1),
+  'Challenge rewards must scale up gradually with level'
+);
 
 // Evaluation tests
 // A) Bank-only rejects direct pot, accepts cushion-before-pocket pot
@@ -455,6 +483,117 @@ const posInRes = evaluateChallengeShot({
 assert.equal(posInRes.finished, true);
 assert.equal(posInRes.won, true);
 
+// G) Ordered pot enforces strict sequence (wrong first-hit fails; potting in order wins)
+const orderCh = generateChallenge(2);
+assert.equal(orderCh.type, 'ordered_pot');
+assert.ok(orderCh.orderedBallIds && orderCh.orderedBallIds.length >= 2);
+const [firstSeqId, secondSeqId] = orderCh.orderedBallIds;
+const wrongOrderHit = evaluateChallengeShot({
+  challenge: orderCh,
+  runtime: createChallengeInitialRuntime(),
+  balls: orderCh.balls,
+  telemetry: makeTelemetry({ firstContactBallId: secondSeqId, pocketedBallIds: [secondSeqId] }),
+  spinX: 0,
+  spinY: 0,
+});
+assert.equal(wrongOrderHit.finished, true);
+assert.equal(wrongOrderHit.won, false);
+assert.equal(wrongOrderHit.foul, true);
+
+let ordRuntime = createChallengeInitialRuntime();
+for (let i = 0; i < orderCh.orderedBallIds.length; i++) {
+  const bid = orderCh.orderedBallIds[i];
+  const stepRes = evaluateChallengeShot({
+    challenge: orderCh,
+    runtime: ordRuntime,
+    balls: orderCh.balls,
+    telemetry: makeTelemetry({ firstContactBallId: bid, pocketedBallIds: [bid] }),
+    spinX: 0,
+    spinY: 0,
+  });
+  ordRuntime = stepRes.nextState;
+  if (i === orderCh.orderedBallIds.length - 1) {
+    assert.equal(stepRes.finished, true);
+    assert.equal(stepRes.won, true);
+  } else {
+    assert.equal(stepRes.finished, false);
+  }
+}
+
+// H) Target pocket rejects wrong pocket, accepts designated pocket
+const tpCh = generateChallenge(4);
+assert.equal(tpCh.type, 'target_pocket');
+assert.ok(tpCh.targetPocketId !== null && tpCh.targetPocketId !== undefined);
+const tpTid = tpCh.targetBallIds[0];
+const wrongPocketId = (tpCh.targetPocketId + 1) % 6;
+const tpWrong = evaluateChallengeShot({
+  challenge: tpCh,
+  runtime: createChallengeInitialRuntime(),
+  balls: tpCh.balls,
+  telemetry: makeTelemetry({
+    firstContactBallId: tpTid,
+    pocketedBallIds: [tpTid],
+    pocketedBallPockets: { [tpTid]: wrongPocketId },
+  }),
+  spinX: 0,
+  spinY: 0,
+});
+assert.equal(tpWrong.finished, true);
+assert.equal(tpWrong.won, false);
+
+const tpRight = evaluateChallengeShot({
+  challenge: tpCh,
+  runtime: {
+    ...createChallengeInitialRuntime(),
+    targetPotsCount: tpCh.requiredPots - 1,
+  },
+  balls: tpCh.balls,
+  telemetry: makeTelemetry({
+    firstContactBallId: tpTid,
+    pocketedBallIds: [tpTid],
+    pocketedBallPockets: { [tpTid]: tpCh.targetPocketId },
+  }),
+  spinX: 0,
+  spinY: 0,
+});
+assert.equal(tpRight.finished, true);
+assert.equal(tpRight.won, true);
+
+// I) Trick layout rejects hitting/pocketing guard ball, accepts clean target clear
+const trickCh = generateChallenge(6);
+assert.equal(trickCh.type, 'trick_layout');
+assert.ok(trickCh.trickFormationName);
+assert.ok(trickCh.forbiddenBallIds.length >= 1);
+const guardId = trickCh.forbiddenBallIds[0];
+const trickGuardFail = evaluateChallengeShot({
+  challenge: trickCh,
+  runtime: createChallengeInitialRuntime(),
+  balls: trickCh.balls,
+  telemetry: makeTelemetry({ firstContactBallId: guardId }),
+  spinX: 0,
+  spinY: 0,
+});
+assert.equal(trickGuardFail.finished, true);
+assert.equal(trickGuardFail.won, false);
+assert.equal(trickGuardFail.foul, true);
+
+const trickWin = evaluateChallengeShot({
+  challenge: trickCh,
+  runtime: {
+    ...createChallengeInitialRuntime(),
+    targetPotsCount: trickCh.requiredPots - 1,
+  },
+  balls: trickCh.balls,
+  telemetry: makeTelemetry({
+    firstContactBallId: trickCh.targetBallIds[0],
+    pocketedBallIds: [trickCh.targetBallIds[0]],
+  }),
+  spinX: 0,
+  spinY: 0,
+});
+assert.equal(trickWin.finished, true);
+assert.equal(trickWin.won, true);
+
 // ============================================================================
 // 6. LUCKY SPIN: DAILY ROTATING REWARDS & SELECTION
 // ============================================================================
@@ -511,6 +650,60 @@ assert.equal(getEffectiveEventTier(cupEv, 1), 'medium');
 assert.equal(getEffectiveEventTier(cupEv, 2), 'hard');
 assert.equal(getEffectiveEventTier(cupEv, 3), 'pro');
 assert.notEqual(getEffectiveEventBotName(cupEv, 1), getEffectiveEventBotName(cupEv, 3));
+
+// Local rotating events: non-repeating titles across 28-day & 28-week windows, diverse palettes & $ labels
+const dailyTitleHistory: string[] = [];
+const dailyPaletteHistory: string[] = [];
+const distinctArtPatterns = new Set<string>();
+for (let dayOffset = 0; dayOffset < 60; dayOffset++) {
+  const dt = new Date(2026, 0, 1 + dayOffset, 12, 0, 0);
+  const dayEvents = getLiveEvents(dt);
+  assert.equal(dayEvents.length, 4);
+  const dailyEv0 = dayEvents[0];
+  const recentWindow = dailyTitleHistory.slice(-28);
+  assert.equal(
+    recentWindow.includes(dailyEv0.title),
+    false,
+    `Daily event title "${dailyEv0.title}" repeated within 28 days at offset ${dayOffset}`
+  );
+  if (dailyPaletteHistory.length > 0) {
+    assert.notEqual(
+      dailyEv0.presentation.accentColor,
+      dailyPaletteHistory[dailyPaletteHistory.length - 1],
+      `Adjacent daily events must not reuse the same palette at offset ${dayOffset}`
+    );
+  }
+  dailyTitleHistory.push(dailyEv0.title);
+  dailyPaletteHistory.push(dailyEv0.presentation.accentColor);
+  for (const ev of dayEvents) {
+    distinctArtPatterns.add(ev.presentation.artPattern);
+    for (const ms of ev.milestones) {
+      if (ms.rewardType === 'coins') {
+        assert.ok(ms.label.startsWith('$'), `Event coin milestone must use $ label, got "${ms.label}"`);
+      }
+    }
+  }
+}
+assert.ok(distinctArtPatterns.size >= 4, 'Rotating events must display diverse artwork patterns');
+
+const weeklyTitleHistory: string[] = [];
+for (let weekOffset = 0; weekOffset < 30; weekOffset++) {
+  const dt = new Date(2026, 0, 5 + weekOffset * 7, 12, 0, 0);
+  const weekEv = getLiveEvents(dt).find((e) => e.format === 'knockout_cup');
+  assert.ok(weekEv);
+  const recentWeekly = weeklyTitleHistory.slice(-28);
+  assert.equal(
+    recentWeekly.includes(weekEv.title),
+    false,
+    `Weekly event title "${weekEv.title}" repeated within 28 weeks at offset ${weekOffset}`
+  );
+  weeklyTitleHistory.push(weekEv.title);
+}
+
+// Number & currency formatting checks
+assert.equal(formatNumber(1000), '1,000');
+assert.equal(formatNumber(12500), '12,500');
+assert.equal(formatDollar(12500), '$12,500');
 
 assert.ok(PRESET_CLUBS.length >= 5);
 assert.equal(CLUB_CHEST_TIERS.length, 4);

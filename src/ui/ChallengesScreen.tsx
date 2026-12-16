@@ -2,26 +2,21 @@ import React, { useEffect, useMemo, useRef, useState } from 'react';
 import {
   ChevronLeft,
   ChevronRight,
-  Coins,
   Flame,
   Play,
   RotateCcw,
   Shield,
-  Sparkles,
   Target,
 } from 'lucide-react';
 import { soundEngine } from '../audio/soundEngine';
 import { getBallSetSkin, getCueSkin, getTableSkin } from '../data/skins';
-import {
-  generateChallenge,
-  getUnlockedChallengeTypes,
-} from '../modes/challenges';
-import { MODES_CONFIG } from '../modes/modesConfig';
+import { generateChallengeBoard } from '../modes/challenges';
 import { renderPoolTable } from '../render/canvasRenderer';
 import { getSafeDpr } from '../render/textures';
 import { useGameStore } from '../store/useGameStore';
 import { useProgressionStore } from '../store/useProgressionStore';
-import { Chip, NavRail } from './components';
+import { formatNumber } from '../utils/format';
+import { Chip, CurrencyIcon, NavRail } from './components';
 
 export const ChallengesScreen: React.FC = () => {
   const { navigate, startChallenge } = useGameStore();
@@ -29,15 +24,18 @@ export const ChallengesScreen: React.FC = () => {
   const currentLevel = Math.max(1, prog.challengeProgress.currentLevel);
 
   const [selectedLevel, setSelectedLevel] = useState<number>(currentLevel);
+  const [selectedSlot, setSelectedSlot] = useState<number>(0);
+
   useEffect(() => {
     setSelectedLevel(currentLevel);
+    setSelectedSlot(0);
   }, [currentLevel]);
 
-  const challenge = useMemo(() => generateChallenge(selectedLevel), [selectedLevel]);
-  const unlockedTypes = useMemo(
-    () => getUnlockedChallengeTypes(selectedLevel),
+  const challengeBoard = useMemo(
+    () => generateChallengeBoard(selectedLevel, 4),
     [selectedLevel]
   );
+  const challenge = challengeBoard[selectedSlot] ?? challengeBoard[0];
 
   const tableSkin = getTableSkin(prog.equippedTableId);
   const ballSkin = getBallSetSkin(prog.equippedBallSetId);
@@ -64,9 +62,16 @@ export const ChallengesScreen: React.FC = () => {
         tableSkin,
         ballSkin,
         cueSkin,
+        targetBallId:
+          challenge.type === 'ordered_pot' && challenge.orderedBallIds.length > 0
+            ? challenge.orderedBallIds[0]
+            : null,
         legalTargetIds: challenge.targetBallIds,
         forbiddenBallIds: challenge.forbiddenBallIds,
         challengeTargetZone: challenge.targetZone,
+        challengeTargetPocketId: challenge.targetPocketId,
+        challengeOrderedBallIds:
+          challenge.orderedBallIds.length > 0 ? challenge.orderedBallIds : null,
         isAiming: false,
         showCueAndGuide: false,
         aimAngle: 0,
@@ -96,15 +101,16 @@ export const ChallengesScreen: React.FC = () => {
     if (next === selectedLevel) return;
     soundEngine.playUiTap();
     setSelectedLevel(next);
+    setSelectedSlot(0);
   };
 
   return (
-    <div className="h-dvh w-dvw bg-[#EFEFF2] text-[#111111] flex portrait:flex-col-reverse landscape:flex-row safe-area-landscape gap-1.5 sm:gap-2 overflow-hidden">
+    <div className="h-dvh w-dvw bg-[#EFEFF2] text-[#111111] flex flex-row safe-area-landscape gap-1.5 sm:gap-2 overflow-hidden">
       <NavRail activeTab="play" />
 
-      <div className="flex-1 min-w-0 min-h-0 flex flex-col gap-1.5 sm:gap-2 overflow-hidden">
+      <div className="flex-1 min-w-0 min-h-0 flex flex-col gap-1.5 overflow-hidden">
         {/* Top HUD Bar */}
-        <header className="flex items-center justify-between gap-2 px-1 pt-0.5 shrink-0">
+        <header className="flex items-center justify-between gap-2 shrink-0 min-h-[44px]">
           <div className="flex items-center gap-2 min-w-0">
             <button
               type="button"
@@ -113,16 +119,16 @@ export const ChallengesScreen: React.FC = () => {
                 soundEngine.playUiTap();
                 navigate('menu');
               }}
-              className="press-feedback hit-expand w-9 h-9 sm:w-10 sm:h-10 rounded-full bg-white hover:bg-[#F7F7F9] border border-[#E2E2E7] text-[#111111] flex items-center justify-center cursor-pointer shrink-0 transition-colors"
+              className="press-feedback w-11 h-11 min-w-[44px] min-h-[44px] rounded-full bg-white hover:bg-[#F7F7F9] border border-[#E2E2E7] text-[#111111] flex items-center justify-center cursor-pointer shrink-0 transition-colors"
             >
               <ChevronLeft className="w-5 h-5" strokeWidth={2.2} />
             </button>
             <div className="min-w-0">
-              <h1 className="text-[clamp(15px,2.1dvw,19px)] font-black tracking-tight uppercase text-[#111111] leading-none truncate">
-                Trick Shots
+              <h1 className="text-[clamp(14px,2.1dvw,19px)] font-black tracking-tight uppercase text-[#111111] leading-none truncate">
+                Infinite Challenges
               </h1>
               <p className="hidden md:block text-[11px] text-[#6E6E74] mt-0.5 leading-none truncate">
-                Precision angles, banks &amp; deterministic racks
+                Choose from 4 procedural challenges per tier · Endless difficulty scaling
               </p>
             </div>
           </div>
@@ -130,109 +136,139 @@ export const ChallengesScreen: React.FC = () => {
           <div className="flex items-center gap-1.5 shrink-0">
             <Chip
               variant="neutral"
-              className="py-1 px-2 sm:py-1.5 sm:px-2.5 rounded-full bg-white border border-[#E2E2E7] text-[#111111]"
+              className="py-1.5 px-2.5 rounded-full bg-white border border-[#E2E2E7] text-[#111111]"
             >
               <Flame className="w-3.5 h-3.5 text-[#F05A1A]" strokeWidth={2} />
-              <span className="font-num font-bold text-[11px] sm:text-[12px]">
-                {prog.challengeProgress.completedCount}
+              <span className="font-num font-bold text-[12px]">
+                {formatNumber(prog.challengeProgress.completedCount)}
               </span>
             </Chip>
             <Chip
               variant="neutral"
-              className="py-1 px-2 sm:py-1.5 sm:px-2.5 rounded-full bg-white border border-[#E2E2E7] text-[#111111]"
+              className="py-1.5 px-2.5 rounded-full bg-white border border-[#E2E2E7] text-[#111111]"
             >
-              <Coins className="w-3.5 h-3.5 text-[#F05A1A]" strokeWidth={2} />
-              <span className="font-num font-bold text-[11px] sm:text-[12px]">{prog.coins}</span>
+              <CurrencyIcon className="w-3.5 h-3.5" strokeWidth={2.4} />
+              <span className="font-num font-bold text-[12px]">{formatNumber(prog.coins)}</span>
             </Chip>
           </div>
         </header>
 
         {/* Main Split Workspace */}
-        <div className="flex-1 min-h-0 flex portrait:flex-col portrait:overflow-y-auto landscape:grid landscape:grid-cols-12 landscape:overflow-hidden gap-2 custom-scroll">
-          {/* Table Stage */}
-          <div className="landscape:col-span-7 landscape:h-full portrait:shrink-0 min-h-0 flex flex-col gap-1.5 landscape:overflow-hidden">
-            <div className="landscape:flex-1 min-h-0 rounded-[20px] bg-white border border-[#E2E2E7] p-2 sm:p-2.5 flex flex-col justify-between gap-1.5 overflow-hidden">
+        <div className="flex-1 min-h-0 grid grid-cols-12 overflow-hidden gap-2">
+          {/* Left: Level Switcher + Live Pool Table Rack + 4-Challenge Picker */}
+          <div className="col-span-7 h-full min-h-0 flex flex-col overflow-hidden">
+            <div className="flex-1 min-h-0 rounded-[18px] bg-white border border-[#E2E2E7] p-2 flex flex-col justify-between gap-1.5 overflow-hidden">
               {/* Level Switcher Strip */}
-              <div className="flex items-center justify-between gap-2 shrink-0">
-                <div className="inline-flex items-center gap-2 rounded-full bg-[#F3F3F6] border border-[#E4E4EA] p-1">
+              <div className="flex items-center justify-between gap-1.5 shrink-0">
+                <div className="inline-flex items-center gap-1 rounded-full bg-[#F3F3F6] border border-[#E4E4EA] p-0.5">
                   <button
                     type="button"
-                    aria-label="Previous challenge level"
+                    aria-label="Previous challenge tier"
                     disabled={selectedLevel <= 1}
                     onClick={() => stepLevel(-1)}
-                    className="hit-expand w-8 h-8 rounded-full bg-white border border-[#E4E4EA] text-[#111111] flex items-center justify-center cursor-pointer disabled:opacity-30 disabled:cursor-default"
+                    className="press-feedback w-11 h-11 min-w-[44px] min-h-[44px] rounded-full bg-white border border-[#E4E4EA] text-[#111111] flex items-center justify-center cursor-pointer disabled:opacity-30 disabled:cursor-default"
                   >
                     <ChevronLeft className="w-4 h-4" strokeWidth={2.4} />
                   </button>
-                  <span className="px-2 text-[12px] font-num font-extrabold text-[#111111]">
-                    LVL {selectedLevel}
-                    <span className="text-[#78787E] font-semibold"> / {currentLevel}</span>
+                  <span className="px-1.5 text-[11px] sm:text-[12px] font-num font-extrabold text-[#111111] whitespace-nowrap">
+                    TIER {formatNumber(selectedLevel)}
+                    <span className="text-[#78787E] font-semibold">/{formatNumber(currentLevel)}</span>
                   </span>
                   <button
                     type="button"
-                    aria-label="Next challenge level"
+                    aria-label="Next challenge tier"
                     disabled={selectedLevel >= currentLevel}
                     onClick={() => stepLevel(1)}
-                    className="hit-expand w-8 h-8 rounded-full bg-white border border-[#E4E4EA] text-[#111111] flex items-center justify-center cursor-pointer disabled:opacity-30 disabled:cursor-default"
+                    className="press-feedback w-11 h-11 min-w-[44px] min-h-[44px] rounded-full bg-white border border-[#E4E4EA] text-[#111111] flex items-center justify-center cursor-pointer disabled:opacity-30 disabled:cursor-default"
                   >
                     <ChevronRight className="w-4 h-4" strokeWidth={2.4} />
                   </button>
                 </div>
 
-                {selectedLevel !== currentLevel && (
+                {selectedLevel !== currentLevel ? (
                   <button
                     type="button"
                     onClick={() => {
                       soundEngine.playUiTap();
                       setSelectedLevel(currentLevel);
+                      setSelectedSlot(0);
                     }}
-                    className="hit-expand px-2.5 py-1 rounded-full bg-[#FFF1EA] border border-[#F05A1A]/30 text-[#F05A1A] text-[12px] font-bold cursor-pointer"
+                    className="press-feedback min-h-[44px] px-3 rounded-full bg-[#FFF1EA] border border-[#F05A1A]/30 text-[#F05A1A] text-[11px] font-bold cursor-pointer shrink-0"
                   >
-                    Latest ({currentLevel})
+                    Latest ({formatNumber(currentLevel)})
                   </button>
+                ) : (
+                  <span className="text-[10px] sm:text-[11px] font-semibold text-[#6E6E74] truncate hidden min-[640px]:inline">
+                    Pick any of 4 challenges below
+                  </span>
                 )}
               </div>
 
               {/* Live Pool Table Rack */}
-              <div className="flex-1 portrait:w-full portrait:aspect-[1.82/1] portrait:min-h-[184px] min-h-[144px] rounded-[15px] bg-[#14472E] border-2 border-[#5B3419] p-1 flex items-center justify-center overflow-hidden">
-                <canvas ref={previewCanvasRef} className="w-full h-full block rounded-[11px]" />
+              <div className="flex-1 min-h-0 rounded-[13px] bg-[#14472E] border-2 border-[#5B3419] p-1 flex items-center justify-center overflow-hidden">
+                <canvas ref={previewCanvasRef} className="w-full h-full block rounded-[9px]" />
               </div>
 
-              {/* Compact Rack Metadata */}
-              <div className="flex items-center justify-between gap-2 text-[11px] text-[#6E6E74] shrink-0 px-0.5">
-                <span className="inline-flex items-center gap-1 truncate font-medium">
-                  <Sparkles className="w-3.5 h-3.5 text-[#F05A1A] shrink-0" />
-                  Fixed rack · Same layout on retry
-                </span>
-                <span className="shrink-0 font-num font-bold text-[#111111]">
-                  {unlockedTypes.length}/{MODES_CONFIG.challenges.typeOrder.length} shot types
-                </span>
+              {/* Multi-Challenge Selector (4 Distinct Choices at a Time) */}
+              <div className="grid grid-cols-4 gap-1 shrink-0" role="radiogroup" aria-label="Choose a challenge">
+                {challengeBoard.map((item, idx) => {
+                  const active = idx === selectedSlot;
+                  return (
+                    <button
+                      key={`${item.level}-${idx}-${item.type}`}
+                      type="button"
+                      role="radio"
+                      aria-checked={active}
+                      onClick={() => {
+                        soundEngine.playUiTap();
+                        setSelectedSlot(idx);
+                      }}
+                      className={`press-feedback min-h-[44px] min-w-[44px] px-1.5 py-1 rounded-[11px] border text-left flex flex-col justify-center gap-0.5 cursor-pointer transition-all overflow-hidden ${
+                        active
+                          ? 'bg-[#111111] text-white border-[#F05A1A] ring-1 ring-[#F05A1A]/40'
+                          : 'bg-[#F5F5F7] hover:bg-[#ECECF0] text-[#111111] border-[#E2E2E7]'
+                      }`}
+                    >
+                      <span className="text-[10px] sm:text-[11px] font-extrabold leading-tight truncate w-full">
+                        {item.title}
+                      </span>
+                      <span
+                        className={`text-[9px] sm:text-[10px] font-num font-bold leading-none inline-flex items-center gap-0.5 truncate ${
+                          active ? 'text-[#22C55E]' : 'text-[#16A34A]'
+                        }`}
+                      >
+                        +${formatNumber(item.rewardCoins)}
+                      </span>
+                    </button>
+                  );
+                })}
               </div>
             </div>
           </div>
 
-          {/* Shot Brief & Launch */}
-          <aside className="landscape:col-span-5 landscape:h-full portrait:shrink-0 portrait:w-full min-h-0 rounded-[20px] bg-white border border-[#E2E2E7] p-3 sm:p-3.5 flex flex-col justify-between gap-2 landscape:overflow-hidden">
-            <div className="flex-1 min-h-0 overflow-y-auto custom-scroll space-y-2">
-              <div className="flex items-center justify-between gap-2">
-                <div className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-[#111111] text-white text-[11px] font-num font-bold uppercase tracking-wide">
-                  <Target className="w-3.5 h-3.5 text-[#F05A1A]" strokeWidth={2.2} />
-                  Shot #{selectedLevel}
+          {/* Right: Shot Brief & Launch */}
+          <aside className="col-span-5 h-full min-h-0 rounded-[18px] bg-white border border-[#E2E2E7] p-2.5 h-xs:p-2 flex flex-col justify-between gap-1.5 overflow-hidden">
+            <div className="flex-1 min-h-0 overflow-hidden flex flex-col justify-between gap-1.5">
+              <div className="flex items-center justify-between gap-1.5 shrink-0">
+                <div className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-[#111111] text-white text-[10px] sm:text-[11px] font-num font-bold uppercase tracking-wide truncate">
+                  <Target className="w-3 h-3 text-[#F05A1A] shrink-0" strokeWidth={2.2} />
+                  <span className="truncate">{challenge.title}</span>
                 </div>
-                <span className="px-2.5 py-1 rounded-full bg-[#FFF1EA] border border-[#F05A1A]/30 text-[#F05A1A] text-[11px] font-extrabold font-num inline-flex items-center gap-1">
-                  <Coins className="w-3.5 h-3.5" strokeWidth={2.1} />+{challenge.rewardCoins}
+                <span className="px-2 py-0.5 rounded-full bg-[#DCFCE7] border border-[#16A34A]/30 text-[#15803D] text-[11px] font-extrabold font-num inline-flex items-center gap-0.5 shrink-0">
+                  +<CurrencyIcon className="w-3 h-3" strokeWidth={2.5} />
+                  {formatNumber(challenge.rewardCoins)}
                 </span>
               </div>
 
-              <h2 className="text-[clamp(15px,2dvw,18px)] font-extrabold text-[#111111] leading-snug">
+              <h2 className="text-[clamp(13px,1.8dvw,16px)] font-extrabold text-[#111111] leading-snug line-clamp-2 shrink-0">
                 {challenge.goalText}
               </h2>
 
-              <div className="rounded-[14px] bg-[#F5F5F7] border border-[#E6E6EB] p-2.5 space-y-1.5 text-[12px]">
+              <div className="rounded-[12px] bg-[#F5F5F7] border border-[#E6E6EB] px-2.5 py-1.5 space-y-1 text-[11px] sm:text-[12px] shrink-0">
                 <div className="flex items-center justify-between gap-2">
-                  <span className="text-[#6E6E74] inline-flex items-center gap-1.5 shrink-0">
-                    <Shield className="w-3.5 h-3.5 text-[#4A4A52]" strokeWidth={2} />
-                    Condition
+                  <span className="text-[#6E6E74] inline-flex items-center gap-1 shrink-0">
+                    <Shield className="w-3 h-3 text-[#4A4A52]" strokeWidth={2} />
+                    Rule
                   </span>
                   <span className="font-bold text-[#111111] text-right truncate">
                     {challenge.constraintText}
@@ -240,19 +276,20 @@ export const ChallengesScreen: React.FC = () => {
                 </div>
 
                 <div className="flex items-center justify-between gap-2">
-                  <span className="text-[#6E6E74]">Balls</span>
-                  <span className="font-num font-bold text-[#111111] text-right">
+                  <span className="text-[#6E6E74]">Setup</span>
+                  <span className="font-num font-bold text-[#111111] text-right truncate">
                     {challenge.targetBallIds.length} target
                     {challenge.forbiddenBallIds.length > 0
                       ? ` · ${challenge.forbiddenBallIds.length} hazard`
                       : ''}
+                    {challenge.targetPocketLabel ? ` · ${challenge.targetPocketLabel}` : ''}
                   </span>
                 </div>
 
-                <div className="pt-1.5 border-t border-[#E4E4EA] flex items-center justify-between gap-2">
+                <div className="pt-1 border-t border-[#E4E4EA] flex items-center justify-between gap-2 h-xs:hidden">
                   <span className="text-[#6E6E74]">Retries</span>
                   <span className="font-bold text-[#146C43] inline-flex items-center gap-1">
-                    <RotateCcw className="w-3.5 h-3.5" strokeWidth={2.2} />
+                    <RotateCcw className="w-3 h-3" strokeWidth={2.2} />
                     Unlimited
                   </span>
                 </div>
@@ -263,12 +300,12 @@ export const ChallengesScreen: React.FC = () => {
               type="button"
               onClick={() => {
                 soundEngine.playUiTap();
-                startChallenge(selectedLevel);
+                startChallenge(selectedLevel, selectedSlot);
               }}
-              className="w-full min-h-[42px] sm:min-h-[46px] shrink-0 rounded-[13px] px-4 bg-[#F05A1A] hover:bg-[#DF4E12] active:translate-y-px text-white font-extrabold text-[13px] sm:text-[14px] tracking-wide uppercase flex items-center justify-center gap-2 cursor-pointer transition-all select-none"
+              className="press-feedback w-full min-h-[44px] shrink-0 rounded-[12px] px-3 bg-[#F05A1A] hover:bg-[#DF4E12] text-white font-extrabold text-[13px] tracking-wide uppercase flex items-center justify-center gap-2 cursor-pointer transition-all select-none"
             >
               <Play className="w-4 h-4 fill-white" strokeWidth={2.2} />
-              <span>Play Level {selectedLevel}</span>
+              <span className="truncate">Play {challenge.title}</span>
             </button>
           </aside>
         </div>

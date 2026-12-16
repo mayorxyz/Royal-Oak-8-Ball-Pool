@@ -69,9 +69,10 @@ import { PlayerGroup } from '../modes/types';
 import { renderPoolTable } from '../render/canvasRenderer';
 import { useGameStore } from '../store/useGameStore';
 import { useProgressionStore } from '../store/useProgressionStore';
+import { formatNumber } from '../utils/format';
 import { triggerHaptic } from '../utils/haptics';
 import { BallTray } from './BallTray';
-import { Button, Chip, Modal } from './components';
+import { Button, Chip, CurrencyIcon, Modal } from './components';
 import { FineAimControl } from './FineAimControl';
 import { PowerSlider } from './PowerSlider';
 import { SpinSelector } from './SpinSelector';
@@ -166,10 +167,9 @@ export const GameScreen: React.FC = () => {
   const game = useGameStore();
   const prog = useProgressionStore();
   const paused = game.paused;
+  const orientationBlocked = game.orientationBlocked;
+  const isPaused = paused || orientationBlocked;
   const setPaused = game.setPaused;
-  const [isPortrait, setIsPortrait] = useState<boolean>(
-    () => typeof window !== 'undefined' && window.innerHeight > window.innerWidth
-  );
   const [tapPromptPulse, setTapPromptPulse] = useState<boolean>(false);
   const tapPromptTimerRef = useRef<number | null>(null);
 
@@ -181,19 +181,6 @@ export const GameScreen: React.FC = () => {
     tapPromptTimerRef.current = window.setTimeout(() => {
       setTapPromptPulse(false);
     }, 850);
-  }, []);
-
-  useEffect(() => {
-    const syncOrientation = () => {
-      setIsPortrait(window.innerHeight > window.innerWidth);
-    };
-    syncOrientation();
-    window.addEventListener('resize', syncOrientation);
-    window.addEventListener('orientationchange', syncOrientation);
-    return () => {
-      window.removeEventListener('resize', syncOrientation);
-      window.removeEventListener('orientationchange', syncOrientation);
-    };
   }, []);
 
   const mode = useMemo(
@@ -223,9 +210,9 @@ export const GameScreen: React.FC = () => {
   const challenge = useMemo(
     () =>
       game.playKind === 'challenge'
-        ? generateChallenge(game.activeChallengeLevel)
+        ? generateChallenge(game.activeChallengeLevel, game.activeChallengeSlot)
         : undefined,
-    [game.playKind, game.activeChallengeLevel]
+    [game.playKind, game.activeChallengeLevel, game.activeChallengeSlot]
   );
 
   const liveEvent = useMemo(
@@ -672,6 +659,7 @@ export const GameScreen: React.FC = () => {
           ? (() => {
               const res = progStore.recordChallengeOutcome({
                 level: challenge.level,
+                slotIndex: challenge.slotIndex,
                 won: userWon,
                 ballsPocketedByUser: params.userPocketedCount,
                 maxStreakInMatch: params.maxStreak,
@@ -941,14 +929,13 @@ export const GameScreen: React.FC = () => {
   // Bot turn orchestration & visible human-like choreography
   // Shows: cue-ball hand placement glide -> stick scan/rotation -> spin adjustment -> pullback -> strike
   useEffect(() => {
-    if (paused) return;
+    if (isPaused) return;
     if (game.turnPhase !== 'bot_thinking') return;
 
     const currentBalls = ballsRef.current;
     const botGroup = game.playerGroups[1];
     const cue = currentBalls.find((b) => b.id === 0);
     const hasBallInHand = botHasBallInHandRef.current || Boolean(cue?.pocketed);
-    botHasBallInHandRef.current = false;
 
     let cancelled = false;
     const abortCtrl = new AbortController();
@@ -1167,6 +1154,7 @@ export const GameScreen: React.FC = () => {
         }
 
         botPlacingBallRef.current = false;
+        botHasBallInHandRef.current = false;
         fireShot(safeShotPower, safeShotAngle, safeSpinX, safeSpinY);
       };
 
@@ -1265,13 +1253,13 @@ export const GameScreen: React.FC = () => {
     tournament,
     ruleSet,
     mode,
-    paused,
+    isPaused,
     fireShot,
   ]);
 
   // Bot decision when player played a 9-Ball push-out
   useEffect(() => {
-    if (paused) return;
+    if (isPaused) return;
     if (game.turnPhase !== 'push_out_decision') return;
     if (!isBotTurn(game.currentPlayer)) return;
 
@@ -1288,7 +1276,7 @@ export const GameScreen: React.FC = () => {
       if (pushOutTimerRef.current) window.clearTimeout(pushOutTimerRef.current);
     };
   }, [
-    paused,
+    isPaused,
     game.turnPhase,
     game.currentPlayer,
     game.botDifficulty,
@@ -1732,7 +1720,7 @@ export const GameScreen: React.FC = () => {
         const pracRes = progStore.claimPracticeRackReward();
         if (pracRes.awarded > 0) {
           soundEngine.playWin();
-          statusMessage = `Rack cleared · +${pracRes.awarded} coins (${pracRes.remainingToday}/${ECONOMY_CONFIG.practiceDailyCap} left)`;
+          statusMessage = `Rack cleared · +$${formatNumber(pracRes.awarded)} ($${formatNumber(pracRes.remainingToday)}/$${formatNumber(ECONOMY_CONFIG.practiceDailyCap)} left)`;
         } else {
           statusMessage = 'Rack cleared · Daily practice cap reached';
         }
@@ -1884,11 +1872,18 @@ export const GameScreen: React.FC = () => {
     let width = container.clientWidth;
     let height = container.clientHeight;
 
+    const maxDpr =
+      prog.settings.renderQuality === 'high'
+        ? 3
+        : prog.settings.renderQuality === 'medium'
+        ? 2
+        : 1.5;
+
     const updateSize = () => {
       const rect = container.getBoundingClientRect();
       width = Math.max(200, rect.width);
       height = Math.max(150, rect.height);
-      const dpr = Math.min(window.devicePixelRatio || 1, 2);
+      const dpr = Math.min(window.devicePixelRatio || 1, maxDpr);
       canvas.width = Math.round(width * dpr);
       canvas.height = Math.round(height * dpr);
       canvas.style.width = `${width}px`;
@@ -1907,7 +1902,7 @@ export const GameScreen: React.FC = () => {
 
       const ts = turnStateRef.current;
 
-      if (!paused) {
+      if (!isPaused && !document.hidden) {
         // Always-on shot clock (active while human is aiming or placing cue ball)
         const isClockPaused =
           ts.playKind === 'practice' ||
@@ -1994,7 +1989,7 @@ export const GameScreen: React.FC = () => {
 
       const ctx = canvas.getContext('2d');
       if (ctx) {
-        const dpr = Math.min(window.devicePixelRatio || 1, 2);
+        const dpr = Math.min(window.devicePixelRatio || 1, maxDpr);
         ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
 
         const curTs = turnStateRef.current;
@@ -2062,7 +2057,10 @@ export const GameScreen: React.FC = () => {
             );
 
         let targetBallId: number | null = null;
-        if (stage?.winCondition.type === 'run_out') {
+        if (challenge?.type === 'ordered_pot' && challenge.orderedBallIds.length > 0) {
+          targetBallId =
+            challenge.orderedBallIds[challengeRuntimeRef.current.orderedIndex] ?? null;
+        } else if (stage?.winCondition.type === 'run_out') {
           targetBallId = stage.winCondition.targetOrder[curTs.orderedIndex] ?? null;
         } else if (curTs.poolVariant === 'nineBall' && !curTs.isBreak) {
           targetBallId = legalTargetIds?.[0] ?? null;
@@ -2129,6 +2127,11 @@ export const GameScreen: React.FC = () => {
           legalTargetIds,
           forbiddenBallIds: challenge?.forbiddenBallIds ?? null,
           challengeTargetZone: challenge?.targetZone ?? null,
+          challengeTargetPocketId: challenge?.targetPocketId ?? null,
+          challengeOrderedBallIds:
+            challenge && challenge.orderedBallIds.length > 0
+              ? challenge.orderedBallIds
+              : null,
           showPocketCallRings:
             needsCallNow &&
             (canAimPhase ||
@@ -2179,7 +2182,7 @@ export const GameScreen: React.FC = () => {
       window.removeEventListener('orientationchange', updateSize);
     };
   }, [
-    paused,
+    isPaused,
     tableSkin,
     ballSkin,
     cueSkin,
@@ -2202,7 +2205,7 @@ export const GameScreen: React.FC = () => {
   useEffect(() => {
     const onKeyDown = (e: KeyboardEvent) => {
       const phase = turnStateRef.current.turnPhase;
-      if (paused || (phase !== 'aiming' && phase !== 'ball_in_hand')) return;
+      if (isPaused || (phase !== 'aiming' && phase !== 'ball_in_hand')) return;
       if (e.key === 'ArrowLeft' || e.key === 'ArrowUp') {
         e.preventDefault();
         aimAngleRef.current -= 0.015 * prog.settings.fineAimSensitivity;
@@ -2234,7 +2237,7 @@ export const GameScreen: React.FC = () => {
       window.removeEventListener('keydown', onKeyDown);
       window.removeEventListener('keyup', onKeyUp);
     };
-  }, [paused, prog.settings.fineAimSensitivity, fireShot]);
+  }, [isPaused, prog.settings.fineAimSensitivity, fireShot]);
 
   const clientToTable = (clientX: number, clientY: number) => {
     const canvas = canvasRef.current;
@@ -2301,7 +2304,7 @@ export const GameScreen: React.FC = () => {
   };
 
   const controlsDisabled =
-    (game.turnPhase !== 'aiming' && game.turnPhase !== 'ball_in_hand') || paused;
+    (game.turnPhase !== 'aiming' && game.turnPhase !== 'ball_in_hand') || isPaused;
   const p1Active = game.currentPlayer === 0;
   const p2Active = game.currentPlayer === 1;
   const leftHanded = prog.settings.leftHanded;
@@ -2338,19 +2341,32 @@ export const GameScreen: React.FC = () => {
     </div>
   );
 
+  const fineAimColumn = (
+    <div className="z-10 h-full w-11 flex flex-col items-center justify-center py-0.5 shrink-0">
+      <FineAimControl
+        orientation="vertical"
+        disabled={controlsDisabled}
+        sensitivity={prog.settings.fineAimSensitivity}
+        onAdjustAngle={(d) => {
+          aimAngleRef.current += d;
+        }}
+      />
+    </div>
+  );
+
   const renderCenterAction = () => {
     if (
       isBotTurn(game.currentPlayer) &&
       activeRequiresPocketCall &&
       game.calledPocketId !== null &&
       (game.turnPhase === 'bot_thinking' || game.turnPhase === 'shooting') &&
-      !paused
+      !isPaused
     ) {
       return (
         <div className="px-2.5 py-1 rounded-full bg-[#FFF1EA] border border-[#F05A1A]/35 text-[11px] font-semibold text-[#F05A1A] inline-flex items-center gap-1 whitespace-nowrap">
           <Target className="w-3 h-3 shrink-0" strokeWidth={2} />
           <span className="truncate max-w-[140px]">
-            Bot calls {POCKETS[game.calledPocketId]?.name ?? 'pocket'}
+            Calls {POCKETS[game.calledPocketId]?.name ?? 'pocket'}
           </span>
         </div>
       );
@@ -2360,7 +2376,7 @@ export const GameScreen: React.FC = () => {
       needsPocketCall &&
       game.calledPocketId === null &&
       (game.turnPhase === 'aiming' || game.turnPhase === 'ball_in_hand') &&
-      !paused
+      !isPaused
     ) {
       return (
         <div
@@ -2376,27 +2392,27 @@ export const GameScreen: React.FC = () => {
       );
     }
 
-    if (game.turnPhase === 'ball_in_hand' && !paused && game.playKind !== 'practice') {
+    if (game.turnPhase === 'ball_in_hand' && !isPaused && game.playKind !== 'practice') {
       return (
-        <div className="px-2 py-0.5 h-large:px-2.5 h-large:py-1 rounded-full bg-[#FFF1EA] border border-[#F05A1A]/35 text-[10px] h-large:text-[11px] font-semibold text-[#F05A1A] inline-flex items-center gap-1 h-large:gap-1.5 whitespace-nowrap max-w-[170px] h-large:max-w-[280px]">
-          <Hand className="w-3 h-3 h-large:w-3.5 h-large:h-3.5 shrink-0" strokeWidth={2} />
+        <div className="px-2 py-0.5 h-large:px-2.5 h-large:py-1 rounded-full bg-[#FFF1EA] border border-[#F05A1A]/35 text-[10px] h-large:text-[11px] font-semibold text-[#F05A1A] inline-flex items-center gap-1 whitespace-nowrap max-w-[150px] sm:max-w-[240px]">
+          <Hand className="w-3 h-3 shrink-0" strokeWidth={2} />
           <span className="truncate">
-            {behindKitchenLine ? 'Break behind line · Drag cue or aim' : game.foulMessage ?? 'Ball in hand · Drag cue or aim'}
+            {behindKitchenLine ? 'Break · Drag cue' : game.foulMessage ?? 'Ball in hand'}
           </span>
         </div>
       );
     }
 
-    if (game.turnPhase === 'push_out_decision' && !isBotTurn(game.currentPlayer) && !paused) {
+    if (game.turnPhase === 'push_out_decision' && !isBotTurn(game.currentPlayer) && !isPaused) {
       return (
-        <div className="flex items-center gap-2 shrink-0">
+        <div className="flex items-center gap-1.5 shrink-0">
           <button
             type="button"
             onClick={() => {
               soundEngine.playUiTap();
               game.resolvePushOutDecision(true);
             }}
-            className="press-feedback min-h-[38px] hit-expand px-3 rounded-full bg-[#F05A1A] text-white font-semibold text-[12px] cursor-pointer whitespace-nowrap shadow-soft"
+            className="press-feedback min-h-[44px] min-w-[44px] px-3 rounded-full bg-[#F05A1A] text-white font-semibold text-[11px] sm:text-[12px] cursor-pointer whitespace-nowrap shadow-soft"
           >
             Accept
           </button>
@@ -2406,7 +2422,7 @@ export const GameScreen: React.FC = () => {
               soundEngine.playUiTap();
               game.resolvePushOutDecision(false);
             }}
-            className="press-feedback min-h-[38px] hit-expand px-3 rounded-full bg-white border border-[#ECECEE] text-[#111111] font-semibold text-[12px] cursor-pointer whitespace-nowrap shadow-soft"
+            className="press-feedback min-h-[44px] min-w-[44px] px-3 rounded-full bg-white border border-[#ECECEE] text-[#111111] font-semibold text-[11px] sm:text-[12px] cursor-pointer whitespace-nowrap shadow-soft"
           >
             Pass
           </button>
@@ -2416,16 +2432,16 @@ export const GameScreen: React.FC = () => {
 
     if (game.playKind === 'practice') {
       return (
-        <div className="flex items-center gap-2 shrink-0">
+        <div className="flex items-center gap-1.5 shrink-0">
           <button
             type="button"
             onClick={() => {
               soundEngine.playUiTap();
               game.setTurnPhase('ball_in_hand');
             }}
-            className="press-feedback min-h-[38px] hit-expand px-3 rounded-full bg-white border border-[#ECECEE] text-[#111111] text-[12px] font-semibold inline-flex items-center gap-1.5 cursor-pointer shadow-soft"
+            className="press-feedback min-h-[44px] min-w-[44px] px-3 rounded-full bg-white border border-[#ECECEE] text-[#111111] text-[11px] sm:text-[12px] font-semibold inline-flex items-center gap-1.5 cursor-pointer shadow-soft whitespace-nowrap"
           >
-            <Hand className="w-3.5 h-3.5" strokeWidth={1.75} />
+            <Hand className="w-3.5 h-3.5 shrink-0" strokeWidth={1.75} />
             Move cue
           </button>
           <button
@@ -2434,9 +2450,9 @@ export const GameScreen: React.FC = () => {
               soundEngine.playUiTap();
               game.restartCurrentMatch();
             }}
-            className="press-feedback min-h-[38px] hit-expand px-3 rounded-full bg-white border border-[#ECECEE] text-[#111111] text-[12px] font-semibold inline-flex items-center gap-1.5 cursor-pointer shadow-soft"
+            className="press-feedback min-h-[44px] min-w-[44px] px-3 rounded-full bg-white border border-[#ECECEE] text-[#111111] text-[11px] sm:text-[12px] font-semibold inline-flex items-center gap-1.5 cursor-pointer shadow-soft whitespace-nowrap"
           >
-            <RotateCcw className="w-3.5 h-3.5" strokeWidth={1.75} />
+            <RotateCcw className="w-3.5 h-3.5 shrink-0" strokeWidth={1.75} />
             Re-rack
           </button>
         </div>
@@ -2447,7 +2463,7 @@ export const GameScreen: React.FC = () => {
       game.pushOutAvailable &&
       (game.turnPhase === 'aiming' || game.turnPhase === 'ball_in_hand') &&
       !isBotTurn(game.currentPlayer) &&
-      !paused
+      !isPaused
     ) {
       return (
         <button
@@ -2456,7 +2472,7 @@ export const GameScreen: React.FC = () => {
             soundEngine.playUiTap();
             game.togglePushOutShot();
           }}
-          className={`press-feedback min-h-[38px] hit-expand px-3 rounded-full text-[12px] font-semibold shadow-soft whitespace-nowrap cursor-pointer border transition-colors ${
+          className={`press-feedback min-h-[44px] min-w-[44px] px-3 rounded-full text-[11px] sm:text-[12px] font-semibold shadow-soft whitespace-nowrap cursor-pointer border transition-colors ${
             game.isPushOutShot
               ? 'bg-[#F05A1A] border-[#F05A1A] text-white'
               : 'bg-white border-[#ECECEE] text-[#111111]'
@@ -2469,7 +2485,7 @@ export const GameScreen: React.FC = () => {
 
     if (game.foulMessage) {
       return (
-        <div className="px-2.5 py-1 rounded-full bg-[#FFF1EA] border border-[#F05A1A]/35 text-[11px] font-semibold text-[#F05A1A] truncate max-w-[170px] sm:max-w-[240px]">
+        <div className="px-2.5 py-1 rounded-full bg-[#FFF1EA] border border-[#F05A1A]/35 text-[11px] font-semibold text-[#F05A1A] truncate max-w-[150px] sm:max-w-[220px]">
           {game.foulMessage}
         </div>
       );
@@ -2488,7 +2504,7 @@ export const GameScreen: React.FC = () => {
           }`}
         >
           <Target className="w-3 h-3 shrink-0" strokeWidth={2} />
-          <span className="truncate max-w-[120px]">
+          <span className="truncate max-w-[110px]">
             {game.calledPocketId !== null
               ? POCKETS[game.calledPocketId]?.name ?? 'Called'
               : 'Tap pocket'}
@@ -2515,7 +2531,7 @@ export const GameScreen: React.FC = () => {
 
     if (challenge) {
       return (
-        <div className="px-2.5 py-1 rounded-full bg-white border border-[#ECECEE] text-[11px] font-semibold text-[#111111] truncate max-w-[180px] sm:max-w-[260px]">
+        <div className="px-2.5 py-1 rounded-full bg-white border border-[#ECECEE] text-[11px] font-semibold text-[#111111] truncate max-w-[170px] sm:max-w-[240px]">
           Lv.{challenge.level} · {challenge.goalText}
         </div>
       );
@@ -2558,13 +2574,13 @@ export const GameScreen: React.FC = () => {
         remainingSec={game.shotTimerRemainingSec}
         limitSec={game.shotTimeLimitSec}
       />
-      <span className="text-[11px] h-large:text-[12px] font-semibold text-[#111111] truncate max-w-[48px] h-large:max-w-[82px] leading-none">
+      <span className="text-[11px] h-large:text-[12px] font-semibold text-[#111111] truncate max-w-[46px] sm:max-w-[78px] leading-none">
         {game.playerNames[0]}
       </span>
       {showShotClock && p1Active && (
         <span
-          className={`text-[11px] h-large:text-[12px] font-semibold font-num leading-none shrink-0 ${
-            clockUrgent ? 'text-[#F05A1A]' : 'text-[#8A8A8E]'
+          className={`text-[11px] h-large:text-[12px] font-bold font-num leading-none shrink-0 ${
+            clockUrgent ? 'text-[#F05A1A]' : 'text-[#55555C]'
           }`}
         >
           {Math.max(0, Math.ceil(game.shotTimerRemainingSec))}s
@@ -2590,27 +2606,25 @@ export const GameScreen: React.FC = () => {
         p2Active ? 'border-[1.5px] border-[#F05A1A]' : 'border border-[#ECECEE]'
       }`}
     >
-      {!isPortrait && (
-        <div className="flex">
-          <BallTray
-            group={game.playerGroups[1]}
-            pocketedIds={game.pocketedIds}
-            ballSkin={ballSkin}
-            poolVariant={game.poolVariant}
-            isActivePlayer={p2Active}
-          />
-        </div>
-      )}
+      <div className="flex">
+        <BallTray
+          group={game.playerGroups[1]}
+          pocketedIds={game.pocketedIds}
+          ballSkin={ballSkin}
+          poolVariant={game.poolVariant}
+          isActivePlayer={p2Active}
+        />
+      </div>
       {showShotClock && p2Active && !isBotTurn(1) && (
         <span
-          className={`text-[11px] h-large:text-[12px] font-semibold font-num leading-none shrink-0 ${
-            clockUrgent ? 'text-[#F05A1A]' : 'text-[#8A8A8E]'
+          className={`text-[11px] h-large:text-[12px] font-bold font-num leading-none shrink-0 ${
+            clockUrgent ? 'text-[#F05A1A]' : 'text-[#55555C]'
           }`}
         >
           {Math.max(0, Math.ceil(game.shotTimerRemainingSec))}s
         </span>
       )}
-      <span className="text-[11px] h-large:text-[12px] font-semibold text-[#111111] truncate max-w-[48px] h-large:max-w-[82px] leading-none">
+      <span className="text-[11px] h-large:text-[12px] font-semibold text-[#111111] truncate max-w-[46px] sm:max-w-[78px] leading-none">
         {game.playerNames[1]}
       </span>
       <PlayerAvatarTimer
@@ -2625,19 +2639,17 @@ export const GameScreen: React.FC = () => {
         remainingSec={game.shotTimerRemainingSec}
         limitSec={game.shotTimeLimitSec}
       />
-      {isPortrait && (
-        <div className="flex">
-          <BallTray
-            group={game.playerGroups[1]}
-            pocketedIds={game.pocketedIds}
-            ballSkin={ballSkin}
-            poolVariant={game.poolVariant}
-            isActivePlayer={p2Active}
-          />
-        </div>
-      )}
     </div>
   ) : null;
+
+  const balanceBadge = (
+    <div className="hidden min-[620px]:inline-flex items-center gap-0.5 px-2 py-1 rounded-full bg-white/95 border border-[#ECECEE] text-[#111111] shadow-soft shrink-0">
+      <CurrencyIcon className="w-3.5 h-3.5" strokeWidth={2.4} />
+      <span className="font-num font-bold text-[11px] leading-none">
+        {formatNumber(prog.coins)}
+      </span>
+    </div>
+  );
 
   const pauseButton = (
     <button
@@ -2647,7 +2659,7 @@ export const GameScreen: React.FC = () => {
         setPaused(true);
       }}
       aria-label="Pause match"
-      className="press-feedback w-9 h-9 h-large:w-11 h-large:h-11 rounded-full bg-white border border-[#ECECEE] flex items-center justify-center text-[#111111] cursor-pointer shadow-soft shrink-0"
+      className="press-feedback w-11 h-11 min-w-[44px] min-h-[44px] rounded-full bg-white border border-[#ECECEE] flex items-center justify-center text-[#111111] cursor-pointer shadow-soft shrink-0"
     >
       <Pause className="w-4 h-4 h-large:w-5 h-large:h-5" strokeWidth={1.75} />
     </button>
@@ -2658,53 +2670,34 @@ export const GameScreen: React.FC = () => {
   return (
     <div
       style={tournament ? { background: tournament.theme.arenaBackground } : undefined}
-      className="pool-game-screen h-dvh w-dvw bg-[#F2F2F4] flex flex-col gap-1.5 safe-area-landscape overflow-hidden select-none relative"
+      className="pool-game-screen h-dvh w-dvw bg-[#F2F2F4] flex flex-col gap-1 sm:gap-1.5 safe-area-landscape overflow-hidden select-none relative"
     >
-      {isPortrait ? (
-        /* Portrait HUD (Two compact rows, zero crowding on 320-430px widths) */
-        <header className="z-20 w-full flex flex-col gap-1.5 shrink-0">
-          <div className="w-full flex items-center justify-between gap-2 min-h-[44px]">
-            <div className="flex-1 min-w-0 flex items-center">{p1Badge}</div>
-            {!isOpponentMatch && centerActionNode && (
-              <div className="shrink-0">{centerActionNode}</div>
-            )}
-            {pauseButton}
-          </div>
+      {/* Compact Single-Row Top HUD Strip ABOVE the Table (never covers felt) */}
+      <header className="z-20 w-full min-h-[44px] flex items-center justify-between gap-1.5 shrink-0">
+        <div className="flex items-center gap-1.5 min-w-0">
+          {p1Badge}
+        </div>
 
-          {isOpponentMatch && (
-            <div className="w-full flex items-center justify-between gap-2 min-h-[38px]">
-              <div className="min-w-0 flex items-center">{p2Badge}</div>
-              {centerActionNode && (
-                <div className="shrink-0 flex items-center justify-end">{centerActionNode}</div>
-              )}
-            </div>
-          )}
-        </header>
-      ) : (
-        /* Landscape Compact Single-Row Top Strip ABOVE the Table */
-        <header className="z-20 w-full min-h-[36px] h-large:min-h-[44px] flex items-center justify-between gap-1 h-large:gap-2 shrink-0">
-          <div className="flex items-center min-w-0">{p1Badge}</div>
+        <div className="flex items-center justify-center min-w-0 shrink">
+          {centerActionNode}
+        </div>
 
-          <div className="flex items-center justify-center min-w-0 shrink">
-            {centerActionNode}
-          </div>
+        <div className="flex items-center gap-1.5 shrink-0 min-w-0">
+          {p2Badge}
+          {balanceBadge}
+          {pauseButton}
+        </div>
+      </header>
 
-          <div className="flex items-center gap-1.5 sm:gap-2 shrink-0 min-w-0">
-            {p2Badge}
-            {pauseButton}
-          </div>
-        </header>
-      )}
-
-      {/* Table Canvas Row */}
+      {/* Main Play Area: Left Thumb Rail | Maximized Pool Table Canvas | Right Thumb Rail */}
       <div className="flex-1 min-h-0 flex items-stretch gap-1.5 sm:gap-2 overflow-hidden">
-        {!isPortrait && !leftHanded && powerColumn}
+        {leftHanded ? fineAimColumn : powerColumn}
 
         <div ref={containerRef} className="z-0 relative flex-1 h-full min-w-0 overflow-hidden">
           {needsPocketCall &&
             game.calledPocketId === null &&
             (game.turnPhase === 'aiming' || game.turnPhase === 'ball_in_hand') &&
-            !paused && (
+            !isPaused && (
               <div
                 aria-live="polite"
                 className={`pointer-events-none absolute top-2 left-1/2 -translate-x-1/2 z-20 px-3.5 py-1.5 rounded-full border shadow-lg inline-flex items-center gap-2 transition-transform duration-150 ${
@@ -2728,7 +2721,7 @@ export const GameScreen: React.FC = () => {
             ref={canvasRef}
             onPointerDown={(e) => {
               soundEngine.unlock();
-              if (paused) return;
+              if (isPaused) return;
               if (game.turnPhase !== 'aiming' && game.turnPhase !== 'ball_in_hand') {
                 return;
               }
@@ -2781,7 +2774,7 @@ export const GameScreen: React.FC = () => {
               handleCanvasPointer(e.clientX, e.clientY);
             }}
             onPointerMove={(e) => {
-              if (!isPointerDraggingRef.current || paused) return;
+              if (!isPointerDraggingRef.current || isPaused) return;
               handleCanvasPointer(e.clientX, e.clientY);
             }}
             onPointerUp={() => {
@@ -2798,51 +2791,12 @@ export const GameScreen: React.FC = () => {
           />
         </div>
 
-        {!isPortrait && leftHanded && powerColumn}
+        {leftHanded ? powerColumn : fineAimColumn}
       </div>
 
-      {/* Portrait Bottom Thumb Control Deck */}
-      {isPortrait && (
-        <div className="z-10 shrink-0 rounded-[20px] bg-white/95 border border-[#ECECEE] p-2.5 shadow-soft flex flex-col gap-2">
-          <div className="flex items-center gap-2">
-            <FineAimControl
-              orientation="horizontal"
-              disabled={controlsDisabled}
-              sensitivity={prog.settings.fineAimSensitivity}
-              onAdjustAngle={(d) => {
-                aimAngleRef.current += d;
-              }}
-            />
-
-          </div>
-
-          <PowerSlider
-            orientation="horizontal"
-            disabled={controlsDisabled}
-            cueSkin={cueSkin}
-            onPowerChange={(p) => {
-              pullBackRef.current = p;
-            }}
-            onReleaseShot={(p) => {
-              fireShot(p);
-            }}
-          />
-
-          <div className="flex justify-center">
-            <SpinSelector
-              spinX={game.spinX}
-              spinY={game.spinY}
-              ballSkin={ballSkin}
-              disabled={controlsDisabled}
-              onChange={(x, y) => game.setSpin(x, y)}
-            />
-          </div>
-        </div>
-      )}
-
-      {/* Unified Match Pause Modal */}
+      {/* Unified Match Pause Modal (Compact 2-Column Grid for 568x320) */}
       <Modal
-        open={paused}
+        open={paused && !orientationBlocked}
         onClose={() => {
           soundEngine.playUiTap();
           setPaused(false);
@@ -2851,12 +2805,13 @@ export const GameScreen: React.FC = () => {
         subtitle={pauseSubtitle}
         headerBadge={<Chip variant="neutral">{game.shotsTaken} shots</Chip>}
         zLayer="interrupt"
-        maxWidthClass="max-w-sm"
+        maxWidthClass="max-w-md"
       >
-        <div className="space-y-2.5">
+        <div className="grid grid-cols-2 gap-2">
           <Button
             variant="primary"
             fullWidth
+            className="min-h-[44px]"
             onClick={() => {
               soundEngine.playUiTap();
               setPaused(false);
@@ -2868,6 +2823,7 @@ export const GameScreen: React.FC = () => {
             <Button
               variant="secondary"
               fullWidth
+              className="min-h-[44px]"
               disabled={
                 game.playKind === 'vs_bot' &&
                 (!isTierUnlocked(prog.coins, game.botDifficulty) ||
@@ -2879,25 +2835,25 @@ export const GameScreen: React.FC = () => {
               }}
             >
               {game.playKind === 'vs_bot'
-                ? `New match · ${entryFee(game.botDifficulty)} coins`
+                ? `New · ${entryFee(game.botDifficulty).toLocaleString()}`
                 : 'Restart rack'}
             </Button>
           )}
           <Button
             variant="secondary"
             fullWidth
+            className="min-h-[44px]"
             onClick={() => {
               soundEngine.playUiTap();
               prog.toggleMute();
             }}
           >
-            {prog.settings.muted
-              ? 'Sound: Off '
-              : 'Sound: On '}
+            {prog.settings.muted ? 'Sound: Off' : 'Sound: On'}
           </Button>
           <Button
             variant="secondary"
             fullWidth
+            className="min-h-[44px]"
             onClick={() => {
               soundEngine.playUiTap();
               if (game.playKind === 'tournament') {
@@ -2917,7 +2873,7 @@ export const GameScreen: React.FC = () => {
             }}
           >
             {game.playKind === 'tournament'
-              ? 'Forfeit match & quit (counts as loss)'
+              ? 'Forfeit & quit'
               : `Quit to ${
                   game.playKind === 'tour'
                     ? 'tours'

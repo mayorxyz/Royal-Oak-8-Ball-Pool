@@ -2,7 +2,6 @@ import React, { useMemo, useState } from 'react';
 import {
   Bot,
   Clock,
-  Coins,
   Compass,
   Lock,
   Play,
@@ -20,7 +19,8 @@ import { getPoolMode } from '../modes';
 import { PoolVariant } from '../modes/types';
 import { useGameStore } from '../store/useGameStore';
 import { useProgressionStore } from '../store/useProgressionStore';
-import { Button, Chip, NavRail, TopBar } from './components';
+import { formatDollar, formatNumber } from '../utils/format';
+import { Button, Chip, CurrencyIcon, NavRail, TopBar } from './components';
 
 type PrimaryMode = 'vs_bot' | 'local_2p' | 'practice';
 
@@ -98,7 +98,7 @@ const TierArt: React.FC<{ tier: BotTier }> = ({ tier }) => {
 };
 
 export const ModeSelectScreen: React.FC = () => {
-  const { startVsBot, startLocal2P, startPractice } = useGameStore();
+  const { navigate, startVsBot, startLocal2P, startPractice } = useGameStore();
   const coins = useProgressionStore((s) => s.coins);
   const practiceRemaining = useProgressionStore((s) => s.practiceRemainingToday);
 
@@ -118,10 +118,10 @@ export const ModeSelectScreen: React.FC = () => {
     const req = unlockWalletThreshold(tier);
     const fee = entryFee(tier);
     if (!isTierUnlocked(coins, tier)) {
-      return `Need ${req} coins to unlock (${req - coins} more)`;
+      return `Need ${formatDollar(req)} to unlock (${formatDollar(req - coins)} more)`;
     }
     if (coins < fee) {
-      return `Need ${fee} coins for entry fee`;
+      return `Need ${formatDollar(fee)} for entry fee`;
     }
     return null;
   }, [mode, tier, coins]);
@@ -141,53 +141,55 @@ export const ModeSelectScreen: React.FC = () => {
   const activeTierPrize = matchPrize(tier);
 
   return (
-    <div className="h-dvh w-dvw bg-[#F2F2F4] flex portrait:flex-col-reverse landscape:flex-row safe-area-landscape gap-2 sm:gap-3 overflow-hidden">
+    <div className="h-dvh w-dvw bg-[#F2F2F4] flex flex-row safe-area-landscape gap-2 overflow-hidden">
       <NavRail activeTab="play" />
 
-      <div className="flex-1 min-w-0 min-h-0 flex flex-col gap-2 sm:gap-2.5 overflow-hidden">
+      <div className="flex-1 min-w-0 min-h-0 flex flex-col gap-1.5 sm:gap-2 overflow-hidden">
         <TopBar
           title="Quick play"
-          leftMode="none"
+          leftMode="back"
+          onLeftClick={() => {
+            soundEngine.playUiTap();
+            navigate('menu');
+          }}
           rightContent={
-            <>
-              <Chip variant="neutral" className="py-1.5 px-2.5 sm:px-3 rounded-full bg-white border border-[#ECECEE]">
-                <Coins className="w-3.5 h-3.5 sm:w-4 sm:h-4 text-[#F05A1A]" strokeWidth={1.75} />
-                <span className="font-num font-semibold text-[12px] sm:text-[13px]">{coins}</span>
-              </Chip>
-            </>
+            <Chip variant="neutral" className="py-1.5 px-2.5 sm:px-3 rounded-full bg-white border border-[#ECECEE]">
+              <CurrencyIcon className="w-3.5 h-3.5 sm:w-4 sm:h-4" strokeWidth={2.4} />
+              <span className="font-num font-semibold text-[12px] sm:text-[13px]">{formatNumber(coins)}</span>
+            </Chip>
           }
         />
 
-        <div className="flex-1 min-h-0 flex flex-col gap-2 sm:gap-2.5 h-short:gap-1.5 overflow-y-auto custom-scroll pr-0.5">
-          {/* Mode Option Cards: Stacked clean rows in portrait, 3-col in landscape */}
-          <div className="grid portrait:grid-cols-1 landscape:grid-cols-3 gap-2 sm:gap-2.5 shrink-0">
+        <div className="flex-1 min-h-0 flex flex-col gap-1.5 sm:gap-2 overflow-hidden">
+          {/* Mode Selector Tabs */}
+          <div className="grid grid-cols-3 gap-1.5 sm:gap-2 shrink-0">
             <button
               type="button"
               onClick={() => {
                 soundEngine.playUiTap();
                 setMode('vs_bot');
               }}
-              className={`press-feedback min-h-[60px] landscape:min-h-[68px] h-short:!min-h-[48px] h-short:!py-1.5 min-w-0 text-left bg-white rounded-[18px] p-2.5 sm:p-3 shadow-soft cursor-pointer transition-colors ${
+              className={`press-feedback min-h-[44px] h-xs:min-h-[44px] min-w-0 text-left bg-white rounded-[14px] px-2.5 py-1.5 sm:p-2.5 shadow-soft cursor-pointer transition-colors ${
                 mode === 'vs_bot'
                   ? 'border-[1.5px] border-[#111111]'
                   : 'border border-[#ECECEE]'
               }`}
             >
               <div className="flex items-center justify-between gap-1.5 min-w-0">
-                <div className="flex items-center gap-2 min-w-0">
-                  <div className="w-8 h-8 rounded-full bg-[#FFF1EA] text-[#F05A1A] flex items-center justify-center shrink-0">
-                    <Bot className="w-4 h-4" strokeWidth={1.75} />
+                <div className="flex items-center gap-1.5 min-w-0">
+                  <div className="w-7 h-7 rounded-full bg-[#FFF1EA] text-[#F05A1A] flex items-center justify-center shrink-0">
+                    <Bot className="w-3.5 h-3.5" strokeWidth={1.85} />
                   </div>
-                  <span className="text-[clamp(13px,1.7dvw,14px)] font-semibold text-[#111111] truncate">
+                  <span className="text-[clamp(12px,1.7dvw,14px)] font-semibold text-[#111111] truncate">
                     vs Bot
                   </span>
                 </div>
-                <Chip variant={mode === 'vs_bot' ? 'accent' : 'neutral'} className="shrink-0">
-                  +{activeTierPrize}
+                <Chip variant={mode === 'vs_bot' ? 'accent' : 'neutral'} className="shrink-0 !px-2 !py-0.5 text-[11px] font-num">
+                  +{formatDollar(activeTierPrize)}
                 </Chip>
               </div>
-              <p className="text-[12px] text-[#8A8A8E] mt-1.5 truncate h-short:hidden">
-                {poolMode.shortLabel} · Fee {activeTierFee}
+              <p className="text-[11px] text-[#8A8A8E] mt-1 truncate h-short:hidden">
+                {poolMode.shortLabel} · Fee {formatDollar(activeTierFee)}
               </p>
             </button>
 
@@ -197,26 +199,26 @@ export const ModeSelectScreen: React.FC = () => {
                 soundEngine.playUiTap();
                 setMode('local_2p');
               }}
-              className={`press-feedback min-h-[60px] landscape:min-h-[68px] h-short:!min-h-[48px] h-short:!py-1.5 min-w-0 text-left bg-white rounded-[18px] p-2.5 sm:p-3 shadow-soft cursor-pointer transition-colors ${
+              className={`press-feedback min-h-[44px] min-w-0 text-left bg-white rounded-[14px] px-2.5 py-1.5 sm:p-2.5 shadow-soft cursor-pointer transition-colors ${
                 mode === 'local_2p'
                   ? 'border-[1.5px] border-[#111111]'
                   : 'border border-[#ECECEE]'
               }`}
             >
               <div className="flex items-center justify-between gap-1.5 min-w-0">
-                <div className="flex items-center gap-2 min-w-0">
-                  <div className="w-8 h-8 rounded-full bg-[#F4F4F6] text-[#111111] flex items-center justify-center shrink-0">
-                    <Users className="w-4 h-4" strokeWidth={1.75} />
+                <div className="flex items-center gap-1.5 min-w-0">
+                  <div className="w-7 h-7 rounded-full bg-[#F4F4F6] text-[#111111] flex items-center justify-center shrink-0">
+                    <Users className="w-3.5 h-3.5" strokeWidth={1.85} />
                   </div>
-                  <span className="text-[clamp(13px,1.7dvw,14px)] font-semibold text-[#111111] truncate">
+                  <span className="text-[clamp(12px,1.7dvw,14px)] font-semibold text-[#111111] truncate">
                     2-Player
                   </span>
                 </div>
-                <Chip variant="neutral" className="shrink-0">
+                <Chip variant="neutral" className="shrink-0 !px-2 !py-0.5 text-[11px]">
                   Local
                 </Chip>
               </div>
-              <p className="text-[12px] text-[#8A8A8E] mt-1.5 truncate h-short:hidden">
+              <p className="text-[11px] text-[#8A8A8E] mt-1 truncate h-short:hidden">
                 {poolMode.shortLabel} · Pass &amp; play
               </p>
             </button>
@@ -227,33 +229,33 @@ export const ModeSelectScreen: React.FC = () => {
                 soundEngine.playUiTap();
                 setMode('practice');
               }}
-              className={`press-feedback min-h-[60px] landscape:min-h-[68px] h-short:!min-h-[48px] h-short:!py-1.5 min-w-0 text-left bg-white rounded-[18px] p-2.5 sm:p-3 shadow-soft cursor-pointer transition-colors ${
+              className={`press-feedback min-h-[44px] min-w-0 text-left bg-white rounded-[14px] px-2.5 py-1.5 sm:p-2.5 shadow-soft cursor-pointer transition-colors ${
                 mode === 'practice'
                   ? 'border-[1.5px] border-[#111111]'
                   : 'border border-[#ECECEE]'
               }`}
             >
               <div className="flex items-center justify-between gap-1.5 min-w-0">
-                <div className="flex items-center gap-2 min-w-0">
-                  <div className="w-8 h-8 rounded-full bg-[#F4F4F6] text-[#111111] flex items-center justify-center shrink-0">
-                    <Compass className="w-4 h-4" strokeWidth={1.75} />
+                <div className="flex items-center gap-1.5 min-w-0">
+                  <div className="w-7 h-7 rounded-full bg-[#F4F4F6] text-[#111111] flex items-center justify-center shrink-0">
+                    <Compass className="w-3.5 h-3.5" strokeWidth={1.85} />
                   </div>
-                  <span className="text-[clamp(13px,1.7dvw,14px)] font-semibold text-[#111111] truncate">
+                  <span className="text-[clamp(12px,1.7dvw,14px)] font-semibold text-[#111111] truncate">
                     Practice
                   </span>
                 </div>
-                <Chip variant={practiceRewarded ? 'accent' : 'neutral'} className="shrink-0">
-                  {practiceRewarded ? `+${ECONOMY_CONFIG.practiceReward}` : 'Free'}
+                <Chip variant={practiceRewarded ? 'accent' : 'neutral'} className="shrink-0 !px-2 !py-0.5 text-[11px] font-num">
+                  {practiceRewarded ? `+${formatDollar(ECONOMY_CONFIG.practiceReward)}` : 'Free'}
                 </Chip>
               </div>
-              <p className="text-[12px] text-[#8A8A8E] mt-1.5 truncate h-short:hidden">
-                {practiceRemaining}/{ECONOMY_CONFIG.practiceDailyCap} racks left
+              <p className="text-[11px] text-[#8A8A8E] mt-1 truncate h-short:hidden">
+                {formatNumber(practiceRemaining)}/{formatNumber(ECONOMY_CONFIG.practiceDailyCap)} racks left
               </p>
             </button>
           </div>
 
-          {/* Bot tier cards: 2x2 in portrait, one row in landscape */}
-          <div className="grid portrait:grid-cols-2 portrait:flex-1 portrait:min-h-[260px] landscape:grid-cols-4 landscape:grid-rows-1 gap-2 sm:gap-2.5 landscape:flex-1 landscape:min-h-[156px] landscape:max-h-[280px]">
+          {/* Bot tier cards: 4 columns filling exact remaining height */}
+          <div className="flex-1 min-h-0 grid grid-cols-4 grid-rows-1 gap-1.5 sm:gap-2.5">
             {BOT_TIERS.map((t) => {
               const fee = entryFee(t.id);
               const prize = matchPrize(t.id);
@@ -273,21 +275,21 @@ export const ModeSelectScreen: React.FC = () => {
                     setMode('vs_bot');
                     setTier(t.id);
                   }}
-                  className={`press-feedback min-w-0 min-h-0 text-left bg-white rounded-[18px] p-1.5 shadow-soft flex flex-col gap-1.5 border-[1.5px] transition-colors overflow-hidden ${
+                  className={`press-feedback min-w-0 min-h-0 h-full text-left bg-white rounded-[16px] p-1.5 shadow-soft flex flex-col gap-1 border-[1.5px] transition-colors overflow-hidden ${
                     selected ? 'border-[#111111]' : 'border-[#ECECEE]'
                   } ${locked ? 'cursor-not-allowed' : 'cursor-pointer'}`}
                 >
-                  <div className="relative w-full flex-1 min-h-[84px] landscape:min-h-[52px] rounded-[13px] overflow-hidden">
+                  <div className="relative w-full flex-1 min-h-[38px] rounded-[11px] overflow-hidden">
                     <div className={`absolute inset-0 ${locked ? 'grayscale opacity-55' : ''}`}>
                       <TierArt tier={t.id} />
                     </div>
                     {locked ? (
-                      <span className="absolute inset-0 m-auto w-8 h-8 rounded-full bg-white shadow-soft flex items-center justify-center">
-                        <Lock className="w-4 h-4 text-[#111111]" strokeWidth={2} />
+                      <span className="absolute inset-0 m-auto w-7 h-7 rounded-full bg-white shadow-soft flex items-center justify-center">
+                        <Lock className="w-3.5 h-3.5 text-[#111111]" strokeWidth={2} />
                       </span>
                     ) : (
                       t.tag && (
-                        <span className="absolute top-1.5 right-1.5 rounded-full bg-white px-2 py-0.5 text-[10px] font-semibold text-[#F05A1A]">
+                        <span className="absolute top-1 right-1 rounded-full bg-white px-1.5 py-0.5 text-[10px] font-semibold text-[#F05A1A]">
                           {t.tag}
                         </span>
                       )
@@ -296,12 +298,12 @@ export const ModeSelectScreen: React.FC = () => {
 
                   <div className="shrink-0 w-full px-1 pb-0.5 space-y-0.5">
                     <div className="flex items-baseline justify-between gap-1">
-                      <span className="text-[14px] font-semibold text-[#111111] truncate">{t.label}</span>
-                      <span className="text-[15px] font-bold font-num text-[#F05A1A] shrink-0">+{prize}</span>
+                      <span className="text-[clamp(12px,1.7dvw,14px)] font-semibold text-[#111111] truncate">{t.label}</span>
+                      <span className="text-[clamp(12px,1.7dvw,15px)] font-bold font-num text-[#16A34A] shrink-0">+{formatDollar(prize)}</span>
                     </div>
-                    <div className="flex items-center justify-between gap-1 text-[11px] text-[#8A8A8E] font-num">
+                    <div className="flex items-center justify-between gap-1 text-[10px] sm:text-[11px] text-[#8A8A8E] font-num">
                       <span className="truncate">
-                        {locked ? `Need ${!unlocked ? unlockAt : fee}` : `Fee ${fee}`}
+                        {locked ? `Need ${formatDollar(!unlocked ? unlockAt : fee)}` : `Fee ${formatDollar(fee)}`}
                       </span>
                       <span className="inline-flex items-center gap-0.5 shrink-0">
                         <Clock className="w-3 h-3" strokeWidth={1.75} />
@@ -317,17 +319,17 @@ export const ModeSelectScreen: React.FC = () => {
         </div>
 
         {/* Bottom CTA bar */}
-        <div className="shrink-0 flex portrait:flex-col portrait:items-stretch portrait:pb-1 landscape:flex-row landscape:items-center justify-between gap-2 sm:gap-3">
-          <div className="text-[12px] sm:text-[13px] text-[#8A8A8E] truncate portrait:text-center min-w-0">
+        <div className="shrink-0 flex flex-row items-center justify-between gap-2 min-h-[44px]">
+          <div className="text-[11px] sm:text-[13px] text-[#8A8A8E] truncate min-w-0">
             {blockedReason
               ? blockedReason
               : mode === 'vs_bot'
-              ? `${poolMode.shortLabel} vs Bot (${tierLabel}) · Entry ${activeTierFee} · Prize +${activeTierPrize} · ${poolMode.getQuickPlayShotTime(tier)}s`
+              ? `${poolMode.shortLabel} vs Bot (${tierLabel}) · Fee ${formatDollar(activeTierFee)} · Prize +${formatDollar(activeTierPrize)} · ${poolMode.getQuickPlayShotTime(tier)}s`
               : mode === 'local_2p'
               ? `Local pass-and-play · ${poolMode.shortLabel} rules`
               : practiceRewarded
-              ? `Free ${poolMode.shortLabel} practice · +${ECONOMY_CONFIG.practiceReward} coins per cleared rack`
-              : `Free ${poolMode.shortLabel} practice · no coin rewards left today`}
+              ? `Free ${poolMode.shortLabel} practice · +${formatDollar(ECONOMY_CONFIG.practiceReward)} per cleared rack`
+              : `Free ${poolMode.shortLabel} practice · no cash rewards left today`}
           </div>
 
           <Button
@@ -335,12 +337,12 @@ export const ModeSelectScreen: React.FC = () => {
             disabled={Boolean(blockedReason)}
             icon={<Play className="w-4 h-4" strokeWidth={1.75} />}
             onClick={handleStart}
-            className="shrink-0 portrait:w-full"
+            className="shrink-0 min-h-[44px]"
           >
             {blockedReason
-              ? `Need ${!isTierUnlocked(coins, tier) ? unlockWalletThreshold(tier) : activeTierFee}`
+              ? `Need ${formatDollar(!isTierUnlocked(coins, tier) ? unlockWalletThreshold(tier) : activeTierFee)}`
               : mode === 'vs_bot'
-              ? `Start · ${activeTierFee} coins`
+              ? `Start · ${formatDollar(activeTierFee)}`
               : 'Start match'}
           </Button>
         </div>

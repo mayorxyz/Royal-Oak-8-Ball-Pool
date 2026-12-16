@@ -6,8 +6,11 @@ export type ChampionshipPocketCallMode = 'none' | 'last_ball' | 'every_shot';
 
 export type ChallengeType =
   | 'pocket_n_in_m'
+  | 'ordered_pot'
   | 'bank_only'
+  | 'target_pocket'
   | 'no_foul_clear'
+  | 'trick_layout'
   | 'streak'
   | 'position_play'
   | 'spin_shot'
@@ -137,8 +140,11 @@ export const MODES_CONFIG = {
   challenges: {
     unlockLevels: {
       pocket_n_in_m: 1,
+      ordered_pot: 2,
       bank_only: 3,
+      target_pocket: 4,
       no_foul_clear: 5,
+      trick_layout: 6,
       streak: 8,
       position_play: 11,
       spin_shot: 14,
@@ -148,8 +154,11 @@ export const MODES_CONFIG = {
 
     typeOrder: [
       'pocket_n_in_m',
+      'ordered_pot',
       'bank_only',
+      'target_pocket',
       'no_foul_clear',
+      'trick_layout',
       'streak',
       'position_play',
       'spin_shot',
@@ -159,8 +168,11 @@ export const MODES_CONFIG = {
 
     labels: {
       pocket_n_in_m: 'Sharp Shooter',
+      ordered_pot: 'Order Run',
       bank_only: 'Bank Mastery',
+      target_pocket: 'Target Pocket',
       no_foul_clear: 'Clean Sweep',
+      trick_layout: 'Trick Formation',
       streak: 'Hot Streak',
       position_play: 'Cue Control',
       spin_shot: 'English Spin',
@@ -178,6 +190,15 @@ export const MODES_CONFIG = {
         tightenAfterLevel: 24,
         minExtraShots: 1,
       },
+      /** Ordered pot (sink balls 1 -> 2 -> ... in strict sequence) */
+      orderedPot: {
+        minBalls: 2,
+        maxBalls: 6,
+        levelDivisor: 8,
+        extraShotMarginStart: 3,
+        tightenAfterLevel: 22,
+        minExtraShots: 1,
+      },
       /** Bank only */
       bankOnly: {
         minBalls: 1,
@@ -187,12 +208,33 @@ export const MODES_CONFIG = {
         tightenAfterLevel: 30,
         minExtraShots: 1,
       },
+      /** Target pocket (all targets must drop in one designated pocket) */
+      targetPocket: {
+        minBalls: 1,
+        maxBalls: 4,
+        levelDivisor: 11,
+        extraShotMarginStart: 3,
+        tightenAfterLevel: 26,
+        minExtraShots: 1,
+      },
       /** No foul clear */
       noFoulClear: {
         minBalls: 3,
         maxBalls: 6,
         levelDivisor: 9,
         extraShotMargin: 3,
+      },
+      /** Multi-ball trick layout (procedural geometric formation + hazards) */
+      trickLayout: {
+        minTargets: 2,
+        maxTargets: 5,
+        targetLevelDivisor: 10,
+        minHazards: 1,
+        maxHazards: 3,
+        hazardLevelDivisor: 16,
+        extraShotMarginStart: 3,
+        tightenAfterLevel: 28,
+        minExtraShots: 1,
       },
       /** Streak */
       streak: {

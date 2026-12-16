@@ -20,37 +20,37 @@ export const TopBar: React.FC<TopBarProps> = ({
 }) => {
   return (
     <header
-      className={`z-20 w-full flex items-center justify-between gap-1 sm:gap-1.5 shrink-0 min-h-[32px] ${className}`}
+      className={`z-20 w-full flex items-center justify-between gap-1.5 shrink-0 min-h-[44px] ${className}`}
     >
-      <div className="flex items-center gap-1.5 min-w-0 flex-1">
+      <div className="flex items-center gap-2 min-w-0 flex-1">
         {leftMode !== 'none' && (
           <button
             type="button"
             onClick={onLeftClick}
             aria-label={leftMode === 'back' ? 'Go back' : 'Open menu'}
-            className="press-feedback hit-expand w-8 h-8 rounded-full bg-white border border-[#ECECEE] flex items-center justify-center text-[#111111] cursor-pointer shrink-0"
+            className="press-feedback w-11 h-11 min-w-[44px] min-h-[44px] rounded-full bg-white border border-[#ECECEE] flex items-center justify-center text-[#111111] cursor-pointer shrink-0"
           >
             {leftMode === 'back' ? (
-              <ArrowLeft className="w-4 h-4" strokeWidth={1.5} />
+              <ArrowLeft className="w-4 h-4" strokeWidth={1.8} />
             ) : (
-              <Menu className="w-4 h-4" strokeWidth={1.5} />
+              <Menu className="w-4 h-4" strokeWidth={1.8} />
             )}
           </button>
         )}
 
-        <h1 className="text-[clamp(13px,2.3dvw,16px)] font-semibold text-[#111111] tracking-tight truncate">
+        <h1 className="text-[clamp(14px,2.2dvw,18px)] font-semibold text-[#111111] tracking-tight truncate">
           {title}
         </h1>
       </div>
 
       {centerContent && (
-        <div className="flex items-center justify-center gap-1.5 sm:gap-2 shrink-0 min-w-0">
+        <div className="flex items-center justify-center gap-1.5 shrink-0 min-w-0">
           {centerContent}
         </div>
       )}
 
       {rightContent && (
-        <div className="flex items-center justify-end gap-1 sm:gap-1.5 shrink-0 min-w-0">
+        <div className="flex items-center justify-end gap-1.5 shrink-0 min-w-0">
           {rightContent}
         </div>
       )}

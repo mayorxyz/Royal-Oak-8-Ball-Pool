@@ -40,7 +40,7 @@ export const NavRail: React.FC<NavRailProps> = ({ activeTab, onSelect }) => {
   return (
     <aside
       aria-label="Primary navigation"
-      className="z-20 portrait:w-full portrait:h-auto landscape:w-[clamp(52px,7.5dvw,66px)] landscape:h-full shrink-0 flex portrait:flex-row landscape:flex-col justify-center"
+      className="z-20 portrait:w-full portrait:h-auto landscape:w-[clamp(58px,7.8dvw,68px)] landscape:h-full shrink-0 flex portrait:flex-row landscape:flex-col justify-center"
     >
       <nav className="w-full max-h-full bg-[#111111] portrait:rounded-[18px] landscape:rounded-[24px] portrait:px-2 portrait:py-1 landscape:p-1.5 grid portrait:grid-cols-3 landscape:flex landscape:flex-col items-center justify-between portrait:gap-1.5 landscape:gap-2 shadow-soft">
         {ITEMS.map((item) => {

@@ -3,21 +3,24 @@ import {
   Award,
   ChevronLeft,
   Clock,
-  Coins,
+  Gift,
   Play,
   Trophy,
 } from 'lucide-react';
 import { soundEngine } from '../audio/soundEngine';
 import { getTableSkin } from '../data/skins';
 import {
+  type EventArtPattern,
   getEffectiveEventBotName,
   getLiveEvents,
 } from '../modes/events';
 import { useGameStore } from '../store/useGameStore';
 import { useProgressionStore } from '../store/useProgressionStore';
+import { formatNumber } from '../utils/format';
 import {
   Chip,
   CoverflowCarousel,
+  CurrencyIcon,
   NavRail,
   Stepper,
   type CoverflowCardSize,
@@ -25,28 +28,91 @@ import {
 
 const ROUND_LABELS = ['Round of 16', 'Quarterfinal', 'Semifinal', 'Final'];
 
-/* Table scene in the event's own felt: diamond rack for 9-ball, triangle for 8-ball,
-   plus a cup for bracket events. */
-const EventArt: React.FC<{ felt: string; nine: boolean; cup: boolean }> = ({ felt, nine, cup }) => {
+/* Unique procedural artwork per rotating event using its own pattern, felt, and accent palette. */
+const EventArt: React.FC<{
+  felt: string;
+  accent: string;
+  secondary: string;
+  pattern: EventArtPattern;
+  nine: boolean;
+  cup: boolean;
+}> = ({ felt, accent, secondary, pattern, nine, cup }) => {
   const rows = nine ? [1, 2, 3, 2, 1] : [1, 2, 3, 4, 5];
   const colors = ['#F7C600', '#1F5FD6', '#E0342B', '#6B2FA0', '#F26B1D', '#12894A', '#8E1F2F', '#111111'];
   let n = 0;
+
   return (
-    <svg viewBox="3 0 120 120" preserveAspectRatio="xMidYMid slice" className="absolute inset-0 w-full h-full" aria-hidden="true">
-      <rect width="130" height="120" fill={felt} />
-      <ellipse cx="60" cy="50" rx="56" ry="50" fill="#fff" opacity="0.1" />
-      {rows.map((count, row) =>
-        Array.from({ length: count }, (_, i) => {
-          const x = 42 + row * 10.5;
-          const y = 60 + (i - (count - 1) / 2) * 12;
-          return <circle key={`${row}-${i}`} cx={x} cy={y} r="5.8" fill={colors[n++ % colors.length]} stroke="#000" strokeOpacity="0.25" />;
-        })
+    <svg viewBox="0 0 120 120" preserveAspectRatio="xMidYMid slice" className="absolute inset-0 w-full h-full" aria-hidden="true">
+      <rect width="120" height="120" fill={felt} />
+
+      {pattern === 'spotlight_rays' && (
+        <g opacity="0.22">
+          <polygon points="60,0 10,120 38,120" fill={secondary} />
+          <polygon points="60,0 82,120 110,120" fill={accent} />
+          <circle cx="60" cy="54" r="36" fill="none" stroke={secondary} strokeWidth="1.5" strokeDasharray="4 4" />
+        </g>
       )}
-      <circle cx="62" cy="96" r="5.8" fill="#fff" />
+
+      {pattern === 'crossed_cues' && (
+        <g opacity="0.32" strokeLinecap="round">
+          <line x1="14" y1="106" x2="106" y2="14" stroke={secondary} strokeWidth="4.5" />
+          <line x1="14" y1="14" x2="106" y2="106" stroke={accent} strokeWidth="4.5" />
+          <circle cx="60" cy="60" r="26" fill="none" stroke="#FFFFFF" strokeWidth="1.5" />
+        </g>
+      )}
+
+      {pattern === 'chronograph' && (
+        <g opacity="0.34" fill="none" stroke={secondary}>
+          <circle cx="60" cy="58" r="38" strokeWidth="2.5" strokeDasharray="6 4" />
+          <circle cx="60" cy="58" r="28" strokeWidth="1.4" stroke="#FFFFFF" />
+          <line x1="60" y1="58" x2="60" y2="34" stroke={accent} strokeWidth="3" strokeLinecap="round" />
+          <line x1="60" y1="58" x2="78" y2="58" stroke="#FFFFFF" strokeWidth="2.5" strokeLinecap="round" />
+        </g>
+      )}
+
+      {pattern === 'crown_emblem' && (
+        <g opacity="0.28" fill={secondary}>
+          <circle cx="60" cy="56" r="42" fill="none" stroke={accent} strokeWidth="2" />
+          <path d="M32 76 L38 42 L51 56 L60 36 L69 56 L82 42 L88 76 Z" />
+        </g>
+      )}
+
+      <ellipse cx="60" cy="50" rx="54" ry="48" fill="#fff" opacity="0.09" />
+
+      {(pattern === 'diamond_rack' || pattern === 'triangle_rack' || pattern === 'spotlight_rays') &&
+        rows.map((count, row) =>
+          Array.from({ length: count }, (_, i) => {
+            const x = 38 + row * 10.5;
+            const y = 60 + (i - (count - 1) / 2) * 12;
+            return (
+              <circle
+                key={`${row}-${i}`}
+                cx={x}
+                cy={y}
+                r="5.6"
+                fill={colors[n++ % colors.length]}
+                stroke="#000"
+                strokeOpacity="0.28"
+              />
+            );
+          })
+        )}
+
+      {(pattern === 'crossed_cues' || pattern === 'chronograph' || pattern === 'crown_emblem') && (
+        <g>
+          <circle cx="48" cy="64" r="7.5" fill={accent} stroke="#000" strokeOpacity="0.35" />
+          <circle cx="72" cy="64" r="7.5" fill={secondary} stroke="#000" strokeOpacity="0.35" />
+          <circle cx="60" cy="48" r="7.5" fill="#111111" stroke="#fff" strokeOpacity="0.45" />
+          <circle cx="60" cy="48" r="3.4" fill="#FFFFFF" />
+        </g>
+      )}
+
+      <circle cx="60" cy="96" r="5.6" fill="#fff" />
+
       {cup && (
-        <g transform="translate(60 14)" fill="#F2C14E">
+        <g transform="translate(60 14)" fill={secondary}>
           <path d="M-10 0H10V6C10 13 5 17 0 17S-10 13 -10 6Z" />
-          <path d="M-10 3h-5c0 6 3 8 7 8M10 3h5c0 6-3 8-7 8" fill="none" stroke="#F2C14E" strokeWidth="2" />
+          <path d="M-10 3h-5c0 6 3 8 7 8M10 3h5c0 6-3 8-7 8" fill="none" stroke={secondary} strokeWidth="2" />
           <path d="M-2 16h4v6h5v3H-7v-3h5z" />
         </g>
       )}
@@ -63,22 +129,13 @@ export const EventsScreen: React.FC = () => {
 
   const measureEventCard = useCallback(
     (rect: { width: number; height: number }): CoverflowCardSize => {
-      const isPortrait = rect.height > rect.width * 1.02;
-      let width: number;
-      let height: number;
-
-      if (isPortrait) {
-        width = Math.min(rect.width - 28, Math.max(260, rect.width * 0.84), 390);
-        height = Math.min(rect.height * 0.94, 460);
-      } else {
-        height = Math.min(rect.height * 0.96, 340);
-        width = Math.min(rect.width - 36, Math.max(rect.width * 0.64, 300), 500);
-      }
+      const height = Math.min(rect.height - 6, 330);
+      const width = Math.min(rect.width - 28, Math.max(rect.width * 0.74, 330), 520);
 
       return {
-        width: Math.max(180, Math.round(width)),
+        width: Math.max(220, Math.round(width)),
         height: Math.max(150, Math.round(height)),
-        vertical: isPortrait,
+        vertical: false,
       };
     },
     []
@@ -108,7 +165,7 @@ export const EventsScreen: React.FC = () => {
                 Live Events
               </h1>
               <p className="hidden sm:block text-[12px] text-[#7A7A82] mt-1 leading-none truncate">
-                Scroll left &amp; right to browse active cups
+                Rotating local cups · Fresh names &amp; themes every cycle
               </p>
             </div>
           </div>
@@ -120,16 +177,19 @@ export const EventsScreen: React.FC = () => {
             >
               <Trophy className="w-3.5 h-3.5 text-[#F05A1A]" strokeWidth={1.85} />
               <span className="font-num font-semibold text-[12px]">
-                {prog.inventory.eventTrophies.length}
-                <span className="hidden sm:inline"> {prog.inventory.eventTrophies.length === 1 ? 'trophy' : 'trophies'}</span>
+                {formatNumber(prog.inventory.eventTrophies.length)}
+                <span className="hidden sm:inline">
+                  {' '}
+                  {prog.inventory.eventTrophies.length === 1 ? 'trophy' : 'trophies'}
+                </span>
               </span>
             </Chip>
             <Chip
               variant="neutral"
               className="py-1.5 px-2.5 rounded-full bg-white border border-[#E2E2E7]"
             >
-              <Coins className="w-3.5 h-3.5 text-[#F05A1A]" strokeWidth={1.85} />
-              <span className="font-num font-semibold text-[12px]">{prog.coins}</span>
+              <CurrencyIcon className="w-3.5 h-3.5" strokeWidth={2.4} />
+              <span className="font-num font-semibold text-[12px]">{formatNumber(prog.coins)}</span>
             </Chip>
           </div>
         </header>
@@ -147,9 +207,14 @@ export const EventsScreen: React.FC = () => {
               const rec = prog.getEventProgress(ev.id);
               const opp = getEffectiveEventBotName(ev, rec.bracketRound);
               const table = getTableSkin(ev.tableSkinId);
-              const claimable = ev.milestones.filter(
+              const pres = ev.presentation;
+              const claimableMilestone = ev.milestones.find(
                 (m) => rec.points >= m.pointsRequired && !rec.claimedMilestoneIds.includes(m.id)
-              ).length;
+              );
+              const nextMilestone =
+                ev.milestones.find((m) => !rec.claimedMilestoneIds.includes(m.id)) ??
+                ev.milestones[ev.milestones.length - 1];
+              const maxPoints = ev.milestones[ev.milestones.length - 1]?.pointsRequired ?? 400;
 
               return (
                 <div
@@ -158,49 +223,61 @@ export const EventsScreen: React.FC = () => {
                     soundEngine.playUiTap();
                     centerCard();
                   }}
-                  className={`w-full h-full rounded-[22px] p-2 flex portrait:flex-col gap-2 sm:gap-3 transition-[box-shadow,border-color] duration-200 cursor-pointer border-2 overflow-hidden text-white ${
-                    isSelected
-                      ? 'bg-[#121318] border-[#F05A1A] ring-2 ring-[#F05A1A]/35 shadow-lg'
-                      : 'bg-[#1A1C23] border-white/10 shadow-sm'
-                  }`}
+                  style={{
+                    background: pres.cardBg,
+                    borderColor: isSelected ? pres.accentColor : 'rgba(255,255,255,0.12)',
+                    boxShadow: isSelected
+                      ? `0 0 0 2px ${pres.accentColor}55, 0 18px 34px -10px rgba(0,0,0,0.55)`
+                      : undefined,
+                  }}
+                  className="w-full h-full rounded-[20px] p-2 h-xs:p-1.5 flex flex-row gap-2 sm:gap-3 transition-[box-shadow,border-color] duration-200 cursor-pointer border-2 overflow-hidden text-white"
                 >
-                  <div className="relative rounded-[16px] overflow-hidden portrait:flex-1 portrait:min-h-[96px] landscape:w-[36%] shrink-0 portrait:shrink">
+                  <div className="relative rounded-[14px] overflow-hidden w-[34%] shrink-0">
                     <EventArt
-                      felt={table.feltPrimary}
+                      felt={pres.artBg || table.feltPrimary}
+                      accent={pres.accentColor}
+                      secondary={pres.secondaryColor}
+                      pattern={pres.artPattern}
                       nine={ev.poolVariant === 'nineBall'}
                       cup={ev.bracketRounds > 1}
                     />
-                    <span className="absolute top-2 left-2 px-2.5 py-0.5 rounded-full bg-[#F05A1A] text-[11px] font-bold">
+                    <span
+                      style={{ backgroundColor: pres.accentColor, color: pres.badgeTextColor }}
+                      className="absolute top-1.5 left-1.5 px-2 py-0.5 rounded-full text-[10px] font-bold shadow-sm"
+                    >
                       {ev.cadenceLabel}
                     </span>
-                    <span className="absolute bottom-2 inset-x-2 rounded-[8px] bg-black/55 px-2 py-0.5 text-[11px] font-medium text-center truncate">
+                    <span className="absolute bottom-1.5 inset-x-1.5 rounded-[7px] bg-black/65 px-1.5 py-0.5 text-[10px] font-medium text-center truncate">
                       {table.name}
                     </span>
                   </div>
 
-                  <div className="min-w-0 min-h-0 flex-1 portrait:flex-none flex flex-col justify-between gap-1.5 px-1 py-0.5">
+                  <div className="min-w-0 min-h-0 flex-1 flex flex-col justify-between gap-1 px-0.5 py-0.5 overflow-hidden">
                     <div className="min-w-0">
-                      <div className="flex items-center justify-between gap-2 text-[11px] font-num">
+                      <div className="flex items-center justify-between gap-1.5 text-[10px] sm:text-[11px] font-num">
                         <span className="inline-flex items-center gap-1 text-white/80 truncate">
-                          <Clock className="w-3 h-3 text-[#F05A1A] shrink-0" strokeWidth={2} />
+                          <Clock className="w-3 h-3 shrink-0" style={{ color: pres.secondaryColor }} strokeWidth={2} />
                           {ev.endsInLabel}
                         </span>
-                        {claimable > 0 && (
-                          <span className="px-2 rounded-full bg-[#FFF1EA] text-[#F05A1A] font-bold shrink-0">
-                            {claimable} reward{claimable > 1 ? 's' : ''}
-                          </span>
-                        )}
+                        <span className="font-bold text-white/90 shrink-0">
+                          {formatNumber(rec.points)} / {formatNumber(maxPoints)} pts
+                        </span>
                       </div>
-                      <h2 className="text-[17px] font-bold tracking-tight truncate">{ev.title}</h2>
-                      <p className="text-[12px] text-white/70 truncate h-short:hidden">{ev.subtitle}</p>
-                      <p className="text-[11px] text-white/80 font-num truncate">
-                        {ev.poolVariant === 'nineBall' ? '9-Ball' : '8-Ball'} · {ev.shotTimeSec}s shots ·{' '}
-                        {ev.winCoinMultiplier}x coins
+                      <h2 className="text-[clamp(14px,2.2dvw,17px)] font-bold tracking-tight truncate leading-tight">
+                        {ev.title}
+                      </h2>
+                      <p className="text-[11px] text-white/70 truncate h-short:hidden">{ev.subtitle}</p>
+                      <p className="text-[10px] sm:text-[11px] text-white/85 font-num truncate inline-flex items-center gap-1">
+                        <span>{ev.poolVariant === 'nineBall' ? '9-Ball' : '8-Ball'} · {ev.shotTimeSec}s ·</span>
+                        <span className="inline-flex items-center gap-0.5 text-[#22C55E] font-bold">
+                          <CurrencyIcon tone="bright" className="w-3 h-3" strokeWidth={2.5} />
+                          {ev.winCoinMultiplier}x
+                        </span>
                       </p>
                     </div>
 
                     {ev.bracketRounds > 1 ? (
-                      <div className="rounded-[12px] bg-white/6 px-2 py-1 min-w-0">
+                      <div className="rounded-[10px] bg-white/8 px-2 py-1 min-w-0">
                         <Stepper
                           dark
                           steps={ROUND_LABELS.slice(-ev.bracketRounds).map((label, i) => ({
@@ -215,19 +292,25 @@ export const EventsScreen: React.FC = () => {
                         />
                       </div>
                     ) : (
-                      <div className="rounded-[12px] bg-white/6 px-2.5 py-1.5 text-[12px] leading-snug text-white/80 line-clamp-2">
-                        {ev.rulesNote}
+                      <div className="rounded-[10px] bg-white/8 px-2 py-1 text-[10px] sm:text-[11px] leading-snug text-white/85 flex items-center justify-between gap-2 min-w-0">
+                        <span className="truncate">{ev.rulesNote}</span>
+                        {nextMilestone && (
+                          <span className="shrink-0 font-num font-bold text-[#22C55E]">
+                            {formatNumber(nextMilestone.pointsRequired)} pts → {nextMilestone.label}
+                          </span>
+                        )}
                       </div>
                     )}
 
-                    <div className="flex items-center justify-between gap-2 pt-1.5 border-t border-white/10">
-                      <div className="min-w-0 text-[12px]">
+                    <div className="flex items-center justify-between gap-2 pt-1 border-t border-white/10 shrink-0">
+                      <div className="min-w-0 text-[11px] sm:text-[12px]">
                         <div className="text-white/85 truncate">
                           vs <strong className="text-white">{opp}</strong>
                         </div>
                         <div className="flex items-center gap-1 text-white/70 min-w-0">
                           <Award
-                            className={`w-3.5 h-3.5 shrink-0 ${rec.trophyEarned ? 'text-[#F05A1A]' : 'text-white/50'}`}
+                            className="w-3 h-3 shrink-0"
+                            style={{ color: rec.trophyEarned ? pres.secondaryColor : 'rgba(255,255,255,0.5)' }}
                             strokeWidth={2}
                           />
                           <span className="truncate">
@@ -236,19 +319,36 @@ export const EventsScreen: React.FC = () => {
                         </div>
                       </div>
 
-                      <button
-                        type="button"
-                        onClick={(e) => {
-                          e.stopPropagation();
-                          soundEngine.playUiTap();
-                          if (!isSelected) centerCard();
-                          else startEventMatch(ev.id);
-                        }}
-                        className="press-feedback shrink-0 min-h-[44px] px-4 rounded-[12px] bg-[#F05A1A] hover:bg-[#E14F12] text-white font-bold text-[13px] inline-flex items-center gap-1.5 cursor-pointer transition-colors"
-                      >
-                        {isSelected && <Play className="w-3.5 h-3.5 fill-white" strokeWidth={2} />}
-                        <span>{isSelected ? 'Play' : 'View'}</span>
-                      </button>
+                      <div className="flex items-center gap-1.5 shrink-0">
+                        {claimableMilestone && isSelected && (
+                          <button
+                            type="button"
+                            onClick={(e) => {
+                              e.stopPropagation();
+                              soundEngine.playWin();
+                              prog.claimEventMilestone(ev.id, claimableMilestone.id);
+                            }}
+                            className="press-feedback min-h-[44px] px-2.5 rounded-[12px] bg-[#16A34A] hover:bg-[#15803D] text-white font-bold text-[11px] inline-flex items-center gap-1 cursor-pointer transition-colors"
+                          >
+                            <Gift className="w-3.5 h-3.5 shrink-0" strokeWidth={2.2} />
+                            <span>Claim {claimableMilestone.label}</span>
+                          </button>
+                        )}
+                        <button
+                          type="button"
+                          onClick={(e) => {
+                            e.stopPropagation();
+                            soundEngine.playUiTap();
+                            if (!isSelected) centerCard();
+                            else startEventMatch(ev.id);
+                          }}
+                          style={{ backgroundColor: pres.accentColor }}
+                          className="press-feedback shrink-0 min-h-[44px] min-w-[74px] px-3.5 rounded-[12px] hover:brightness-110 text-white font-bold text-[12px] sm:text-[13px] inline-flex items-center justify-center gap-1.5 cursor-pointer transition-all"
+                        >
+                          {isSelected && <Play className="w-3.5 h-3.5 fill-white" strokeWidth={2} />}
+                          <span>{isSelected ? 'Play' : 'View'}</span>
+                        </button>
+                      </div>
                     </div>
                   </div>
                 </div>

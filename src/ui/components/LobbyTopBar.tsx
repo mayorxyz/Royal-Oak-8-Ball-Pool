@@ -5,6 +5,8 @@ import { BALL_SET_SKINS, CUE_SKINS, TABLE_SKINS } from '../../data/skins';
 import { dailyLoginReward } from '../../economy/formulas';
 import { useGameStore } from '../../store/useGameStore';
 import { useProgressionStore } from '../../store/useProgressionStore';
+import { formatDollar, formatNumber } from '../../utils/format';
+import { CurrencyIcon } from './CurrencyIcon';
 import { LobbyBadge } from './LobbyPrimitives';
 
 const PlayerAvatarCrest: React.FC = () => (
@@ -29,31 +31,6 @@ const CueIconSvg: React.FC = () => (
     <line x1="4" y1="20" x2="24" y2="4" stroke="#E8C794" strokeWidth="3.2" strokeLinecap="round" />
     <line x1="4" y1="20" x2="12" y2="13.6" stroke="#2B190E" strokeWidth="3.2" strokeLinecap="round" />
     <line x1="21.5" y1="6" x2="24" y2="4" stroke="#38BDF8" strokeWidth="3.2" strokeLinecap="round" />
-  </svg>
-);
-
-const CoinStackSvg: React.FC = () => (
-  <svg viewBox="0 0 24 24" className="w-5 h-5 shrink-0" aria-hidden="true">
-    <defs>
-      <radialGradient id="coinGoldTop" cx="35%" cy="30%" r="70%">
-        <stop offset="0%" stopColor="#FFF08A" />
-        <stop offset="55%" stopColor="#FFC21A" />
-        <stop offset="100%" stopColor="#C47C08" />
-      </radialGradient>
-    </defs>
-    <circle cx="12" cy="12" r="10" fill="url(#coinGoldTop)" stroke="#7A4904" strokeWidth="1.4" />
-    <circle cx="12" cy="12" r="6.8" fill="none" stroke="#FFF2A6" strokeWidth="1.2" opacity="0.85" />
-    <text
-      x="12"
-      y="15.5"
-      textAnchor="middle"
-      fill="#6B3D00"
-      fontSize="10"
-      fontWeight="900"
-      fontFamily="Nunito, sans-serif"
-    >
-      $
-    </text>
   </svg>
 );
 
@@ -111,7 +88,7 @@ export const LobbyTopBar: React.FC = () => {
     const res = prog.claimDailyBonus();
     if (res) {
       soundEngine.playWin();
-      setDailyToast(`+${res.coins} coins claimed!`);
+      setDailyToast(`+${formatDollar(res.coins)} claimed!`);
       window.setTimeout(() => setDailyToast(null), 2200);
     }
   };
@@ -196,7 +173,7 @@ export const LobbyTopBar: React.FC = () => {
           onClick={handleDailyClick}
           title={
             canClaimDaily
-              ? `Claim Daily Bonus (+${dailyLoginReward(prog.dailyStreak + 1)} coins)`
+              ? `Claim Daily Bonus (+${formatDollar(dailyLoginReward(prog.dailyStreak + 1))})`
               : `${prog.dailyStreak}d Streak (Claimed today)`
           }
           className={`lobby-press relative min-w-[44px] min-h-[44px] px-2 sm:px-2.5 rounded-[10px] border flex items-center justify-center gap-1 cursor-pointer shrink-0 ${
@@ -267,7 +244,7 @@ export const LobbyTopBar: React.FC = () => {
           <Settings className="w-4 h-4" strokeWidth={2.1} />
         </button>
 
-        {/* Coin Balance on the right */}
+        {/* Cash Balance on the right */}
         <div className="min-h-[44px] flex items-center rounded-[10px] bg-[#0C1322] border border-[#2F4369] overflow-hidden shrink-0">
           <button
             type="button"
@@ -276,11 +253,11 @@ export const LobbyTopBar: React.FC = () => {
               navigate('wallet');
             }}
             aria-label="Open Wallet History"
-            className="lobby-press h-11 px-2 sm:px-2.5 flex items-center gap-1.5 cursor-pointer"
+            className="lobby-press h-11 px-2 sm:px-2.5 flex items-center gap-1 cursor-pointer"
           >
-            <CoinStackSvg />
-            <span className="text-[13px] font-black font-num text-[#FFC21A] lobby-text-shadow leading-none">
-              {prog.coins.toLocaleString()}
+            <CurrencyIcon tone="bright" className="w-4 h-4 shrink-0" strokeWidth={2.5} />
+            <span className="text-[13px] font-black font-num text-[#4ADE80] lobby-text-shadow leading-none">
+              {formatNumber(prog.coins)}
             </span>
           </button>
           <button

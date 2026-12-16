@@ -1,7 +1,6 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import {
   ChevronLeft,
-  Coins,
   Disc,
   Sparkles,
 } from 'lucide-react';
@@ -13,7 +12,8 @@ import {
 } from '../economy/luckySpin';
 import { useGameStore } from '../store/useGameStore';
 import { useProgressionStore } from '../store/useProgressionStore';
-import { Button, Chip, Modal, NavRail } from './components';
+import { formatNumber } from '../utils/format';
+import { Button, Chip, CurrencyIcon, Modal, NavRail } from './components';
 
 function polarToSvg(cx: number, cy: number, r: number, angleDeg: number): [number, number] {
   const rad = (angleDeg * Math.PI) / 180;
@@ -89,13 +89,19 @@ export const LuckySpinScreen: React.FC = () => {
     setSpinning(true);
     setSpinResult(null);
 
-    const startTime = performance.now();
+    let elapsedMs = 0;
+    let lastTime = performance.now();
     const durationMs = 3600;
     let lastWedgeCross = Math.floor(startRot / 45);
 
     const step = (now: number) => {
       if (!mountedRef.current) return;
-      const t = Math.min(1, (now - startTime) / durationMs);
+      const dt = Math.min(80, Math.max(0, now - lastTime));
+      lastTime = now;
+      if (!useGameStore.getState().orientationBlocked && !document.hidden) {
+        elapsedMs += dt;
+      }
+      const t = Math.min(1, elapsedMs / durationMs);
       const eased = 1 - Math.pow(1 - t, 4);
       const cur = startRot + (endRot - startRot) * eased;
       rotRef.current = cur;
@@ -158,7 +164,7 @@ export const LuckySpinScreen: React.FC = () => {
                 Daily Lucky Spin
               </h1>
               <p className="hidden sm:block text-[12px] text-[#7A7A82] mt-1 leading-none truncate">
-                Spin for coins, tokens, boosts &amp; spotlight skins
+                Spin for cash, tokens, boosts &amp; spotlight skins
               </p>
             </div>
           </div>
@@ -170,7 +176,7 @@ export const LuckySpinScreen: React.FC = () => {
             >
               <Disc className="w-3.5 h-3.5 text-[#F05A1A]" strokeWidth={1.85} />
               <span className="font-num font-semibold text-[12px]">
-                {prog.inventory.spinTokens}
+                {formatNumber(prog.inventory.spinTokens)}
                 <span className="hidden sm:inline"> tokens</span>
               </span>
             </Chip>
@@ -178,17 +184,16 @@ export const LuckySpinScreen: React.FC = () => {
               variant="neutral"
               className="py-1.5 px-2.5 rounded-full bg-white border border-[#E2E2E7]"
             >
-              <Coins className="w-3.5 h-3.5 text-[#F05A1A]" strokeWidth={1.85} />
-              <span className="font-num font-semibold text-[12px]">{prog.coins}</span>
+              <CurrencyIcon className="w-3.5 h-3.5" strokeWidth={2.4} />
+              <span className="font-num font-semibold text-[12px]">{formatNumber(prog.coins)}</span>
             </Chip>
           </div>
         </header>
 
         {/* Interactive Wheel Stage */}
-        <div className="flex-1 min-h-0 flex portrait:flex-col portrait:overflow-y-auto landscape:grid landscape:grid-cols-12 landscape:overflow-hidden gap-2.5 custom-scroll">
-          {/* Wheel Stage */}
-          <section className="landscape:col-span-12 landscape:h-full portrait:shrink-0 min-h-0 rounded-[22px] bg-white border border-[#E2E2E7] p-3 flex flex-col items-center justify-between gap-2 landscape:overflow-hidden">
-            <div className="relative landscape:flex-1 min-h-0 w-full flex items-center justify-center py-1">
+        <div className="flex-1 min-h-0 flex overflow-hidden">
+          <section className="flex-1 h-full min-h-0 rounded-[20px] bg-white border border-[#E2E2E7] p-2 h-xs:p-1.5 flex flex-col items-center justify-center overflow-hidden">
+            <div className="relative flex-1 min-h-0 w-full flex items-center justify-center py-1">
               {/* Top Pointer Peg with Tick Nudge */}
               <div
                 style={{
@@ -206,7 +211,7 @@ export const LuckySpinScreen: React.FC = () => {
 
               <svg
                 viewBox="0 0 320 320"
-                className="w-[min(250px,68dvw)] landscape:w-auto landscape:h-full landscape:max-h-full max-w-full aspect-square select-none drop-shadow-[0_12px_20px_rgba(17,17,17,0.18)]"
+                className="w-auto h-full max-h-full max-w-full aspect-square select-none drop-shadow-[0_12px_20px_rgba(17,17,17,0.18)]"
                 aria-label="Daily lucky spin wheel"
               >
                 <circle cx="160" cy="160" r="153" fill="#121318" />
