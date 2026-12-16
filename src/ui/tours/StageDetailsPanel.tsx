@@ -160,7 +160,7 @@ export const StageDetailsPanel: React.FC<StageDetailsPanelProps> = ({
             </div>
           </div>
 
-          <div className="w-[46%] max-w-[290px] shrink-0 rounded-[14px] bg-[#F2F3F7] p-2 sm:p-2.5 border border-[#E4E5EC] flex flex-col justify-between gap-1.5 overflow-hidden">
+          <div className="w-[38%] max-w-[245px] shrink-0 rounded-[14px] bg-[#F2F3F7] p-2 sm:p-2.5 border border-[#E4E5EC] flex flex-col justify-between gap-1.5 overflow-hidden">
             <div className="grid grid-cols-2 gap-x-2 gap-y-1.5">
               <div className="min-w-0">
                 <div className="text-[9px] uppercase tracking-wide text-[#9A9AA0] leading-none">
