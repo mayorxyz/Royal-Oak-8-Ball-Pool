@@ -256,8 +256,8 @@ export const TourMapScreen: React.FC = () => {
                 setWorldPage((p) => Math.max(0, p - 1));
               }}
               aria-label="Previous worlds"
-              className={`w-11 h-11 min-w-[44px] min-h-[44px] rounded-full bg-white border border-[#E2E2E7] flex items-center justify-center shrink-0 transition-opacity ${
-                worldPage <= 0 ? 'opacity-35 cursor-not-allowed' : 'cursor-pointer hover:bg-[#F7F7F9]'
+              className={`w-11 h-11 min-w-[44px] min-h-[44px] rounded-full bg-black/55 border border-white/18 text-white flex items-center justify-center shrink-0 transition-opacity ${
+                worldPage <= 0 ? 'opacity-35 cursor-not-allowed' : 'cursor-pointer hover:bg-black/75'
               }`}
             >
               <ChevronLeft className="w-5 h-5" />
@@ -286,10 +286,10 @@ export const TourMapScreen: React.FC = () => {
                 setWorldPage((p) => Math.min(totalWorldPages - 1, p + 1));
               }}
               aria-label="Next worlds"
-              className={`w-11 h-11 min-w-[44px] min-h-[44px] rounded-full bg-white border border-[#E2E2E7] flex items-center justify-center shrink-0 transition-opacity ${
+              className={`w-11 h-11 min-w-[44px] min-h-[44px] rounded-full bg-black/55 border border-white/18 text-white flex items-center justify-center shrink-0 transition-opacity ${
                 worldPage >= totalWorldPages - 1
                   ? 'opacity-35 cursor-not-allowed'
-                  : 'cursor-pointer hover:bg-[#F7F7F9]'
+                  : 'cursor-pointer hover:bg-black/75'
               }`}
             >
               <ChevronRight className="w-5 h-5" />

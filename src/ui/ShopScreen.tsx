@@ -219,15 +219,15 @@ export const ShopScreen: React.FC = () => {
                 soundEngine.playUiTap();
                 navigate('menu');
               }}
-              className="press-feedback w-9 h-9 min-w-[36px] min-h-[36px] rounded-full bg-white hover:bg-[#F7F7F9] border border-[#E2E2E7] text-[#111111] flex items-center justify-center cursor-pointer shrink-0 transition-colors"
+              className="press-feedback w-9 h-9 min-w-[36px] min-h-[36px] rounded-full bg-black/55 hover:bg-black/75 border border-white/18 text-white flex items-center justify-center cursor-pointer shrink-0 transition-colors"
             >
               <ChevronLeft className="w-4 h-4" strokeWidth={2.2} />
             </button>
             <div className="min-w-0">
-              <h1 className="text-[clamp(13px,1.9dvw,17px)] font-black tracking-tight uppercase text-[#111111] leading-none truncate">
+              <h1 className="text-[clamp(13px,1.9dvw,17px)] font-black tracking-tight uppercase text-white leading-none truncate drop-shadow-[0_1px_2px_rgba(0,0,0,0.8)]">
                 Pro Shop
               </h1>
-              <p className="hidden lg:block text-[10px] text-[#6E6E74] mt-0.5 leading-none truncate">
+              <p className="hidden lg:block text-[10px] text-white/75 mt-0.5 leading-none truncate drop-shadow-[0_1px_2px_rgba(0,0,0,0.75)]">
                 Tournament cues, slate tables &amp; phenolic ball sets
               </p>
             </div>

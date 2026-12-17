@@ -50,7 +50,7 @@
     padding: 0;
     overflow: hidden;
     font-family: var(--font-sans);
-    background-color: #0B172A;
+    background-color: #060910;
     color: #111111;
     overscroll-behavior: none;
     touch-action: manipulation;
@@ -115,9 +115,10 @@
 
 #root > .h-dvh:not(.pool-game-screen):not(.pool-cinematic-screen),
 #root > .app-screen:not(.pool-game-screen):not(.pool-cinematic-screen) {
+  background-color: #060910;
   background-image:
-    radial-gradient(ellipse 70% 50% at 50% 20%, rgba(255, 255, 255, 0.52) 0%, transparent 58%),
-    linear-gradient(rgba(234, 236, 239, 0.58), rgba(220, 223, 229, 0.68)),
+    radial-gradient(ellipse 78% 64% at 50% 44%, rgba(6, 10, 18, 0.30) 0%, rgba(4, 6, 11, 0.76) 100%),
+    linear-gradient(180deg, rgba(5, 8, 15, 0.62) 0%, rgba(5, 8, 15, 0.22) 48%, rgba(4, 6, 11, 0.68) 100%),
     url('./assets/images/mode_eight_ball_1796914279724.jpg') !important;
   background-size: cover;
   background-position: center;

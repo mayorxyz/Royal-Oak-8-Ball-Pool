@@ -444,7 +444,11 @@ export const PowerSlider: React.FC<PowerSliderProps> = ({
   if (orientation === 'horizontal') {
     return (
       <div className="w-full flex items-center gap-2 select-none touch-none-canvas">
-        <span className="w-12 shrink-0 text-[11px] font-num font-bold tracking-tight text-[#1A1A1A] text-center leading-none">
+        <span
+          className={`w-12 shrink-0 text-[11px] font-num font-bold tracking-tight text-center leading-none ${
+            isCancelZone ? 'text-[#FB923C]' : 'text-white/85'
+          }`}
+        >
           {active ? (isCancelZone ? 'Cancel' : `${displayPct}%`) : 'Power'}
         </span>
 
@@ -469,7 +473,7 @@ export const PowerSlider: React.FC<PowerSliderProps> = ({
           }}
           className={`relative flex-1 h-10 rounded-[13px] border-[1.5px] overflow-hidden transition-all duration-150 touch-none-canvas shadow-[inset_0_2px_5px_rgba(0,0,0,0.6),0_2px_6px_rgba(0,0,0,0.18)] ${
             disabled
-              ? 'border-[#DCDCE0] opacity-45 cursor-not-allowed'
+              ? 'border-white/12 opacity-45 cursor-not-allowed'
               : active
               ? 'border-[#E09F3E] ring-2 ring-[#F05A1A]/25 cursor-ew-resize'
               : 'border-[#4A2E1B] hover:border-[#8C583A] cursor-ew-resize'
@@ -493,7 +497,7 @@ export const PowerSlider: React.FC<PowerSliderProps> = ({
     <div className="w-11 flex-1 min-h-[108px] max-h-[290px] flex flex-col items-center gap-1 select-none py-0.5 touch-none-canvas">
       <span
         className={`text-[10px] font-num font-bold tracking-tight shrink-0 leading-none ${
-          isCancelZone ? 'text-[#F05A1A]' : 'text-[#1A1A1A]'
+          isCancelZone ? 'text-[#FB923C]' : 'text-white/85'
         }`}
       >
         {active ? (isCancelZone ? 'Cancel' : `${displayPct}%`) : 'Power'}
@@ -521,7 +525,7 @@ export const PowerSlider: React.FC<PowerSliderProps> = ({
         aria-label="Shot power slider"
         className={`relative w-11 min-w-[44px] flex-1 min-h-[90px] rounded-[13px] border-[1.5px] overflow-hidden transition-all duration-150 touch-none-canvas shadow-[inset_0_2px_5px_rgba(0,0,0,0.6),0_2px_6px_rgba(0,0,0,0.18)] ${
           disabled
-            ? 'border-[#DCDCE0] opacity-45 cursor-not-allowed'
+            ? 'border-white/12 opacity-45 cursor-not-allowed'
             : active
             ? 'border-[#E09F3E] ring-2 ring-[#F05A1A]/25 cursor-ns-resize'
             : 'border-[#4A2E1B] hover:border-[#8C583A] cursor-ns-resize'

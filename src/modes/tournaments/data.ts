@@ -189,7 +189,7 @@ export const TOURNAMENTS: TournamentDef[] = [
       venueTagline: 'Open-air beachfront pavilion · Samba lights',
       accentColor: '#10B981',
       arenaBackground:
-        'radial-gradient(circle at 50% 35%, #163C34 0%, #0C231F 58%, #071311 100%)',
+        'radial-gradient(ellipse at 50% 42%, #0C231E 0%, #061310 58%, #020807 100%)',
       arenaFloorPatternColor: 'rgba(245, 183, 49, 0.16)',
       trophyName: 'Copacabana Sun Cup',
       trophySubtitle: 'Rio Carnival 4-Player Champion',
@@ -224,7 +224,7 @@ export const TOURNAMENTS: TournamentDef[] = [
       venueTagline: 'Candlelit canal loft · Jazz & slate',
       accentColor: '#3B82F6',
       arenaBackground:
-        'radial-gradient(circle at 50% 35%, #1B2B4B 0%, #101A30 60%, #090E1B 100%)',
+        'radial-gradient(ellipse at 50% 42%, #0E182B 0%, #070C17 60%, #03050B 100%)',
       arenaFloorPatternColor: 'rgba(226, 180, 90, 0.15)',
       trophyName: 'Canal Lantern Goblet',
       trophySubtitle: 'Amsterdam 8-Player 9-Ball Champion',
@@ -259,7 +259,7 @@ export const TOURNAMENTS: TournamentDef[] = [
       venueTagline: 'Grand Modernista marble hall · Rose chandeliers',
       accentColor: '#E11D48',
       arenaBackground:
-        'radial-gradient(circle at 50% 35%, #441524 0%, #270C15 58%, #14050B 100%)',
+        'radial-gradient(ellipse at 50% 42%, #240A12 0%, #130509 58%, #070204 100%)',
       arenaFloorPatternColor: 'rgba(217, 164, 65, 0.18)',
       trophyName: 'Catalan Crown Chalice',
       trophySubtitle: 'Barcelona Palace Champion',
@@ -294,7 +294,7 @@ export const TOURNAMENTS: TournamentDef[] = [
       venueTagline: 'Shibuya penthouse arena · Laser glass skyline',
       accentColor: '#06B6D4',
       arenaBackground:
-        'radial-gradient(circle at 50% 30%, #1E1B4B 0%, #0F102E 58%, #070717 100%)',
+        'radial-gradient(ellipse at 50% 40%, #130F2B 0%, #09081A 58%, #04030B 100%)',
       arenaFloorPatternColor: 'rgba(34, 211, 238, 0.18)',
       trophyName: 'Shibuya Prism Spire',
       trophySubtitle: 'Tokyo 16-Player 9-Ball Champion',
@@ -329,7 +329,7 @@ export const TOURNAMENTS: TournamentDef[] = [
       venueTagline: 'Skygarden private club · Jade lantern terrace',
       accentColor: '#EAB308',
       arenaBackground:
-        'radial-gradient(circle at 50% 35%, #0D3E31 0%, #07261E 58%, #03130E 100%)',
+        'radial-gradient(ellipse at 50% 42%, #08241C 0%, #041410 58%, #020907 100%)',
       arenaFloorPatternColor: 'rgba(229, 184, 66, 0.18)',
       trophyName: 'Marina Jade Dragon',
       trophySubtitle: 'Singapore Dragon Masters Champion',
@@ -364,7 +364,7 @@ export const TOURNAMENTS: TournamentDef[] = [
       venueTagline: 'Grand Riviera Salon · Black-tie championship',
       accentColor: '#F59E0B',
       arenaBackground:
-        'radial-gradient(circle at 50% 35%, #16334D 0%, #0B1B2B 60%, #050C14 100%)',
+        'radial-gradient(ellipse at 50% 42%, #0B1B2B 0%, #060F19 60%, #02060B 100%)',
       arenaFloorPatternColor: 'rgba(231, 191, 82, 0.2)',
       trophyName: 'Riviera Grand Crown',
       trophySubtitle: 'Monte Carlo 32-Player Supreme Champion',

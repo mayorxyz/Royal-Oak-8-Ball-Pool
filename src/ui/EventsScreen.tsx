@@ -156,15 +156,15 @@ export const EventsScreen: React.FC = () => {
                 soundEngine.playUiTap();
                 navigate('menu');
               }}
-              className="press-feedback w-9 h-9 rounded-full bg-white border border-[#E2E2E7] text-[#111111] flex items-center justify-center cursor-pointer shrink-0"
+              className="press-feedback w-9 h-9 rounded-full bg-black/55 hover:bg-black/75 border border-white/18 text-white flex items-center justify-center cursor-pointer shrink-0 transition-colors"
             >
               <ChevronLeft className="w-4 h-4" strokeWidth={2.2} />
             </button>
             <div className="min-w-0">
-              <h1 className="text-[clamp(14px,2dvw,18px)] font-bold text-[#111111] tracking-tight leading-none truncate">
+              <h1 className="text-[clamp(14px,2dvw,18px)] font-bold text-white tracking-tight leading-none truncate drop-shadow-[0_1px_2px_rgba(0,0,0,0.8)]">
                 Live Events
               </h1>
-              <p className="hidden sm:block text-[11px] text-[#7A7A82] mt-0.5 leading-none truncate">
+              <p className="hidden sm:block text-[11px] text-white/75 mt-0.5 leading-none truncate drop-shadow-[0_1px_2px_rgba(0,0,0,0.75)]">
                 Rotating local cups · Fresh names &amp; themes every cycle
               </p>
             </div>

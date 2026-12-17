@@ -141,10 +141,10 @@ export const SplashScreen: React.FC = () => {
       <div className="w-full max-w-md flex flex-col items-center text-center gap-3.5 h-compact:gap-2 h-xs:gap-1.5 px-3 animate-card-enter">
         {/* Title row */}
         <div>
-          <h1 className="text-[clamp(18px,3.6dvw,28px)] font-semibold text-[#111111] leading-none tracking-[-0.02em]">
+          <h1 className="text-[clamp(18px,3.6dvw,28px)] font-semibold text-white leading-none tracking-[-0.02em] drop-shadow-[0_2px_6px_rgba(0,0,0,0.85)]">
             Royal Oak Pool
           </h1>
-          <p className="text-[11px] sm:text-[12px] text-[#8A8A8E] mt-1 leading-none">
+          <p className="text-[11px] sm:text-[12px] text-white/75 mt-1 leading-none drop-shadow-[0_1px_3px_rgba(0,0,0,0.8)]">
             8-ball &amp; 9-ball · 120Hz pocket physics
           </p>
         </div>
@@ -201,13 +201,13 @@ export const SplashScreen: React.FC = () => {
 
         {/* Progress */}
         <div className="w-full max-w-[260px]">
-          <div className="h-1.5 sm:h-2 w-full rounded-full bg-[#E4E4E8] overflow-hidden shadow-[inset_0_1px_2px_rgba(17,17,17,0.12)]">
+          <div className="h-1.5 sm:h-2 w-full rounded-full bg-white/15 overflow-hidden shadow-[inset_0_1px_2px_rgba(0,0,0,0.4)]">
             <div
               className="h-full rounded-full bg-[#F05A1A] transition-[width] duration-75"
               style={{ width: `${pct}%` }}
             />
           </div>
-          <div className="mt-1 flex justify-between text-[11px] text-[#8A8A8E] font-num">
+          <div className="mt-1 flex justify-between text-[11px] text-white/80 font-num drop-shadow-[0_1px_2px_rgba(0,0,0,0.8)]">
             <span>{ready ? 'Ready' : 'Loading tables'}</span>
             <span>{pct}%</span>
           </div>

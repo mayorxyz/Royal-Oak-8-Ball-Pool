@@ -163,8 +163,8 @@ export const TournamentsScreen: React.FC = () => {
                   }}
                   className={`min-h-[44px] min-w-[44px] px-2.5 sm:px-3.5 rounded-full text-[11px] sm:text-[12px] font-bold uppercase whitespace-nowrap cursor-pointer transition-colors ${
                     tab === item.id
-                      ? 'bg-[#111111] text-white'
-                      : 'bg-white text-[#6E6E74] border border-[#E2E2E7] hover:text-[#111111]'
+                      ? 'bg-[#F05A1A] text-white border border-[#FF8C42]/50 shadow-sm'
+                      : 'bg-black/55 text-white/80 border border-white/18 hover:text-white hover:bg-black/75'
                   }`}
                 >
                   {item.label}

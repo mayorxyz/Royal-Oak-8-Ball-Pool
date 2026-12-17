@@ -426,10 +426,10 @@ export const MainMenu: React.FC = () => {
         <section className="flex-1 min-h-0 flex flex-col justify-between gap-1 sm:gap-1.5 overflow-hidden">
           <div className="flex items-center justify-between gap-1.5 shrink-0 min-h-[36px]">
             <div className="min-w-0">
-              <h1 className="text-[clamp(13px,1.9dvw,17px)] font-semibold text-[#111111] leading-none truncate">
+              <h1 className="text-[clamp(13px,1.9dvw,17px)] font-semibold text-white leading-none truncate drop-shadow-[0_1px_3px_rgba(0,0,0,0.8)]">
                 Royal Oak Pool
               </h1>
-              <p className="text-[10px] text-[#8A8A8E] mt-0.5 leading-none truncate hidden lg:block">
+              <p className="text-[10px] text-white/75 mt-0.5 leading-none truncate hidden lg:block drop-shadow-[0_1px_2px_rgba(0,0,0,0.75)]">
                 Swipe left &amp; right to choose a mode
               </p>
             </div>
@@ -600,8 +600,8 @@ export const MainMenu: React.FC = () => {
                 key={card.id}
                 className={`h-1.5 rounded-full transition-all duration-200 ${
                   idx === selectedIndex
-                    ? 'w-5 bg-[#111111]/80'
-                    : 'w-1.5 bg-[#111111]/25'
+                    ? 'w-5 bg-white/85'
+                    : 'w-1.5 bg-white/30'
                 }`}
               />
             ))}

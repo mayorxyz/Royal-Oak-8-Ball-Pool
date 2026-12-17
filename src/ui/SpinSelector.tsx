@@ -112,7 +112,7 @@ export const SpinSelector: React.FC<SpinSelectorProps> = ({
         onPointerDown={(e) => e.stopPropagation()}
         onClick={() => setOpen(true)}
         aria-label="Cue ball spin selector"
-        className="press-feedback relative w-11 h-11 min-w-[44px] min-h-[44px] shrink-0 rounded-full bg-white border border-[#ECECEE] hover:border-[#111111] flex items-center justify-center disabled:opacity-80 cursor-pointer transition-colors shadow-sm"
+        className="press-feedback relative w-11 h-11 min-w-[44px] min-h-[44px] shrink-0 rounded-full bg-black/55 border border-white/18 hover:border-white/45 flex items-center justify-center disabled:opacity-75 cursor-pointer transition-colors shadow-sm"
       >
         <div className="relative w-8 h-8 rounded-full flex items-center justify-center">
           <div className="absolute inset-0 flex items-center justify-center rounded-full">

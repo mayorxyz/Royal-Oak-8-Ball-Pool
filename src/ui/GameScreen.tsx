@@ -83,6 +83,33 @@ interface PlayerAvatarTimerProps {
   limitSec: number;
 }
 
+const MATCH_ARENA_BACKGROUNDS: readonly string[] = [
+  // Deep Obsidian Black
+  'radial-gradient(ellipse at 50% 42%, #131519 0%, #090A0D 58%, #030305 100%)',
+  // Midnight Dark Blue
+  'radial-gradient(ellipse at 50% 42%, #0B1526 0%, #060B15 58%, #020409 100%)',
+  // Dim Oxblood Dark Red
+  'radial-gradient(ellipse at 50% 42%, #1E0A0E 0%, #100508 58%, #060203 100%)',
+  // Nocturne Dark Purple
+  'radial-gradient(ellipse at 50% 42%, #160B21 0%, #0B0612 58%, #040208 100%)',
+  // Deep Pine Charcoal
+  'radial-gradient(ellipse at 50% 42%, #0A1914 0%, #050D0B 58%, #020605 100%)',
+  // Smoked Mahogany Noir
+  'radial-gradient(ellipse at 50% 42%, #19100C 0%, #0D0806 58%, #050302 100%)',
+];
+
+let lastMatchArenaIdx = -1;
+
+function pickNextMatchArenaBackground(): string {
+  const count = MATCH_ARENA_BACKGROUNDS.length;
+  let nextIdx = Math.floor(Math.random() * count);
+  if (nextIdx === lastMatchArenaIdx) {
+    nextIdx = (nextIdx + 1 + Math.floor(Math.random() * (count - 1))) % count;
+  }
+  lastMatchArenaIdx = nextIdx;
+  return MATCH_ARENA_BACKGROUNDS[nextIdx];
+}
+
 const PlayerAvatarTimer: React.FC<PlayerAvatarTimerProps> = ({
   label,
   isActive,
@@ -111,7 +138,7 @@ const PlayerAvatarTimer: React.FC<PlayerAvatarTimerProps> = ({
             cy="16"
             r={radius}
             fill="none"
-            stroke="#ECECEE"
+            stroke="rgba(255,255,255,0.16)"
             strokeWidth="2.5"
           />
           <circle
@@ -119,7 +146,7 @@ const PlayerAvatarTimer: React.FC<PlayerAvatarTimerProps> = ({
             cy="16"
             r={radius}
             fill="none"
-            stroke={urgent ? '#F05A1A' : '#111111'}
+            stroke={urgent ? '#F05A1A' : '#FFFFFF'}
             strokeWidth="2.5"
             strokeLinecap="round"
             strokeDasharray={circumference}
@@ -131,7 +158,7 @@ const PlayerAvatarTimer: React.FC<PlayerAvatarTimerProps> = ({
         className={`w-5 h-5 h-large:w-6 h-large:h-6 rounded-full flex items-center justify-center text-[10px] h-large:text-[11px] font-bold transition-colors ${
           isActive
             ? 'bg-[#F05A1A] text-white'
-            : 'bg-[#F4F4F6] text-[#111111]'
+            : 'bg-white/12 text-white/85'
         }`}
       >
         {label}
@@ -233,6 +260,20 @@ export const GameScreen: React.FC = () => {
         : undefined,
     [game.playKind, game.activeTournamentId]
   );
+
+  const matchArenaBackground = useMemo(() => {
+    if (tournament) return tournament.theme.arenaBackground;
+    return pickNextMatchArenaBackground();
+  }, [
+    tournament,
+    game.matchKey,
+    game.playKind,
+    game.activeStageId,
+    game.activeChampionshipId,
+    game.activeChallengeLevel,
+    game.activeChallengeSlot,
+    game.activeEventId,
+  ]);
 
   const ruleSet = useMemo(
     () => (stage ? stage.ruleSet : mode.getQuickPlayRuleSet()),
@@ -2525,7 +2566,7 @@ export const GameScreen: React.FC = () => {
       !isPaused
     ) {
       return (
-        <div className="px-2.5 py-1 rounded-full bg-[#FFF1EA] border border-[#F05A1A]/35 text-[11px] font-semibold text-[#F05A1A] inline-flex items-center gap-1 whitespace-nowrap">
+        <div className="px-2.5 py-1 rounded-full bg-[#24130C]/90 border border-[#F05A1A]/50 text-[11px] font-semibold text-[#FDBA74] inline-flex items-center gap-1 whitespace-nowrap">
           <Target className="w-3 h-3 shrink-0" strokeWidth={2} />
           <span className="truncate max-w-[140px]">
             Calls {POCKETS[game.calledPocketId]?.name ?? 'pocket'}
@@ -2545,7 +2586,7 @@ export const GameScreen: React.FC = () => {
           className={`px-2.5 py-1 rounded-full border text-[11px] font-bold inline-flex items-center gap-1.5 whitespace-nowrap transition-transform ${
             tapPromptPulse
               ? 'bg-[#F05A1A] border-[#F05A1A] text-white scale-105 shadow-md'
-              : 'bg-[#FFF1EA] border-[#F05A1A]/45 text-[#F05A1A]'
+              : 'bg-[#24130C]/90 border-[#F05A1A]/55 text-[#FDBA74]'
           }`}
         >
           <Target className="w-3.5 h-3.5 shrink-0" strokeWidth={2.2} />
@@ -2556,7 +2597,7 @@ export const GameScreen: React.FC = () => {
 
     if (game.turnPhase === 'ball_in_hand' && !isPaused && game.playKind !== 'practice') {
       return (
-        <div className="px-2 py-0.5 h-large:px-2.5 h-large:py-1 rounded-full bg-[#FFF1EA] border border-[#F05A1A]/35 text-[10px] h-large:text-[11px] font-semibold text-[#F05A1A] inline-flex items-center gap-1 whitespace-nowrap max-w-[150px] sm:max-w-[240px]">
+        <div className="px-2 py-0.5 h-large:px-2.5 h-large:py-1 rounded-full bg-[#24130C]/90 border border-[#F05A1A]/50 text-[10px] h-large:text-[11px] font-semibold text-[#FDBA74] inline-flex items-center gap-1 whitespace-nowrap max-w-[150px] sm:max-w-[240px]">
           <Hand className="w-3 h-3 shrink-0" strokeWidth={2} />
           <span className="truncate">
             {behindKitchenLine ? 'Break · Drag cue' : game.foulMessage ?? 'Ball in hand'}
@@ -2586,7 +2627,7 @@ export const GameScreen: React.FC = () => {
               championshipAdapterRef.current?.resolvePushOutDecision(false);
               game.resolvePushOutDecision(false);
             }}
-            className="press-feedback min-h-[44px] min-w-[44px] px-3 rounded-full bg-white border border-[#ECECEE] text-[#111111] font-semibold text-[11px] sm:text-[12px] cursor-pointer whitespace-nowrap shadow-soft"
+            className="press-feedback min-h-[44px] min-w-[44px] px-3 rounded-full bg-black/60 border border-white/18 text-white font-semibold text-[11px] sm:text-[12px] cursor-pointer whitespace-nowrap shadow-soft"
           >
             Pass
           </button>
@@ -2603,7 +2644,7 @@ export const GameScreen: React.FC = () => {
               soundEngine.playUiTap();
               game.setTurnPhase('ball_in_hand');
             }}
-            className="press-feedback min-h-[44px] min-w-[44px] px-3 rounded-full bg-white border border-[#ECECEE] text-[#111111] text-[11px] sm:text-[12px] font-semibold inline-flex items-center gap-1.5 cursor-pointer shadow-soft whitespace-nowrap"
+            className="press-feedback min-h-[44px] min-w-[44px] px-3 rounded-full bg-black/55 hover:bg-black/70 border border-white/16 text-white text-[11px] sm:text-[12px] font-semibold inline-flex items-center gap-1.5 cursor-pointer shadow-soft whitespace-nowrap"
           >
             <Hand className="w-3.5 h-3.5 shrink-0" strokeWidth={1.75} />
             Move cue
@@ -2614,7 +2655,7 @@ export const GameScreen: React.FC = () => {
               soundEngine.playUiTap();
               game.restartCurrentMatch();
             }}
-            className="press-feedback min-h-[44px] min-w-[44px] px-3 rounded-full bg-white border border-[#ECECEE] text-[#111111] text-[11px] sm:text-[12px] font-semibold inline-flex items-center gap-1.5 cursor-pointer shadow-soft whitespace-nowrap"
+            className="press-feedback min-h-[44px] min-w-[44px] px-3 rounded-full bg-black/55 hover:bg-black/70 border border-white/16 text-white text-[11px] sm:text-[12px] font-semibold inline-flex items-center gap-1.5 cursor-pointer shadow-soft whitespace-nowrap"
           >
             <RotateCcw className="w-3.5 h-3.5 shrink-0" strokeWidth={1.75} />
             Re-rack
@@ -2639,7 +2680,7 @@ export const GameScreen: React.FC = () => {
           className={`press-feedback min-h-[44px] min-w-[44px] px-3 rounded-full text-[11px] sm:text-[12px] font-semibold shadow-soft whitespace-nowrap cursor-pointer border transition-colors ${
             game.isPushOutShot
               ? 'bg-[#F05A1A] border-[#F05A1A] text-white'
-              : 'bg-white border-[#ECECEE] text-[#111111]'
+              : 'bg-black/55 border-white/16 text-white'
           }`}
         >
           {game.isPushOutShot ? 'Push-out on' : 'Push-out'}
@@ -2649,7 +2690,7 @@ export const GameScreen: React.FC = () => {
 
     if (game.foulMessage) {
       return (
-        <div className="px-2.5 py-1 rounded-full bg-[#FFF1EA] border border-[#F05A1A]/35 text-[11px] font-semibold text-[#F05A1A] truncate max-w-[150px] sm:max-w-[220px]">
+        <div className="px-2.5 py-1 rounded-full bg-[#24130C]/90 border border-[#F05A1A]/50 text-[11px] font-semibold text-[#FDBA74] truncate max-w-[150px] sm:max-w-[220px]">
           {game.foulMessage}
         </div>
       );
@@ -2663,8 +2704,8 @@ export const GameScreen: React.FC = () => {
         <div
           className={`px-2.5 py-1 rounded-full border text-[11px] font-semibold inline-flex items-center gap-1 whitespace-nowrap ${
             game.calledPocketId !== null
-              ? 'bg-[#FFF1EA] border-[#F05A1A]/35 text-[#F05A1A]'
-              : 'bg-white border-[#ECECEE] text-[#111111]'
+              ? 'bg-[#24130C]/90 border-[#F05A1A]/50 text-[#FDBA74]'
+              : 'bg-black/55 border-white/16 text-white'
           }`}
         >
           <Target className="w-3 h-3 shrink-0" strokeWidth={2} />
@@ -2679,7 +2720,7 @@ export const GameScreen: React.FC = () => {
 
     if ((stage || tournament) && game.raceTo > 1) {
       return (
-        <div className="px-2.5 py-1 rounded-full bg-[#111111] text-white text-[11px] font-semibold font-num whitespace-nowrap">
+        <div className="px-2.5 py-1 rounded-full bg-black/60 border border-white/15 text-white text-[11px] font-semibold font-num whitespace-nowrap">
           Race {game.rackScore[0]}–{game.rackScore[1]} / {game.raceTo}
         </div>
       );
@@ -2687,7 +2728,7 @@ export const GameScreen: React.FC = () => {
 
     if (stage?.winCondition.type === 'run_out') {
       return (
-        <div className="px-2.5 py-1 rounded-full bg-[#FFF1EA] border border-[#F05A1A]/35 text-[11px] font-semibold font-num text-[#F05A1A] whitespace-nowrap">
+        <div className="px-2.5 py-1 rounded-full bg-[#24130C]/90 border border-[#F05A1A]/50 text-[11px] font-semibold font-num text-[#FDBA74] whitespace-nowrap">
           Next #{stage.winCondition.targetOrder[game.orderedIndex] ?? '—'}
         </div>
       );
@@ -2695,7 +2736,7 @@ export const GameScreen: React.FC = () => {
 
     if (challenge) {
       return (
-        <div className="px-2.5 py-1 rounded-full bg-white border border-[#ECECEE] text-[11px] font-semibold text-[#111111] truncate max-w-[170px] sm:max-w-[240px]">
+        <div className="px-2.5 py-1 rounded-full bg-black/55 border border-white/16 text-[11px] font-semibold text-white truncate max-w-[170px] sm:max-w-[240px]">
           Lv.{challenge.level} · {challenge.goalText}
         </div>
       );
@@ -2706,8 +2747,8 @@ export const GameScreen: React.FC = () => {
 
   const p1Badge = (
     <div
-      className={`flex items-center gap-1 px-1.5 py-0.5 h-large:gap-1.5 h-large:px-2 h-large:py-1 rounded-full bg-white/95 shadow-soft min-w-0 transition-colors ${
-        p1Active ? 'border-[1.5px] border-[#F05A1A]' : 'border border-[#ECECEE]'
+      className={`flex items-center gap-1 px-1.5 py-0.5 h-large:gap-1.5 h-large:px-2 h-large:py-1 rounded-full bg-black/55 shadow-soft min-w-0 transition-colors ${
+        p1Active ? 'border-[1.5px] border-[#F05A1A] bg-black/72' : 'border border-white/14'
       }`}
     >
       <PlayerAvatarTimer
@@ -2721,13 +2762,13 @@ export const GameScreen: React.FC = () => {
         remainingSec={game.shotTimerRemainingSec}
         limitSec={game.shotTimeLimitSec}
       />
-      <span className="text-[11px] h-large:text-[12px] font-semibold text-[#111111] truncate max-w-[46px] sm:max-w-[78px] leading-none">
+      <span className="text-[11px] h-large:text-[12px] font-semibold text-white/95 truncate max-w-[46px] sm:max-w-[78px] leading-none">
         {game.playerNames[0]}
       </span>
       {showShotClock && p1Active && (
         <span
           className={`text-[11px] h-large:text-[12px] font-bold font-num leading-none shrink-0 ${
-            clockUrgent ? 'text-[#F05A1A]' : 'text-[#55555C]'
+            clockUrgent ? 'text-[#FB923C]' : 'text-white/75'
           }`}
         >
           {Math.max(0, Math.ceil(game.shotTimerRemainingSec))}s
@@ -2749,8 +2790,8 @@ export const GameScreen: React.FC = () => {
 
   const p2Badge = isOpponentMatch ? (
     <div
-      className={`flex items-center gap-1 px-1.5 py-0.5 h-large:gap-1.5 h-large:px-2 h-large:py-1 rounded-full bg-white/95 shadow-soft min-w-0 transition-colors ${
-        p2Active ? 'border-[1.5px] border-[#F05A1A]' : 'border border-[#ECECEE]'
+      className={`flex items-center gap-1 px-1.5 py-0.5 h-large:gap-1.5 h-large:px-2 h-large:py-1 rounded-full bg-black/55 shadow-soft min-w-0 transition-colors ${
+        p2Active ? 'border-[1.5px] border-[#F05A1A] bg-black/72' : 'border border-white/14'
       }`}
     >
       <div className="flex">
@@ -2765,13 +2806,13 @@ export const GameScreen: React.FC = () => {
       {showShotClock && p2Active && (
         <span
           className={`text-[11px] h-large:text-[12px] font-bold font-num leading-none shrink-0 ${
-            clockUrgent ? 'text-[#F05A1A]' : 'text-[#55555C]'
+            clockUrgent ? 'text-[#FB923C]' : 'text-white/75'
           }`}
         >
           {Math.max(0, Math.ceil(game.shotTimerRemainingSec))}s
         </span>
       )}
-      <span className="text-[11px] h-large:text-[12px] font-semibold text-[#111111] truncate max-w-[46px] sm:max-w-[78px] leading-none">
+      <span className="text-[11px] h-large:text-[12px] font-semibold text-white/95 truncate max-w-[46px] sm:max-w-[78px] leading-none">
         {game.playerNames[1]}
       </span>
       <PlayerAvatarTimer
@@ -2798,7 +2839,7 @@ export const GameScreen: React.FC = () => {
         setPaused(true);
       }}
       aria-label="Pause match"
-      className="press-feedback w-11 h-11 min-w-[44px] min-h-[44px] rounded-full bg-white border border-[#ECECEE] flex items-center justify-center text-[#111111] cursor-pointer shadow-soft shrink-0"
+      className="press-feedback w-11 h-11 min-w-[44px] min-h-[44px] rounded-full bg-black/55 hover:bg-black/75 border border-white/16 flex items-center justify-center text-white cursor-pointer shadow-soft shrink-0"
     >
       <Pause className="w-4 h-4 h-large:w-5 h-large:h-5" strokeWidth={1.75} />
     </button>
@@ -2808,8 +2849,8 @@ export const GameScreen: React.FC = () => {
 
   return (
     <div
-      style={tournament ? { background: tournament.theme.arenaBackground } : undefined}
-      className="pool-game-screen h-dvh w-dvw bg-[#F2F2F4] flex flex-col gap-1 sm:gap-1.5 safe-area-landscape overflow-hidden select-none relative"
+      style={{ background: matchArenaBackground }}
+      className="pool-game-screen h-dvh w-dvw bg-[#06080D] flex flex-col gap-1 sm:gap-1.5 safe-area-landscape overflow-hidden select-none relative"
     >
       {/* Compact Single-Row Top HUD Strip ABOVE the Table (never covers felt) */}
       <header className="z-20 w-full min-h-[30px] flex items-center justify-between gap-1.5 shrink-0">

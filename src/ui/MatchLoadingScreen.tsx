@@ -244,16 +244,16 @@ export const MatchLoadingScreen: React.FC = () => {
       <div className="w-full max-w-lg px-3 flex flex-col items-center gap-3 h-compact:gap-2 h-xs:gap-1.5 ml-enter">
         {/* Header Info */}
         <div className="text-center min-w-0 w-full space-y-0.5">
-          <div className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full bg-white/92 border border-[#E2E2E7] shadow-sm h-xs:hidden">
+          <div className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full bg-black/55 border border-white/15 shadow-sm h-xs:hidden">
             <span className="w-1.5 h-1.5 rounded-full bg-[#10B981] animate-pulse" />
-            <p className="text-[10px] tracking-[0.15em] uppercase text-[#555] font-bold">
+            <p className="text-[10px] tracking-[0.15em] uppercase text-white/85 font-bold">
               Preparing Table
             </p>
           </div>
-          <h1 className="text-[clamp(15px,3dvw,20px)] font-bold text-[#111111] truncate px-2 leading-tight">
+          <h1 className="text-[clamp(15px,3dvw,20px)] font-bold text-white truncate px-2 leading-tight drop-shadow-[0_2px_6px_rgba(0,0,0,0.85)]">
             {matchLabel}
           </h1>
-          <p className="text-[11px] sm:text-[12px] text-[#8A8A8E] font-medium truncate">{subLabel}</p>
+          <p className="text-[11px] sm:text-[12px] text-white/75 font-medium truncate drop-shadow-[0_1px_3px_rgba(0,0,0,0.8)]">{subLabel}</p>
         </div>
 
         {/* Break Animation Container */}
@@ -387,18 +387,18 @@ export const MatchLoadingScreen: React.FC = () => {
 
         {/* Progress Section */}
         <div className="w-full max-w-[300px] space-y-1">
-          <div className="h-1.5 w-full rounded-full bg-[#E4E4E8] overflow-hidden shadow-[inset_0_1px_2px_rgba(17,17,17,0.1)] relative">
+          <div className="h-1.5 w-full rounded-full bg-white/15 overflow-hidden shadow-[inset_0_1px_2px_rgba(0,0,0,0.4)] relative">
             <div
               className="h-full rounded-full bg-gradient-to-r from-[#F05A1A] to-[#FF8C42] shadow-[0_0_10px_rgba(240,90,26,0.4)] transition-all duration-100 ease-linear"
               style={{ width: `${pct}%` }}
             />
           </div>
-          <div className="flex justify-between items-center text-[11px] font-medium gap-2">
-            <span className="text-[#6B7280] flex items-center gap-1.5 truncate">
+          <div className="flex justify-between items-center text-[11px] font-medium gap-2 drop-shadow-[0_1px_2px_rgba(0,0,0,0.8)]">
+            <span className="text-white/75 flex items-center gap-1.5 truncate">
               <span className="w-1.5 h-1.5 rounded-full bg-[#F05A1A] animate-pulse shrink-0" />
               <span className="truncate">{status} {tableName ? `· ${tableName}` : ''}</span>
             </span>
-            <span className="font-mono text-[#111111] tabular-nums shrink-0">{pct}%</span>
+            <span className="font-mono text-white tabular-nums shrink-0">{pct}%</span>
           </div>
         </div>
 
@@ -406,7 +406,7 @@ export const MatchLoadingScreen: React.FC = () => {
         <button
           type="button"
           onClick={() => navigate('game')}
-          className="group min-h-[44px] flex items-center gap-2 px-5 rounded-full bg-white border border-[#E4E4E8] text-[#111111] text-[13px] font-semibold shadow-sm transition-all duration-200 hover:shadow-md active:scale-[0.98] cursor-pointer"
+          className="group min-h-[44px] flex items-center gap-2 px-5 rounded-full bg-black/60 hover:bg-black/75 border border-white/20 text-white text-[13px] font-semibold shadow-sm transition-all duration-200 hover:shadow-md active:scale-[0.98] cursor-pointer"
         >
           <Play className="w-3.5 h-3.5 fill-current transition-transform group-hover:translate-x-0.5" />
           <span>Enter table now</span>
