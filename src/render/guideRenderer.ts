@@ -304,7 +304,6 @@ export function drawAimGuidelines(
 
       const dx = Math.cos(angle);
       const dy = Math.sin(angle);
-      const alignment = Math.max(0.1, dx * ux + dy * uy);
 
       // ==========================================================
       // 3. Object-ball predicted path: REDUCED LENGTH

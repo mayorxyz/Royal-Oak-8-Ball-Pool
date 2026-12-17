@@ -1,7 +1,7 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { OUTER_HEIGHT, OUTER_WIDTH, RAIL_THICKNESS } from '../../core/constants';
 import type { TableClothSkin } from '../../data/skins';
-import { getFullTableSprite, getSafeDpr } from '../../render/textures';
+import { getCardTableSprite, getSafeDpr } from '../../render/textures';
 
 export const TABLE_ASPECT = OUTER_WIDTH / OUTER_HEIGHT;
 
@@ -24,36 +24,63 @@ export const FullTableCardCanvas: React.FC<{
   height: number;
   vertical?: boolean;
   dimmed?: boolean;
-}> = ({ skin, width, height, vertical = false, dimmed = false }) => {
+  priority?: boolean;
+}> = React.memo(({ skin, width, height, vertical = false, dimmed = false, priority = false }) => {
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
 
   useEffect(() => {
     const canvas = canvasRef.current;
     if (!canvas || width <= 0 || height <= 0) return;
 
-    const dpr = getSafeDpr();
-    canvas.width = Math.max(1, Math.round(width * dpr));
-    canvas.height = Math.max(1, Math.round(height * dpr));
+    let cancelled = false;
+    let rafId: number | null = null;
+    let timerId: number | null = null;
 
-    const ctx = canvas.getContext('2d');
-    if (!ctx) return;
+    const paint = () => {
+      if (cancelled) return;
+      const cardDpr = Math.min(getSafeDpr(), 1.5);
+      canvas.width = Math.max(1, Math.round(width * cardDpr));
+      canvas.height = Math.max(1, Math.round(height * cardDpr));
 
-    const sprite = getFullTableSprite(skin, dpr, 'high');
-    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-    ctx.clearRect(0, 0, width, height);
-    ctx.imageSmoothingEnabled = true;
-    ctx.imageSmoothingQuality = 'high';
+      const ctx = canvas.getContext('2d');
+      if (!ctx) return;
 
-    if (vertical) {
-      ctx.save();
-      ctx.translate(width / 2, height / 2);
-      ctx.rotate(Math.PI / 2);
-      ctx.drawImage(sprite, -height / 2, -width / 2, height, width);
-      ctx.restore();
+      const longEdgePx = Math.max(width, height) * cardDpr;
+      const sprite = getCardTableSprite(skin, longEdgePx);
+      ctx.setTransform(cardDpr, 0, 0, cardDpr, 0, 0);
+      ctx.clearRect(0, 0, width, height);
+      ctx.imageSmoothingEnabled = true;
+      ctx.imageSmoothingQuality = 'medium';
+
+      if (vertical) {
+        ctx.save();
+        ctx.translate(width / 2, height / 2);
+        ctx.rotate(Math.PI / 2);
+        ctx.drawImage(sprite, -height / 2, -width / 2, height, width);
+        ctx.restore();
+      } else {
+        ctx.drawImage(sprite, 0, 0, width, height);
+      }
+    };
+
+    if (priority) {
+      paint();
     } else {
-      ctx.drawImage(sprite, 0, 0, width, height);
+      // Defer flanking card canvas painting by 1 frame so opening Championships / Tournaments
+      // renders instantaneously with zero main-thread hitch on mobile phones.
+      rafId = window.requestAnimationFrame(() => {
+        timerId = window.setTimeout(paint, 16);
+      });
     }
-  }, [skin, width, height, vertical]);
+
+    return () => {
+      cancelled = true;
+      if (rafId !== null) window.cancelAnimationFrame(rafId);
+      if (timerId !== null) window.clearTimeout(timerId);
+    };
+  }, [skin, width, height, vertical, priority]);
+
+  const { cornerRadius } = getTableCardGeometry(width, height, vertical);
 
   return (
     <canvas
@@ -61,13 +88,15 @@ export const FullTableCardCanvas: React.FC<{
       style={{
         width: `${width}px`,
         height: `${height}px`,
-        filter: dimmed ? 'saturate(0.4) brightness(0.76)' : undefined,
+        borderRadius: `${cornerRadius}px`,
+        background: `radial-gradient(ellipse at 50% 45%, ${skin.feltPrimary} 0%, ${skin.feltSecondary} 72%, ${skin.railWoodDark} 100%)`,
+        opacity: dimmed ? 0.78 : 1,
       }}
       className="block w-full h-full pointer-events-none select-none"
       aria-hidden="true"
     />
   );
-};
+});
 
 export const ResponsiveFullTableFrame: React.FC<{
   skin: TableClothSkin;
@@ -115,7 +144,7 @@ export const ResponsiveFullTableFrame: React.FC<{
       }}
       className={`relative w-full select-none ${className}`}
     >
-      <FullTableCardCanvas skin={skin} width={box.width} height={box.height} dimmed={dimmed} />
+      <FullTableCardCanvas skin={skin} width={box.width} height={box.height} dimmed={dimmed} priority />
       <div
         style={{
           top: `${feltPadY}px`,

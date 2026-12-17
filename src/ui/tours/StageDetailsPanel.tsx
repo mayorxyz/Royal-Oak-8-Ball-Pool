@@ -146,7 +146,7 @@ export const StageDetailsPanel: React.FC<StageDetailsPanelProps> = ({
                 />
               </div>
               <div className="relative z-10 min-w-0 flex-1 drop-shadow-[0_1px_3px_rgba(0,0,0,0.85)]">
-                <span className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded-[5px] bg-black/45 backdrop-blur-[2px] text-[10px] font-semibold text-white/95 border border-white/20">
+                <span className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded-[5px] bg-black/68 text-[10px] font-semibold text-white/95 border border-white/20">
                   <Sparkles className="w-2.5 h-2.5 text-[#F05A1A]" />
                   World table
                 </span>

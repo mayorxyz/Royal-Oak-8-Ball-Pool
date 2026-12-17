@@ -98,11 +98,30 @@ function fbm(x: number, y: number, seed: number, oct = 4) {
 function field(c: Ctx, w: number, h: number, fn: (x: number, y: number) => RGB) {
   const img = c.createImageData(w, h);
   const d = img.data;
-  for (let y = 0; y < h; y++) {
-    for (let x = 0; x < w; x++) {
-      const [r, g, b] = fn(x, y);
-      const i = (y * w + x) * 4;
-      d[i] = r; d[i + 1] = g; d[i + 2] = b; d[i + 3] = 255;
+  const step = w * h > 160000 ? 2 : 1;
+  if (step === 1) {
+    for (let y = 0; y < h; y++) {
+      for (let x = 0; x < w; x++) {
+        const [r, g, b] = fn(x, y);
+        const i = (y * w + x) * 4;
+        d[i] = r; d[i + 1] = g; d[i + 2] = b; d[i + 3] = 255;
+      }
+    }
+  } else {
+    for (let y = 0; y < h; y += 2) {
+      const y1 = y + 1 < h ? y + 1 : y;
+      for (let x = 0; x < w; x += 2) {
+        const [r, g, b] = fn(x, y);
+        const x1 = x + 1 < w ? x + 1 : x;
+        const i00 = (y * w + x) * 4;
+        const i01 = (y * w + x1) * 4;
+        const i10 = (y1 * w + x) * 4;
+        const i11 = (y1 * w + x1) * 4;
+        d[i00] = r; d[i00 + 1] = g; d[i00 + 2] = b; d[i00 + 3] = 255;
+        d[i01] = r; d[i01 + 1] = g; d[i01 + 2] = b; d[i01 + 3] = 255;
+        d[i10] = r; d[i10 + 1] = g; d[i10 + 2] = b; d[i10 + 3] = 255;
+        d[i11] = r; d[i11 + 1] = g; d[i11 + 2] = b; d[i11 + 3] = 255;
+      }
     }
   }
   c.putImageData(img, 0, 0);
@@ -973,22 +992,46 @@ export function paintCarving(c: Ctx, w: number, h: number, spec: CarvingSpec) {
   }
 }
 
+const MAX_PATTERN_CACHE = 20;
 const cache = new Map<string, HTMLCanvasElement | OffscreenCanvas>();
 function makeCanvas(w: number, h: number): HTMLCanvasElement | OffscreenCanvas {
   if (typeof OffscreenCanvas !== 'undefined') return new OffscreenCanvas(w, h);
   const el = document.createElement('canvas'); el.width = w; el.height = h; return el;
 }
 
+function cacheGet(key: string): HTMLCanvasElement | OffscreenCanvas | undefined {
+  const hit = cache.get(key);
+  if (hit) {
+    cache.delete(key);
+    cache.set(key, hit);
+  }
+  return hit;
+}
+
+function cacheSet(key: string, cv: HTMLCanvasElement | OffscreenCanvas): void {
+  cache.set(key, cv);
+  while (cache.size > MAX_PATTERN_CACHE) {
+    const oldestKey = cache.keys().next().value;
+    if (oldestKey === undefined) break;
+    const old = cache.get(oldestKey);
+    cache.delete(oldestKey);
+    if (old) {
+      old.width = 0;
+      old.height = 0;
+    }
+  }
+}
+
 export function renderPatternCanvas(spec: PatternSpec, w: number, h: number) {
   const key = JSON.stringify([spec, w, h]);
-  let cv = cache.get(key);
-  if (!cv) { cv = makeCanvas(w, h); paintPattern(cv.getContext('2d') as Ctx, w, h, spec); cache.set(key, cv); }
+  let cv = cacheGet(key);
+  if (!cv) { cv = makeCanvas(w, h); paintPattern(cv.getContext('2d') as Ctx, w, h, spec); cacheSet(key, cv); }
   return cv;
 }
 
 export function renderCarvingCanvas(spec: CarvingSpec, w: number, h: number) {
   const key = JSON.stringify([spec, w, h]);
-  let cv = cache.get(key);
-  if (!cv) { cv = makeCanvas(w, h); paintCarving(cv.getContext('2d') as Ctx, w, h, spec); cache.set(key, cv); }
+  let cv = cacheGet(key);
+  if (!cv) { cv = makeCanvas(w, h); paintCarving(cv.getContext('2d') as Ctx, w, h, spec); cacheSet(key, cv); }
   return cv;
 }

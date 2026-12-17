@@ -76,11 +76,21 @@ export interface RulesEngineAdapterOptions {
   pocketCallMode?: ChampionshipPocketCallMode;
 }
 
+export interface RulesTimeoutResult {
+  threeFoulLoss: boolean;
+  nextPlayer: 0 | 1;
+  isBreak: boolean;
+  kitchenOnly: boolean;
+  consecutiveFouls: [number, number];
+}
+
 export interface RulesEngineAdapter {
   gameType: ChampionshipGameType;
   pocketCallMode: ChampionshipPocketCallMode;
   state: RulesState;
   reset: (breaker?: 0 | 1) => void;
+  recordTimeoutFoul: (activePlayer?: 0 | 1) => RulesTimeoutResult;
+  resolvePushOutDecision: (acceptTable: boolean) => void;
   evaluateShot: (params: {
     balls: Ball[];
     telemetry: ShotTelemetry;
@@ -221,6 +231,62 @@ export function createRulesEngineAdapter(
         state.config.slop_counts = pocketCallMode !== 'every_shot';
         state.config.bih_8ball_break_foul = 'anywhere';
       }
+    },
+    recordTimeoutFoul(activePlayer?: 0 | 1) {
+      const p: 0 | 1 = activePlayer ?? (state.currentPlayer === 1 ? 1 : 0);
+      const opp: 0 | 1 = p === 0 ? 1 : 0;
+      const nextFouls: [number, number] = [state.fouls[0] ?? 0, state.fouls[1] ?? 0];
+      nextFouls[p] += 1;
+      state.fouls = nextFouls;
+
+      const threeFoulApplies =
+        gameType === 'nineBall' || Boolean(state.config?.three_foul_rule_8ball);
+      const threeFoulLoss = threeFoulApplies && nextFouls[p] >= 3;
+
+      if (threeFoulLoss) {
+        state.gameOver = true;
+        state.winner = opp;
+        state.currentPlayer = opp;
+        state.ballInHand = false;
+        return {
+          threeFoulLoss: true,
+          nextPlayer: opp,
+          isBreak: false,
+          kitchenOnly: false,
+          consecutiveFouls: nextFouls,
+        };
+      }
+
+      const stillBreak = Boolean(state.isBreak);
+      state.currentPlayer = opp;
+      state.isBreak = stillBreak;
+      state.ballInHand = stillBreak ? 'behind_headstring' : 'anywhere';
+      if ('pushOutAvailable' in state) state.pushOutAvailable = false;
+      if ('awaitingPushOutDecision' in state) state.awaitingPushOutDecision = false;
+      if ('pushOutMaker' in state) state.pushOutMaker = null;
+
+      return {
+        threeFoulLoss: false,
+        nextPlayer: opp,
+        isBreak: stillBreak,
+        kitchenOnly: stillBreak,
+        consecutiveFouls: nextFouls,
+      };
+    },
+    resolvePushOutDecision(acceptTable: boolean) {
+      const responder: 0 | 1 = state.currentPlayer === 1 ? 1 : 0;
+      const pushMakerRaw = state.pushOutMaker;
+      const pushMaker: 0 | 1 =
+        pushMakerRaw === 0 || pushMakerRaw === 1
+          ? pushMakerRaw
+          : responder === 0
+          ? 1
+          : 0;
+      state.currentPlayer = acceptTable ? responder : pushMaker;
+      if ('awaitingPushOutDecision' in state) state.awaitingPushOutDecision = false;
+      if ('pushOutMaker' in state) state.pushOutMaker = null;
+      if ('pushOutAvailable' in state) state.pushOutAvailable = false;
+      state.ballInHand = false;
     },
     evaluateShot({ balls, telemetry, calledBall, calledPocket, isPushOutShot }) {
       const pocketedBalls = telemetry.pocketedBallIds.map((ballId) => ({

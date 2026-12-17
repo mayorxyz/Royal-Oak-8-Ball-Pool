@@ -475,7 +475,7 @@ export const TournamentTableCard: React.FC<TournamentTableCardProps> = ({
             </div>
 
             <div className="relative z-10 my-auto flex flex-col items-center text-center">
-              <div className="inline-flex flex-col items-center px-3.5 py-1 rounded-2xl bg-[#042F24]/55 border border-[#FDE047]/40 backdrop-blur-[1px]">
+              <div className="inline-flex flex-col items-center px-3.5 py-1 rounded-2xl bg-[#042F24]/75 border border-[#FDE047]/40">
                 <span className="font-num font-black text-[clamp(22px,4dvw,34px)] leading-none text-[#4ADE80] drop-shadow-[0_2px_6px_rgba(0,0,0,0.85)]">
                   {formatDollar(tourn.winnerPrize)}
                 </span>
@@ -825,6 +825,7 @@ export const TournamentTableCard: React.FC<TournamentTableCardProps> = ({
         height={cardBox.height}
         vertical={false}
         dimmed={!unlocked}
+        priority={isSelected}
       />
 
       <div

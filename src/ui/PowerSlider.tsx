@@ -187,7 +187,7 @@ export const PowerSlider: React.FC<PowerSliderProps> = ({
       const canvas = canvasRef.current;
       const { width: w, height: h } = trackSize;
       if (canvas && w > 0 && h > 0) {
-        const dpr = Math.min(typeof window !== 'undefined' ? window.devicePixelRatio || 1 : 1, 3);
+        const dpr = Math.min(typeof window !== 'undefined' ? window.devicePixelRatio || 1 : 1, 2);
         const targetW = Math.round(w * dpr);
         const targetH = Math.round(h * dpr);
         if (canvas.width !== targetW || canvas.height !== targetH) {

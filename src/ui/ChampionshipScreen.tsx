@@ -18,10 +18,7 @@ import {
   type CoverflowCardSize,
   type CoverflowCarouselHandle,
 } from './components';
-import {
-  CHAMPIONSHIP_FONTS_URL,
-  ChampionshipTableCard,
-} from './components/ChampionshipTableCard';
+import { ChampionshipTableCard } from './components/ChampionshipTableCard';
 
 export const ChampionshipScreen: React.FC = () => {
   const { navigate, startChampionship } = useGameStore();
@@ -74,7 +71,6 @@ export const ChampionshipScreen: React.FC = () => {
 
   return (
     <div className="h-dvh w-dvw bg-[#EFEFF2] text-[#111111] flex portrait:flex-col-reverse landscape:flex-row safe-area-landscape gap-1.5 sm:gap-2 overflow-hidden">
-      <link rel="stylesheet" href={CHAMPIONSHIP_FONTS_URL} />
       <NavRail activeTab="play" />
 
       <div className="flex-1 min-w-0 min-h-0 flex flex-col gap-1.5 sm:gap-2 overflow-hidden">

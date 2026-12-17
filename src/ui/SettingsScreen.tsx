@@ -237,7 +237,7 @@ export const SettingsScreen: React.FC = () => {
         />
 
         {/* Main Zero-Scroll Tabbed Container */}
-        <div className="flex-1 min-h-0 bg-white/80 backdrop-blur-xl rounded-2xl shadow-[0_10px_30px_rgba(17,17,17,0.07)] overflow-hidden flex flex-col border border-white/90">
+        <div className="flex-1 min-h-0 bg-white/95 rounded-2xl shadow-[0_10px_28px_rgba(17,17,17,0.07)] overflow-hidden flex flex-col border border-[#E6E6EB]">
           {/* Single-Row Tab Bar (44px+ targets) */}
           <div
             className={`shrink-0 grid ${
@@ -425,35 +425,49 @@ export const SettingsScreen: React.FC = () => {
                 </div>
 
                 <div className="flex flex-col justify-between gap-2 min-h-0">
-                  <div className="flex-1 rounded-2xl bg-white/85 border border-[#ECECEE] px-3 py-2 flex flex-col justify-center gap-2 shadow-sm">
+                  <div className="flex-1 rounded-2xl bg-white/95 border border-[#ECECEE] px-3 py-1.5 flex flex-col justify-center gap-1.5 shadow-sm">
                     <div className="flex items-center justify-between gap-2">
                       <div className="flex items-center gap-2 min-w-0">
-                        <div className="w-8 h-8 rounded-xl bg-gradient-to-br from-amber-500 to-amber-600 flex items-center justify-center shrink-0">
-                          <Sliders className="w-4 h-4 text-white" strokeWidth={2} />
+                        <div className="w-7 h-7 rounded-lg bg-gradient-to-br from-amber-500 to-amber-600 flex items-center justify-center shrink-0">
+                          <Sliders className="w-3.5 h-3.5 text-white" strokeWidth={2} />
                         </div>
                         <div className="min-w-0">
                           <div className="text-[12px] font-bold text-[#111111] truncate">
-                            Aim sensitivity
+                            Aim sensitivity &amp; speed
                           </div>
-                          <div className="text-[10px] text-[#7A7A80] truncate">Horizontal drag speed</div>
+                          <div className="text-[10px] text-[#7A7A80] truncate">
+                            Drag precision &amp; reaction speed
+                          </div>
                         </div>
                       </div>
-                      <span className="text-[13px] font-black font-num text-[#F05A1A] shrink-0">
+                      <span className="text-[12px] font-black font-num text-[#F05A1A] shrink-0">
                         {prog.settings.fineAimSensitivity.toFixed(1)}x
                       </span>
                     </div>
                     <input
                       type="range"
                       aria-label="Aim sensitivity"
-                      min={0.4}
-                      max={1.6}
+                      min={0.3}
+                      max={2.0}
                       step={0.1}
                       value={prog.settings.fineAimSensitivity}
                       onChange={(e) =>
                         prog.updateSettings({ fineAimSensitivity: Number(e.target.value) })
                       }
-                      className="w-full h-6 accent-[#F05A1A] cursor-pointer"
+                      className="w-full h-5 accent-[#F05A1A] cursor-pointer"
                     />
+                    <div className="flex items-center justify-between gap-2">
+                      <span className="text-[10px] font-semibold text-[#6E6E74] shrink-0">
+                        Reaction speed
+                      </span>
+                      <Segmented
+                        options={['slow', 'normal', 'fast'] as const}
+                        value={prog.settings.aimSpeed}
+                        onChange={(v) =>
+                          prog.updateSettings({ aimSpeed: v as 'slow' | 'normal' | 'fast' })
+                        }
+                      />
+                    </div>
                   </div>
 
                   <div className="flex-1 rounded-2xl bg-white/85 border border-[#ECECEE] px-3 py-2 flex items-center justify-between gap-2 shadow-sm">

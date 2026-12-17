@@ -244,7 +244,7 @@ export const MatchLoadingScreen: React.FC = () => {
       <div className="w-full max-w-lg px-3 flex flex-col items-center gap-3 h-compact:gap-2 h-xs:gap-1.5 ml-enter">
         {/* Header Info */}
         <div className="text-center min-w-0 w-full space-y-0.5">
-          <div className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full bg-white/70 border border-white/80 backdrop-blur-sm shadow-sm h-xs:hidden">
+          <div className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full bg-white/92 border border-[#E2E2E7] shadow-sm h-xs:hidden">
             <span className="w-1.5 h-1.5 rounded-full bg-[#10B981] animate-pulse" />
             <p className="text-[10px] tracking-[0.15em] uppercase text-[#555] font-bold">
               Preparing Table

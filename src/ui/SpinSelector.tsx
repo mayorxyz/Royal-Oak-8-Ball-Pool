@@ -24,7 +24,7 @@ const CueBallSprite: React.FC<{ skin: BallSetSkin; size: number; className?: str
   useEffect(() => {
     const canvas = canvasRef.current;
     if (!canvas) return;
-    const dpr = typeof window !== 'undefined' ? window.devicePixelRatio || 1 : 1;
+    const dpr = Math.min(typeof window !== 'undefined' ? window.devicePixelRatio || 1 : 1, 2);
     const sprite = getFullBallSprite(skin, 0, size / 2, dpr);
     canvas.width = sprite.width;
     canvas.height = sprite.height;

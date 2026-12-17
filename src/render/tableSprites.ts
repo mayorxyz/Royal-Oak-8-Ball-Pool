@@ -58,8 +58,41 @@ const WOOD_GRAIN: Record<string, [string, number, number, number, number]> = {
   hickory: ['rgba(70,35,5,0.4)', 3.8, 3, 0.35, 8],
 };
 
+const MAX_FULL_TABLE_CACHE = 6;
+const MAX_CARD_TABLE_CACHE = 12;
+const MAX_MINI_TABLE_CACHE = 20;
+
 const tableSpriteCache = new Map<string, HTMLCanvasElement>();
+const cardTableSpriteCache = new Map<string, HTMLCanvasElement>();
 const miniTableSpriteCache = new Map<string, HTMLCanvasElement>();
+
+function lruGet(cache: Map<string, HTMLCanvasElement>, key: string): HTMLCanvasElement | undefined {
+  const hit = cache.get(key);
+  if (hit) {
+    cache.delete(key);
+    cache.set(key, hit);
+  }
+  return hit;
+}
+
+function lruSet(
+  cache: Map<string, HTMLCanvasElement>,
+  key: string,
+  canvas: HTMLCanvasElement,
+  maxSize: number
+): void {
+  cache.set(key, canvas);
+  while (cache.size > maxSize) {
+    const oldestKey = cache.keys().next().value;
+    if (oldestKey === undefined) break;
+    const evicted = cache.get(oldestKey);
+    cache.delete(oldestKey);
+    if (evicted) {
+      evicted.width = 0;
+      evicted.height = 0;
+    }
+  }
+}
 
 interface CurvedCushionSpec {
   side: 'top' | 'bottom' | 'left' | 'right';
@@ -155,12 +188,18 @@ function buildCurvedCushions(cushDepth: number): CurvedCushionSpec[] {
   ];
 }
 
-export function getFullTableSprite(
+function buildTableSpriteInternal(
   rawSkin: TableClothSkin | WorldTableSkin,
-  dpr?: number,
-  quality: RenderQuality = 'high'
+  effectiveScale: number,
+  quality: RenderQuality,
+  isCardPreview: boolean,
+  cache: Map<string, HTMLCanvasElement>,
+  cacheKey: string,
+  maxCacheSize: number
 ): HTMLCanvasElement {
-  const d = getSafeDpr(dpr);
+  const cached = lruGet(cache, cacheKey);
+  if (cached) return cached;
+
   const isWorld = 'isWorldExclusive' in rawSkin && rawSkin.isWorldExclusive;
   const skin = isWorld ? (rawSkin as WorldTableSkin) : migrateTableSkin(rawSkin);
   const worldSkin = isWorld ? (rawSkin as WorldTableSkin) : undefined;
@@ -170,11 +209,8 @@ export function getFullTableSprite(
   const diamondColor = sightColor ?? skin.railTrim;
   const feltPattern = worldSkin?.feltStyle ?? 'plain';
   const railGrain = worldSkin?.railGrain ?? 'walnut';
-  const key = `${skin.id}@${d}:${quality}`;
-  const cached = tableSpriteCache.get(key);
-  if (cached) return cached;
 
-  const { canvas, ctx } = createCanvas(OUTER_WIDTH, OUTER_HEIGHT, d, quality === 'low' ? 1 : 2);
+  const { canvas, ctx } = createCanvas(OUTER_WIDTH, OUTER_HEIGHT, effectiveScale, 1);
   const rng = createSeededRng(hashString(skin.id) + (skin.price || skin.tierRank * 7) * 13 + 7);
   const cushDepth = 16;
   const curvedCushions = buildCurvedCushions(cushDepth);
@@ -251,7 +287,7 @@ export function getFullTableSprite(
     }
 
     ctx.restore();
-    tableSpriteCache.set(key, canvas);
+    lruSet(cache, cacheKey, canvas, maxCacheSize);
     return canvas;
   }
 
@@ -308,14 +344,16 @@ export function getFullTableSprite(
   }
 
   if (skin.railCarving) {
-    const strip = renderCarvingCanvas(skin.railCarving, 1600, 64);
+    const carveW = isCardPreview ? 800 : 1600;
+    const carveH = isCardPreview ? 32 : 64;
+    const strip = renderCarvingCanvas(skin.railCarving, carveW, carveH);
     const src = strip as CanvasImageSource;
     const tileH = RAIL_THICKNESS;
     const drawRail = (tx: number, ty: number, len: number, rot: number) => {
       ctx.save();
       ctx.translate(tx, ty);
       ctx.rotate(rot);
-      ctx.drawImage(src, 0, 0, 1600, 64, 0, 0, len, tileH);
+      ctx.drawImage(src, 0, 0, carveW, carveH, 0, 0, len, tileH);
       ctx.restore();
     };
     drawRail(-RAIL_THICKNESS, -RAIL_THICKNESS, OUTER_WIDTH, 0);
@@ -398,7 +436,9 @@ export function getFullTableSprite(
   ctx.fillRect(-56, -56, OUTER_WIDTH, OUTER_HEIGHT);
 
   if (skin.feltPattern) {
-    const cloth = renderPatternCanvas(skin.feltPattern, TABLE_WIDTH, TABLE_HEIGHT);
+    const patW = isCardPreview ? Math.round(TABLE_WIDTH * 0.5) : TABLE_WIDTH;
+    const patH = isCardPreview ? Math.round(TABLE_HEIGHT * 0.5) : TABLE_HEIGHT;
+    const cloth = renderPatternCanvas(skin.feltPattern, patW, patH);
     const baseOpacity = skin.feltPattern.opacity ?? 0.5;
     ctx.save();
     ctx.globalAlpha = Math.max(0, Math.min(1, baseOpacity * 0.6));
@@ -406,8 +446,8 @@ export function getFullTableSprite(
       cloth as CanvasImageSource,
       0,
       0,
-      TABLE_WIDTH,
-      TABLE_HEIGHT,
+      patW,
+      patH,
       0,
       0,
       TABLE_WIDTH,
@@ -475,31 +515,36 @@ export function getFullTableSprite(
     }
   }
 
-  const weaveStep = Math.max(1.5, 100 / Math.max(1, tex.weaveDensity));
-  const weaveAlpha = 0.012 + tex.nap * 0.02;
-  ctx.strokeStyle = `rgba(255, 255, 255, ${weaveAlpha.toFixed(3)})`;
-  ctx.lineWidth = 0.6;
-  for (let x = -40; x < TABLE_WIDTH + 40; x += weaveStep) {
+  if (!isCardPreview) {
+    const weaveStep = Math.max(2.5, 100 / Math.max(1, tex.weaveDensity));
+    const weaveAlpha = 0.012 + tex.nap * 0.02;
+    ctx.strokeStyle = `rgba(255, 255, 255, ${weaveAlpha.toFixed(3)})`;
+    ctx.lineWidth = 0.6;
     ctx.beginPath();
-    ctx.moveTo(x, -40);
-    ctx.lineTo(x, TABLE_HEIGHT + 40);
+    for (let x = -40; x < TABLE_WIDTH + 40; x += weaveStep) {
+      ctx.moveTo(x, -40);
+      ctx.lineTo(x, TABLE_HEIGHT + 40);
+    }
     ctx.stroke();
-  }
-  ctx.strokeStyle = `rgba(0, 0, 0, ${(weaveAlpha * 0.8).toFixed(3)})`;
-  for (let yy = -40; yy < TABLE_HEIGHT + 40; yy += weaveStep) {
+
+    ctx.strokeStyle = `rgba(0, 0, 0, ${(weaveAlpha * 0.8).toFixed(3)})`;
     ctx.beginPath();
-    ctx.moveTo(-40, yy);
-    ctx.lineTo(TABLE_WIDTH + 40, yy);
+    for (let yy = -40; yy < TABLE_HEIGHT + 40; yy += weaveStep) {
+      ctx.moveTo(-40, yy);
+      ctx.lineTo(TABLE_WIDTH + 40, yy);
+    }
     ctx.stroke();
   }
 
   const noiseAmt = (skin.feltNoise ?? 0.05) * (0.7 + tex.nap * 0.9);
-  const napDots = Math.round(1450 + tex.nap * 1650);
-  for (let k = 0; k < napDots; k++) {
-    ctx.fillStyle =
-      rng() > 0.5
-        ? `rgba(255, 255, 255, ${(noiseAmt * 0.8).toFixed(3)})`
-        : `rgba(0, 0, 0, ${noiseAmt.toFixed(3)})`;
+  const napDots = isCardPreview ? 320 : Math.round(900 + tex.nap * 900);
+  const halfDots = Math.floor(napDots / 2);
+  ctx.fillStyle = `rgba(255, 255, 255, ${(noiseAmt * 0.8).toFixed(3)})`;
+  for (let k = 0; k < halfDots; k++) {
+    ctx.fillRect(-40 + rng() * (TABLE_WIDTH + 80), -40 + rng() * (TABLE_HEIGHT + 80), 1.5, 1.5);
+  }
+  ctx.fillStyle = `rgba(0, 0, 0, ${noiseAmt.toFixed(3)})`;
+  for (let k = 0; k < halfDots; k++) {
     ctx.fillRect(-40 + rng() * (TABLE_WIDTH + 80), -40 + rng() * (TABLE_HEIGHT + 80), 1.5, 1.5);
   }
 
@@ -582,9 +627,9 @@ export function getFullTableSprite(
     c.traceBody(ctx);
     ctx.save();
     ctx.shadowColor = 'rgba(0, 0, 0, 0.55)';
-    ctx.shadowBlur = 9 * d;
-    ctx.shadowOffsetX = 4 * d;
-    ctx.shadowOffsetY = 5 * d;
+    ctx.shadowBlur = 9 * effectiveScale;
+    ctx.shadowOffsetX = 4 * effectiveScale;
+    ctx.shadowOffsetY = 5 * effectiveScale;
     ctx.fillStyle = skin.feltSecondary;
     ctx.fill();
     ctx.restore();
@@ -658,8 +703,50 @@ export function getFullTableSprite(
 
   ctx.restore();
 
-  tableSpriteCache.set(key, canvas);
+  lruSet(cache, cacheKey, canvas, maxCacheSize);
   return canvas;
+}
+
+export function getFullTableSprite(
+  rawSkin: TableClothSkin | WorldTableSkin,
+  dpr?: number,
+  quality: RenderQuality = 'high'
+): HTMLCanvasElement {
+  const d = getSafeDpr(dpr);
+  // Cap effective sprite scale at 2x (2224x1224) instead of 4x (4448x2448 = 43MB!)
+  // so mobile WebViews never hit VRAM pressure while staying razor-sharp on Retina screens.
+  const effectiveScale =
+    quality === 'low' ? Math.min(1.25, d) : Math.min(2, Math.max(1.25, d));
+  const key = `${rawSkin.id}@${effectiveScale.toFixed(2)}:${quality}`;
+  return buildTableSpriteInternal(
+    rawSkin,
+    effectiveScale,
+    quality,
+    false,
+    tableSpriteCache,
+    key,
+    MAX_FULL_TABLE_CACHE
+  );
+}
+
+export function getCardTableSprite(
+  rawSkin: TableClothSkin | WorldTableSkin,
+  targetLongEdgePx: number
+): HTMLCanvasElement {
+  // Quantize card sprite scale into compact buckets (0.55 or 0.8) so carousel cards
+  // use ~1-2 MB instead of 43.5 MB and paint in ~2ms on mobile phones.
+  const rawScale = targetLongEdgePx / OUTER_WIDTH;
+  const quantizedScale = rawScale <= 0.62 ? 0.55 : 0.82;
+  const key = `card:${rawSkin.id}@${quantizedScale}`;
+  return buildTableSpriteInternal(
+    rawSkin,
+    quantizedScale,
+    'medium',
+    true,
+    cardTableSpriteCache,
+    key,
+    MAX_CARD_TABLE_CACHE
+  );
 }
 
 export function getMiniTableSprite(
@@ -668,7 +755,7 @@ export function getMiniTableSprite(
   height: number,
   dpr?: number
 ): HTMLCanvasElement {
-  const d = getSafeDpr(dpr);
+  const d = Math.min(1.5, getSafeDpr(dpr));
   const isWorld = 'isWorldExclusive' in rawSkin && rawSkin.isWorldExclusive;
   const skin = isWorld ? (rawSkin as WorldTableSkin) : migrateTableSkin(rawSkin);
   const worldSkin = isWorld ? (rawSkin as WorldTableSkin) : undefined;
@@ -678,10 +765,10 @@ export function getMiniTableSprite(
   const w = Math.round(width);
   const h = Math.round(height);
   const key = `${skin.id}:${w}x${h}@${d}`;
-  const cached = miniTableSpriteCache.get(key);
+  const cached = lruGet(miniTableSpriteCache, key);
   if (cached) return cached;
 
-  const { canvas, ctx } = createCanvas(w, h, d);
+  const { canvas, ctx } = createCanvas(w, h, d, 1);
   const rng = createSeededRng(hashString(skin.id) + (skin.price || skin.tierRank * 7) * 17 + 11);
 
   const rail = Math.max(8, Math.round(Math.min(w, h) * 0.12));
@@ -831,7 +918,7 @@ export function getMiniTableSprite(
     });
   }
 
-  miniTableSpriteCache.set(key, canvas);
+  lruSet(miniTableSpriteCache, key, canvas, MAX_MINI_TABLE_CACHE);
   return canvas;
 }
 

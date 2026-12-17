@@ -29,15 +29,19 @@ const CanvasPreviewBox: React.FC<CanvasBoxProps> = ({
     const canvas = canvasRef.current;
     if (!canvas) return;
 
+    let lastKey = '';
     const render = () => {
       const { width, height } = canvas.getBoundingClientRect();
       if (width <= 0) return;
 
-      const dpr = getSafeDpr();
+      const dpr = Math.min(1.5, getSafeDpr());
       if (fill) {
         if (height <= 0) return;
         const cssW = Math.max(1, Math.round(width));
         const cssH = Math.max(1, Math.round(height));
+        const dimKey = `fill:${cssW}x${cssH}@${dpr}`;
+        if (dimKey === lastKey) return;
+        lastKey = dimKey;
         canvas.width = Math.round(cssW * dpr);
         canvas.height = Math.round(cssH * dpr);
         const ctx = canvas.getContext('2d');
@@ -49,17 +53,20 @@ const CanvasPreviewBox: React.FC<CanvasBoxProps> = ({
         return;
       }
 
-      // Size the backing store for the rendered CSS width, not just the
-      // preview's logical dimensions, so wide previews stay crisp on HiDPI screens.
-      const pixelScale = Math.min(4, Math.max(1.5, (width / logicalWidth) * dpr));
-      canvas.width = Math.round(logicalWidth * pixelScale);
-      canvas.height = Math.round(logicalHeight * pixelScale);
+      const pixelScale = Math.min(2, Math.max(1, (width / logicalWidth) * dpr));
+      const targetW = Math.round(logicalWidth * pixelScale);
+      const targetH = Math.round(logicalHeight * pixelScale);
+      const dimKey = `fit:${targetW}x${targetH}`;
+      if (dimKey === lastKey) return;
+      lastKey = dimKey;
+      canvas.width = targetW;
+      canvas.height = targetH;
       const ctx = canvas.getContext('2d');
       if (!ctx) return;
 
       ctx.setTransform(pixelScale, 0, 0, pixelScale, 0, 0);
       ctx.clearRect(0, 0, logicalWidth, logicalHeight);
-      draw(ctx, logicalWidth, logicalHeight, Math.min(2, pixelScale));
+      draw(ctx, logicalWidth, logicalHeight, Math.min(1.5, pixelScale));
     };
 
     const observer = new ResizeObserver(render);

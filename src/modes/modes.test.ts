@@ -1547,6 +1547,190 @@ async function runProgressionIntegrationTests() {
   assert.equal(evRightPocket.foul, false);
   assert.equal(evRightPocket.continueTurn, true);
   assert.equal(evRightPocket.nextPlayer, 0);
+
+  // ============================================================================
+  // 14. BOT & HUMAN RULES PARITY (BREAK HEADSTRING, TIMEOUT-ON-BREAK, 3-FOUL, PUSH-OUT)
+  // ============================================================================
+  const { HEAD_STRING_X } = await import('../core/constants');
+  const { isValidCuePlacement } = await import('../core/rack');
+  const { getPoolMode } = await import('./index');
+
+  // 14a. Bot opening break with ball-in-hand (e.g. after human break timeout) MUST stay behind HEAD_STRING_X
+  for (const variant of ['eightBall', 'nineBall'] as const) {
+    const rackBalls = getPoolMode(variant).createQuickPlayRack();
+    // Simulate worst-case: cue ball somehow sits past HEAD_STRING_X before bot turn
+    const cue = rackBalls.find((b) => b.id === 0)!;
+    cue.x = HEAD_STRING_X + 260;
+    cue.y = 240;
+
+    // Even if caller passes kitchenOnly: false on a break, botEngine MUST enforce behind HEAD_STRING_X
+    const syncPlan = planBotTurn(
+      {
+        balls: rackBalls,
+        gameType: variant,
+        botGroup: null,
+        difficulty: 'pro',
+        isBreak: true,
+      },
+      { hasBallInHand: true, kitchenOnly: false }
+    );
+    assert.ok(syncPlan.cuePlacement, `Expected bot break placement for ${variant}`);
+    assert.ok(
+      syncPlan.cuePlacement.to.x <= HEAD_STRING_X,
+      `Bot sync break placement must stay <= HEAD_STRING_X (${syncPlan.cuePlacement.to.x} > ${HEAD_STRING_X})`
+    );
+    assert.ok(
+      syncPlan.cuePlacement.from.x <= HEAD_STRING_X,
+      `Bot sync break placement glide start must stay <= HEAD_STRING_X`
+    );
+    assert.equal(
+      isValidCuePlacement(syncPlan.cuePlacement.to.x, syncPlan.cuePlacement.to.y, rackBalls, true),
+      true,
+      `Bot sync break placement must pass isValidCuePlacement(..., true) for ${variant}`
+    );
+
+    const asyncPlan = await planBotTurnAsync(
+      {
+        balls: rackBalls,
+        gameType: variant,
+        botGroup: null,
+        difficulty: 'pro',
+        isBreak: true,
+      },
+      { hasBallInHand: true, kitchenOnly: false, frameBudgetMs: 0 }
+    );
+    assert.ok(asyncPlan.cuePlacement, `Expected async bot break placement for ${variant}`);
+    assert.ok(
+      asyncPlan.cuePlacement.to.x <= HEAD_STRING_X,
+      `Bot async break placement must stay <= HEAD_STRING_X`
+    );
+    assert.equal(
+      isValidCuePlacement(asyncPlan.cuePlacement.to.x, asyncPlan.cuePlacement.to.y, rackBalls, true),
+      true,
+      `Bot async break placement must pass isValidCuePlacement(..., true) for ${variant}`
+    );
+  }
+
+  // 14b. Non-break kitchenOnly ball-in-hand MUST keep bot behind HEAD_STRING_X
+  {
+    const midRack = [
+      createBall(0, 500, 250),
+      createBall(1, 700, 250),
+      createBall(8, 820, 250),
+      createBall(9, 600, 120),
+    ];
+    const kitchenPlan = planBotTurn(
+      {
+        balls: midRack,
+        gameType: 'eightBall',
+        botGroup: 'solid',
+        difficulty: 'pro',
+        isBreak: false,
+      },
+      { hasBallInHand: true, kitchenOnly: true }
+    );
+    assert.ok(kitchenPlan.cuePlacement, 'Expected kitchen ball-in-hand placement');
+    assert.ok(
+      kitchenPlan.cuePlacement.to.x <= HEAD_STRING_X,
+      `Bot kitchen placement must stay <= HEAD_STRING_X (got ${kitchenPlan.cuePlacement.to.x})`
+    );
+    assert.equal(
+      isValidCuePlacement(
+        kitchenPlan.cuePlacement.to.x,
+        kitchenPlan.cuePlacement.to.y,
+        midRack,
+        true
+      ),
+      true
+    );
+  }
+
+  // 14c. Championship adapter timeout on opening break preserves isBreak + kitchenOnly and passes turn to bot
+  {
+    const breakTimeoutAdapter = createRulesEngineAdapter('eightBall', 0);
+    assert.equal(breakTimeoutAdapter.state.isBreak, true);
+    assert.equal(breakTimeoutAdapter.state.currentPlayer, 0);
+
+    const t1 = breakTimeoutAdapter.recordTimeoutFoul(0);
+    assert.equal(t1.threeFoulLoss, false);
+    assert.equal(t1.nextPlayer, 1, 'Turn must pass to bot after human break timeout');
+    assert.equal(t1.isBreak, true, 'Rack is still unbroken so isBreak must remain true');
+    assert.equal(t1.kitchenOnly, true, 'Bot must break from behind headstring after human break timeout');
+    assert.equal(breakTimeoutAdapter.state.currentPlayer, 1);
+    assert.equal(breakTimeoutAdapter.state.isBreak, true);
+    assert.equal(breakTimeoutAdapter.state.ballInHand, 'behind_headstring');
+    assert.deepEqual(t1.consecutiveFouls, [1, 0]);
+
+    // Now bot breaks legally and pockets ball 1 -> bot continues with table open, isBreak becomes false
+    const botBreakRack = getPoolMode('eightBall').createQuickPlayRack();
+    botBreakRack.find((b) => b.id === 1)!.pocketed = true;
+    const botBreakRes = breakTimeoutAdapter.evaluateShot({
+      balls: botBreakRack,
+      telemetry: makeTelemetry({
+        firstContactBallId: 1,
+        pocketedBallIds: [1],
+        pocketedBallPockets: { 1: 2 },
+        cushionHitsTotal: 4,
+      }),
+      calledBall: null,
+      calledPocket: null,
+    });
+    assert.equal(botBreakRes.foul, false);
+    assert.equal(botBreakRes.nextPlayer, 1, 'Bot keeps turn after legal break pot');
+    assert.equal(breakTimeoutAdapter.state.isBreak, false);
+
+    // 3 consecutive timeout fouls by bot (player 1) -> bot loses identically to human
+    const f1 = breakTimeoutAdapter.recordTimeoutFoul(1);
+    assert.equal(f1.threeFoulLoss, false);
+    assert.equal(f1.isBreak, false);
+    assert.equal(f1.kitchenOnly, false);
+    const f2 = breakTimeoutAdapter.recordTimeoutFoul(1);
+    assert.equal(f2.threeFoulLoss, false);
+    const f3 = breakTimeoutAdapter.recordTimeoutFoul(1);
+    assert.equal(f3.threeFoulLoss, true, 'Bot must lose on 3 consecutive fouls just like human');
+    assert.equal(f3.nextPlayer, 0);
+    assert.equal(breakTimeoutAdapter.state.winner, 0);
+  }
+
+  // 14d. Championship 9-Ball push-out pass-back syncs currentPlayer back to push-out maker
+  {
+    const nineAdapter = createRulesEngineAdapter('nineBall', 0);
+    const nineRack = getPoolMode('nineBall').createQuickPlayRack();
+    // Legal dry break by player 0 -> turn passes to player 1 with pushOutAvailable
+    nineAdapter.evaluateShot({
+      balls: nineRack,
+      telemetry: makeTelemetry({
+        firstContactBallId: 1,
+        pocketedBallIds: [],
+        cushionHitsTotal: 4,
+        events: [
+          { type: 'cushion_hit', ballA: 2, speed: 200, x: 500, y: 12 },
+          { type: 'cushion_hit', ballA: 3, speed: 200, x: 520, y: 488 },
+          { type: 'cushion_hit', ballA: 4, speed: 200, x: 988, y: 250 },
+          { type: 'cushion_hit', ballA: 5, speed: 200, x: 12, y: 250 },
+        ],
+      }),
+      calledBall: null,
+      calledPocket: null,
+    });
+    assert.equal(nineAdapter.state.currentPlayer, 1);
+
+    // Bot (player 1) plays a push-out -> awaitingPushOutDecision for player 0
+    const pushRes = nineAdapter.evaluateShot({
+      balls: nineRack,
+      telemetry: makeTelemetry({ firstContactBallId: null, railHitAfterContact: false }),
+      calledBall: null,
+      calledPocket: null,
+      isPushOutShot: true,
+    });
+    assert.equal(pushRes.foul, false);
+    assert.equal(pushRes.pushOutRespondPending, true);
+    assert.equal(nineAdapter.state.currentPlayer, 0);
+
+    // Human (player 0) passes back -> state.currentPlayer must return to player 1 (bot)
+    nineAdapter.resolvePushOutDecision(false);
+    assert.equal(nineAdapter.state.currentPlayer, 1);
+  }
 }
 
 runProgressionIntegrationTests().then(() => {

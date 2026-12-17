@@ -3,6 +3,7 @@ import React, {
   useCallback,
   useEffect,
   useImperativeHandle,
+  useLayoutEffect,
   useRef,
   useState,
 } from 'react';
@@ -176,15 +177,14 @@ function CoverflowCarouselInner<T>(
         const translateZ = -sideFactor * 95 - Math.max(0, absOffset - 1) * 32;
         const zIndex = Math.round(100 - absOffset * 12);
 
-        // Progressive brightness dimming creates physical crate depth without a black backdrop
-        const brightness = Math.max(0.42, 1 - Math.max(0, absOffset - 0.15) * 0.19);
-
-        let opacity = 1;
+        // Pure GPU-composited opacity depth (avoids expensive per-frame CSS filter rasterization on mobile WebViews)
+        let opacity = Math.max(0.56, 1 - Math.max(0, absOffset - 0.15) * 0.16);
         if (absOffset > fadeStart) {
-          opacity = Math.max(
+          const fadeFactor = Math.max(
             0,
             1 - (absOffset - fadeStart) / Math.max(0.05, fadeEnd - fadeStart)
           );
+          opacity *= fadeFactor;
         }
 
         el.style.transform = `translate3d(${translateX.toFixed(2)}px, 0px, ${translateZ.toFixed(
@@ -192,8 +192,6 @@ function CoverflowCarouselInner<T>(
         )}px) rotateY(${rotateY.toFixed(2)}deg) scale(${scale.toFixed(4)})`;
         el.style.zIndex = String(zIndex);
         el.style.opacity = opacity.toFixed(3);
-        el.style.filter =
-          brightness < 0.998 ? `brightness(${brightness.toFixed(3)})` : '';
         el.style.pointerEvents =
           opacity > 0.12 && absOffset <= fadeStart + 0.15 ? 'auto' : 'none';
       }
@@ -371,10 +369,10 @@ function CoverflowCarouselInner<T>(
     };
   }, [applyCardTransforms]);
 
-  // Re-apply transforms once card slots mount/resize
-  useEffect(() => {
+  // Re-apply transforms synchronously before paint whenever windowed slots mount/resize
+  useLayoutEffect(() => {
     applyCardTransforms(currentPosRef.current);
-  }, [applyCardTransforms, cardBox.width, cardBox.height, items.length]);
+  }, [applyCardTransforms, activeIndex, cardBox.width, cardBox.height, items.length]);
 
   // Optional auto-play support
   useEffect(() => {
@@ -547,12 +545,19 @@ function CoverflowCarouselInner<T>(
       onClickCapture={handleClickCapture}
       style={{
         perspective: '1100px',
-        transformStyle: 'preserve-3d',
         touchAction: 'none',
       }}
       className={`relative w-full h-full flex items-center justify-center overflow-hidden select-none ${className}`}
     >
       {items.map((item, idx) => {
+        // Windowed mounting: only mount the active card + 3 flanking cards per side
+        // (at most 7 DOM/canvas cards instead of 20+ for instant mobile load & smooth 60fps).
+        const windowDist = Math.abs(getShortestOffset(idx, activeIndex, total, shouldLoop));
+        if (total > 7 && windowDist > 3.1) {
+          cardSlotRefs.current[idx] = null;
+          return null;
+        }
+
         const isSelected = idx === activeIndex;
         const centerCard = () => scrollToIndex(idx);
 
@@ -579,9 +584,9 @@ function CoverflowCarouselInner<T>(
             style={{
               width: `${cardBox.width}px`,
               height: `${cardBox.height}px`,
-              transformStyle: 'preserve-3d',
               backfaceVisibility: 'hidden',
-              willChange: 'transform, opacity, filter',
+              willChange: 'transform, opacity',
+              contain: 'layout style',
             }}
             className="absolute"
           >

@@ -75,7 +75,8 @@ export interface WorldUnlockStatus {
 export interface PlayerSettings {
   muted: boolean;
   hapticsEnabled: boolean;
-  fineAimSensitivity: number; // 0.4 .. 1.6
+  fineAimSensitivity: number; // 0.3 .. 2.0
+  aimSpeed: 'slow' | 'normal' | 'fast';
   guideDifficulty: 'standard' | 'pro';
   renderQuality: 'low' | 'medium' | 'high';
   leftHanded: boolean;
@@ -305,6 +306,7 @@ function getDefaultNonWalletData(): NonWalletPersistedData {
       muted: false,
       hapticsEnabled: true,
       fineAimSensitivity: 1.0,
+      aimSpeed: 'normal',
       guideDifficulty: 'standard',
       renderQuality: 'high',
       leftHanded: false,
@@ -570,6 +572,17 @@ function loadFromStorage(): NonWalletPersistedData {
       settings: {
         ...defaults.settings,
         ...(parsed.settings ?? {}),
+        fineAimSensitivity:
+          typeof parsed.settings?.fineAimSensitivity === 'number' &&
+          Number.isFinite(parsed.settings.fineAimSensitivity)
+            ? Math.max(0.3, Math.min(2.0, parsed.settings.fineAimSensitivity))
+            : defaults.settings.fineAimSensitivity,
+        aimSpeed:
+          parsed.settings?.aimSpeed === 'slow' ||
+          parsed.settings?.aimSpeed === 'normal' ||
+          parsed.settings?.aimSpeed === 'fast'
+            ? parsed.settings.aimSpeed
+            : defaults.settings.aimSpeed,
         renderQuality:
           parsed.settings?.renderQuality === 'low' ||
           parsed.settings?.renderQuality === 'medium' ||

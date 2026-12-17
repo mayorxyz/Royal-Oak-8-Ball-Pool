@@ -914,6 +914,37 @@ export function solveBotCuePlacement(
   return findNearestValidCueSpot(HEAD_STRING_X - 45, CENTER_Y, balls, kitchenOnly);
 }
 
+/**
+ * Selects a legal break cue-ball position strictly behind HEAD_STRING_X.
+ */
+export function solveBotBreakPlacement(
+  balls: Ball[],
+  gameType: PoolVariant
+): { x: number; y: number } {
+  const candidates =
+    gameType === 'nineBall'
+      ? [
+          { x: HEAD_STRING_X - 24, y: CENTER_Y - 56 },
+          { x: HEAD_STRING_X - 24, y: CENTER_Y + 56 },
+          { x: HEAD_STRING_X - 30, y: CENTER_Y },
+        ]
+      : [
+          { x: HEAD_STRING_X - 28, y: CENTER_Y },
+          { x: HEAD_STRING_X - 24, y: CENTER_Y - 22 },
+          { x: HEAD_STRING_X - 24, y: CENTER_Y + 22 },
+        ];
+  const preferred = candidates[Math.floor(Math.random() * candidates.length)] ?? candidates[0];
+  if (isValidCuePlacement(preferred.x, preferred.y, balls, true)) {
+    return preferred;
+  }
+  for (const spot of candidates) {
+    if (isValidCuePlacement(spot.x, spot.y, balls, true)) {
+      return spot;
+    }
+  }
+  return findNearestValidCueSpot(HEAD_STRING_X - 30, CENTER_Y, balls, true);
+}
+
 // ============================================================================
 // 7. UNIFIED BOT SHOT & CHOREOGRAPHY PLANNER
 // ============================================================================
@@ -1072,18 +1103,30 @@ export function planBotTurn(
 
   let cuePlacement: BotTurnPlan['cuePlacement'];
   let cue = workingBalls.find((b) => b.id === 0);
+  const effectiveKitchenOnly = Boolean(options?.kitchenOnly || ctx.isBreak);
 
-  if (cue && (options?.hasBallInHand || cue.pocketed)) {
-    const from = {
-      x: cue.pocketed ? HEAD_STRING_X - 45 : cue.x,
-      y: cue.pocketed ? CENTER_Y : cue.y,
-    };
-    const to = solveBotCuePlacement(
-      workingBalls,
-      ctx.gameType,
-      ctx.botGroup,
-      Boolean(options?.kitchenOnly)
-    );
+  if (
+    cue &&
+    (options?.hasBallInHand ||
+      cue.pocketed ||
+      (effectiveKitchenOnly && !isValidCuePlacement(cue.x, cue.y, workingBalls, true)))
+  ) {
+    const rawFromX = cue.pocketed ? HEAD_STRING_X - 30 : cue.x;
+    const rawFromY = cue.pocketed ? CENTER_Y : cue.y;
+    const from = isValidCuePlacement(rawFromX, rawFromY, workingBalls, effectiveKitchenOnly)
+      ? { x: rawFromX, y: rawFromY }
+      : findNearestValidCueSpot(rawFromX, rawFromY, workingBalls, effectiveKitchenOnly);
+    const rawTo = ctx.isBreak
+      ? solveBotBreakPlacement(workingBalls, ctx.gameType)
+      : solveBotCuePlacement(
+          workingBalls,
+          ctx.gameType,
+          ctx.botGroup,
+          effectiveKitchenOnly
+        );
+    const to = isValidCuePlacement(rawTo.x, rawTo.y, workingBalls, effectiveKitchenOnly)
+      ? rawTo
+      : findNearestValidCueSpot(rawTo.x, rawTo.y, workingBalls, effectiveKitchenOnly);
     cuePlacement = { from, to };
     cue.pocketed = false;
     cue.sinking = false;
@@ -1295,18 +1338,30 @@ export async function planBotTurnAsync(
 
   let cuePlacement: BotTurnPlan['cuePlacement'];
   let cue = workingBalls.find((b) => b.id === 0);
+  const effectiveKitchenOnly = Boolean(options?.kitchenOnly || ctx.isBreak);
 
-  if (cue && (options?.hasBallInHand || cue.pocketed)) {
-    const from = {
-      x: cue.pocketed ? HEAD_STRING_X - 45 : cue.x,
-      y: cue.pocketed ? CENTER_Y : cue.y,
-    };
-    const to = solveBotCuePlacement(
-      workingBalls,
-      ctx.gameType,
-      ctx.botGroup,
-      Boolean(options?.kitchenOnly)
-    );
+  if (
+    cue &&
+    (options?.hasBallInHand ||
+      cue.pocketed ||
+      (effectiveKitchenOnly && !isValidCuePlacement(cue.x, cue.y, workingBalls, true)))
+  ) {
+    const rawFromX = cue.pocketed ? HEAD_STRING_X - 30 : cue.x;
+    const rawFromY = cue.pocketed ? CENTER_Y : cue.y;
+    const from = isValidCuePlacement(rawFromX, rawFromY, workingBalls, effectiveKitchenOnly)
+      ? { x: rawFromX, y: rawFromY }
+      : findNearestValidCueSpot(rawFromX, rawFromY, workingBalls, effectiveKitchenOnly);
+    const rawTo = ctx.isBreak
+      ? solveBotBreakPlacement(workingBalls, ctx.gameType)
+      : solveBotCuePlacement(
+          workingBalls,
+          ctx.gameType,
+          ctx.botGroup,
+          effectiveKitchenOnly
+        );
+    const to = isValidCuePlacement(rawTo.x, rawTo.y, workingBalls, effectiveKitchenOnly)
+      ? rawTo
+      : findNearestValidCueSpot(rawTo.x, rawTo.y, workingBalls, effectiveKitchenOnly);
     cuePlacement = { from, to };
     cue.pocketed = false;
     cue.sinking = false;

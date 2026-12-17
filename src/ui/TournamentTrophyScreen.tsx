@@ -32,7 +32,7 @@ export const TournamentTrophyScreen: React.FC = () => {
         }}
       />
 
-      <div className="relative z-10 max-w-2xl w-full rounded-[22px] bg-[#111111]/80 backdrop-blur-md border border-white/15 p-3 sm:p-5 shadow-card animate-card-enter grid grid-cols-2 gap-3 sm:gap-5 items-center overflow-hidden">
+      <div className="relative z-10 max-w-2xl w-full rounded-[22px] bg-[#111111]/92 border border-white/15 p-3 sm:p-5 shadow-card animate-card-enter grid grid-cols-2 gap-3 sm:gap-5 items-center overflow-hidden">
         {/* Left: Trophy Showcase */}
         <div className="flex flex-col items-center text-center gap-1.5 min-w-0">
           <div className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-white/12 text-[10px] sm:text-[11px] font-semibold uppercase tracking-wider text-white/90 max-w-full">

@@ -42,6 +42,7 @@ export {
 
 export {
   getFullTableSprite,
+  getCardTableSprite,
   getMiniTableSprite,
   prewarmTableSprite,
 } from './tableSprites';

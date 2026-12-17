@@ -4,9 +4,6 @@ import type { ChampionshipDef, ChampionshipProgressRecord } from '../../modes/ch
 import { formatNumber } from '../../utils/format';
 import { FullTableCardCanvas, getTableCardGeometry } from './FullTableCardCanvas';
 
-export const CHAMPIONSHIP_FONTS_URL =
-  'https://fonts.googleapis.com/css2?family=Abril+Fatface&family=Audiowide&family=Bangers&family=Bebas+Neue&family=Bungee&family=Chakra+Petch:wght@700&family=Cinzel:wght@700;900&family=Cormorant+Garamond:ital,wght@0,700;1,700&family=Fredoka:wght@600;700&family=Lobster&family=Monoton&family=Orbitron:wght@700;900&family=Oswald:wght@700&family=Pacifico&family=Permanent+Marker&family=Playfair+Display:ital,wght@0,700;1,700&family=Press+Start+2P&family=Righteous&family=Rye&family=Syne:wght@800&display=swap';
-
 type DecorKind =
   | 'stitched'
   | 'artDeco'
@@ -957,6 +954,7 @@ export const ChampionshipTableCard: React.FC<ChampionshipTableCardProps> = ({
         width={cardBox.width}
         height={cardBox.height}
         vertical={Boolean(cardBox.vertical)}
+        priority={isSelected}
       />
 
       {/* Championship Details Strictly Inside the Felt Bed (Rails & Pockets Uncovered) */}
@@ -1035,7 +1033,7 @@ export const ChampionshipTableCard: React.FC<ChampionshipTableCardProps> = ({
 
         {/* Lock Overlay Inside Felt Bed so Table Rails & Pockets Remain Visible */}
         {!unlocked && (
-          <div className="absolute inset-0 z-20 bg-black/68 backdrop-blur-[1.5px] flex flex-col items-center justify-center gap-1.5 px-4 text-center rounded-[8px]">
+          <div className="absolute inset-0 z-20 bg-black/76 flex flex-col items-center justify-center gap-1.5 px-4 text-center rounded-[8px]">
             <div
               className="w-10 h-10 rounded-full bg-black/55 border flex items-center justify-center"
               style={{ borderColor: `${theme.lockAccent}88` }}
