@@ -95,8 +95,8 @@ export const ChampionshipScreen: React.FC = () => {
 
       <div className="flex-1 min-w-0 min-h-0 flex flex-col gap-1.5 sm:gap-2 overflow-hidden">
         {/* Crisp Game HUD Header */}
-        <header className="flex items-center justify-between gap-2 px-1 pt-0.5 shrink-0 min-h-[44px]">
-          <div className="flex items-center gap-2 min-w-0">
+        <header className="flex items-center justify-between gap-1.5 px-1 pt-0.5 shrink-0 min-h-[36px]">
+          <div className="flex items-center gap-1.5 min-w-0">
             <button
               type="button"
               aria-label="Back to menu"
@@ -104,15 +104,15 @@ export const ChampionshipScreen: React.FC = () => {
                 soundEngine.playUiTap();
                 navigate('menu');
               }}
-              className="press-feedback w-11 h-11 min-w-[44px] min-h-[44px] rounded-full bg-white hover:bg-[#F7F7F9] border border-[#E2E2E7] text-[#111111] flex items-center justify-center cursor-pointer shadow-xs shrink-0 transition-colors"
+              className="press-feedback w-9 h-9 min-w-[36px] min-h-[36px] rounded-full bg-white hover:bg-[#F7F7F9] border border-[#E2E2E7] text-[#111111] flex items-center justify-center cursor-pointer shadow-xs shrink-0 transition-colors"
             >
-              <ChevronLeft className="w-5 h-5" strokeWidth={2.2} />
+              <ChevronLeft className="w-4 h-4" strokeWidth={2.2} />
             </button>
             <div className="min-w-0">
-              <h1 className="text-[clamp(14px,3.2dvw,19px)] font-black tracking-tight uppercase text-[#111111] leading-none truncate">
+              <h1 className="text-[clamp(13px,2.8dvw,17px)] font-black tracking-tight uppercase text-[#111111] leading-none truncate">
                 Championships
               </h1>
-              <p className="hidden md:block text-[12px] text-[#6E6E74] mt-0.5 leading-none truncate">
+              <p className="hidden md:block text-[10px] text-[#6E6E74] mt-0.5 leading-none truncate">
                 {activeChamp
                   ? `Tap ${activeChamp.name} table to start match`
                   : 'Select a championship table'}

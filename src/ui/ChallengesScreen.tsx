@@ -110,8 +110,8 @@ export const ChallengesScreen: React.FC = () => {
 
       <div className="flex-1 min-w-0 min-h-0 flex flex-col gap-1.5 overflow-hidden">
         {/* Top HUD Bar */}
-        <header className="flex items-center justify-between gap-2 shrink-0 min-h-[44px]">
-          <div className="flex items-center gap-2 min-w-0">
+        <header className="flex items-center justify-between gap-1.5 shrink-0 min-h-[36px]">
+          <div className="flex items-center gap-1.5 min-w-0">
             <button
               type="button"
               aria-label="Back to menu"
@@ -119,36 +119,36 @@ export const ChallengesScreen: React.FC = () => {
                 soundEngine.playUiTap();
                 navigate('menu');
               }}
-              className="press-feedback w-11 h-11 min-w-[44px] min-h-[44px] rounded-full bg-white hover:bg-[#F7F7F9] border border-[#E2E2E7] text-[#111111] flex items-center justify-center cursor-pointer shrink-0 transition-colors"
+              className="press-feedback w-9 h-9 min-w-[36px] min-h-[36px] rounded-full bg-white hover:bg-[#F7F7F9] border border-[#E2E2E7] text-[#111111] flex items-center justify-center cursor-pointer shrink-0 transition-colors"
             >
-              <ChevronLeft className="w-5 h-5" strokeWidth={2.2} />
+              <ChevronLeft className="w-4 h-4" strokeWidth={2.2} />
             </button>
             <div className="min-w-0">
-              <h1 className="text-[clamp(14px,2.1dvw,19px)] font-black tracking-tight uppercase text-[#111111] leading-none truncate">
+              <h1 className="text-[clamp(13px,1.9dvw,17px)] font-black tracking-tight uppercase text-[#111111] leading-none truncate">
                 Infinite Challenges
               </h1>
-              <p className="hidden md:block text-[11px] text-[#6E6E74] mt-0.5 leading-none truncate">
+              <p className="hidden md:block text-[10px] text-[#6E6E74] mt-0.5 leading-none truncate">
                 Choose from 4 procedural challenges per tier · Endless difficulty scaling
               </p>
             </div>
           </div>
 
-          <div className="flex items-center gap-1.5 shrink-0">
+          <div className="flex items-center gap-1 shrink-0">
             <Chip
               variant="neutral"
-              className="py-1.5 px-2.5 rounded-full bg-white border border-[#E2E2E7] text-[#111111]"
+              className="py-1 px-2 rounded-full bg-white border border-[#E2E2E7] text-[#111111]"
             >
-              <Flame className="w-3.5 h-3.5 text-[#F05A1A]" strokeWidth={2} />
-              <span className="font-num font-bold text-[12px]">
+              <Flame className="w-3 h-3 text-[#F05A1A]" strokeWidth={2} />
+              <span className="font-num font-bold text-[11px]">
                 {formatNumber(prog.challengeProgress.completedCount)}
               </span>
             </Chip>
             <Chip
               variant="neutral"
-              className="py-1.5 px-2.5 rounded-full bg-white border border-[#E2E2E7] text-[#111111]"
+              className="py-1 px-2 rounded-full bg-white border border-[#E2E2E7] text-[#111111]"
             >
-              <CurrencyIcon className="w-3.5 h-3.5" strokeWidth={2.4} />
-              <span className="font-num font-bold text-[12px]">{formatNumber(prog.coins)}</span>
+              <CurrencyIcon className="w-3 h-3" strokeWidth={2.4} />
+              <span className="font-num font-bold text-[11px]">{formatNumber(prog.coins)}</span>
             </Chip>
           </div>
         </header>
@@ -160,17 +160,17 @@ export const ChallengesScreen: React.FC = () => {
             <div className="flex-1 min-h-0 rounded-[18px] bg-white border border-[#E2E2E7] p-2 flex flex-col justify-between gap-1.5 overflow-hidden">
               {/* Level Switcher Strip */}
               <div className="flex items-center justify-between gap-1.5 shrink-0">
-                <div className="inline-flex items-center gap-1 rounded-full bg-[#F3F3F6] border border-[#E4E4EA] p-0.5">
+                <div className="inline-flex items-center gap-0.5 rounded-full bg-[#F3F3F6] border border-[#E4E4EA] p-0.5">
                   <button
                     type="button"
                     aria-label="Previous challenge tier"
                     disabled={selectedLevel <= 1}
                     onClick={() => stepLevel(-1)}
-                    className="press-feedback w-11 h-11 min-w-[44px] min-h-[44px] rounded-full bg-white border border-[#E4E4EA] text-[#111111] flex items-center justify-center cursor-pointer disabled:opacity-30 disabled:cursor-default"
+                    className="press-feedback w-8 h-8 rounded-full bg-white border border-[#E4E4EA] text-[#111111] flex items-center justify-center cursor-pointer disabled:opacity-30 disabled:cursor-default"
                   >
-                    <ChevronLeft className="w-4 h-4" strokeWidth={2.4} />
+                    <ChevronLeft className="w-3.5 h-3.5" strokeWidth={2.4} />
                   </button>
-                  <span className="px-1.5 text-[11px] sm:text-[12px] font-num font-extrabold text-[#111111] whitespace-nowrap">
+                  <span className="px-1 text-[10px] sm:text-[11px] font-num font-extrabold text-[#111111] whitespace-nowrap">
                     TIER {formatNumber(selectedLevel)}
                     <span className="text-[#78787E] font-semibold">/{formatNumber(currentLevel)}</span>
                   </span>
@@ -179,9 +179,9 @@ export const ChallengesScreen: React.FC = () => {
                     aria-label="Next challenge tier"
                     disabled={selectedLevel >= currentLevel}
                     onClick={() => stepLevel(1)}
-                    className="press-feedback w-11 h-11 min-w-[44px] min-h-[44px] rounded-full bg-white border border-[#E4E4EA] text-[#111111] flex items-center justify-center cursor-pointer disabled:opacity-30 disabled:cursor-default"
+                    className="press-feedback w-8 h-8 rounded-full bg-white border border-[#E4E4EA] text-[#111111] flex items-center justify-center cursor-pointer disabled:opacity-30 disabled:cursor-default"
                   >
-                    <ChevronRight className="w-4 h-4" strokeWidth={2.4} />
+                    <ChevronRight className="w-3.5 h-3.5" strokeWidth={2.4} />
                   </button>
                 </div>
 

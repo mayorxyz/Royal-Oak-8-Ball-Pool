@@ -424,17 +424,17 @@ export const MainMenu: React.FC = () => {
 
       <div className="flex-1 min-w-0 min-h-0 flex flex-col gap-1.5 sm:gap-2 overflow-hidden">
         <section className="flex-1 min-h-0 flex flex-col justify-between gap-1 sm:gap-1.5 overflow-hidden">
-          <div className="flex items-center justify-between gap-1.5 shrink-0 min-h-[44px]">
+          <div className="flex items-center justify-between gap-1.5 shrink-0 min-h-[36px]">
             <div className="min-w-0">
-              <h1 className="text-[clamp(14px,2.8dvw,19px)] font-semibold text-[#111111] leading-none truncate">
+              <h1 className="text-[clamp(13px,1.9dvw,17px)] font-semibold text-[#111111] leading-none truncate">
                 Royal Oak Pool
               </h1>
-              <p className="text-[11px] text-[#8A8A8E] mt-1 leading-none truncate hidden lg:block">
+              <p className="text-[10px] text-[#8A8A8E] mt-0.5 leading-none truncate hidden lg:block">
                 Swipe left &amp; right to choose a mode
               </p>
             </div>
 
-            <div className="flex items-center gap-1 sm:gap-1.5 shrink-0">
+            <div className="flex items-center gap-1 shrink-0">
               {utilityTiles.map((tile) => {
                 const Icon = tile.icon;
                 return (
@@ -447,33 +447,33 @@ export const MainMenu: React.FC = () => {
                       soundEngine.playUiTap();
                       tile.onClick();
                     }}
-                    className={`press-feedback relative min-w-[44px] min-h-[44px] w-11 h-11 min-[840px]:w-auto min-[840px]:px-2.5 gap-1.5 rounded-xl flex items-center justify-center cursor-pointer border transition-transform active:translate-y-[1px] shrink-0 ${
+                    className={`press-feedback relative min-w-[34px] min-h-[34px] w-9 h-9 min-[840px]:w-auto min-[840px]:px-2 gap-1 rounded-xl flex items-center justify-center cursor-pointer border transition-transform active:translate-y-[1px] shrink-0 ${
                       tile.highlight
                         ? 'bg-gradient-to-b from-[#FFF6F1] to-[#FFE8DC] border-[#F05A1A]/45 shadow-[0_3px_8px_-2px_rgba(240,90,26,0.24),0_2px_0_rgba(240,90,26,0.25),inset_0_1px_0_#fff]'
                         : 'bg-gradient-to-b from-white to-[#F7F7F9] border-[#E4E4E8] shadow-[0_3px_8px_-2px_rgba(17,17,17,0.08),0_2px_0_#DCDCE0,inset_0_1px_0_#fff]'
                     }`}
                   >
                     <Icon
-                      className={`w-4 h-4 ${
+                      className={`w-3.5 h-3.5 ${
                         tile.highlight ? 'text-[#F05A1A]' : 'text-[#111111]'
                       }`}
                       strokeWidth={1.85}
                     />
-                    <span className="hidden min-[840px]:inline text-[11px] font-semibold text-[#111111] whitespace-nowrap">
+                    <span className="hidden min-[840px]:inline text-[10px] font-semibold text-[#111111] whitespace-nowrap">
                       {tile.label}
                     </span>
                     {tile.highlight && (
-                      <span className="absolute top-1.5 right-1.5 w-1.5 h-1.5 rounded-full bg-[#F05A1A]" />
+                      <span className="absolute top-1 right-1 w-1.5 h-1.5 rounded-full bg-[#F05A1A]" />
                     )}
                   </button>
                 );
               })}
               <Chip
                 variant="neutral"
-                className="font-num min-h-[36px] py-1.5 px-2.5 shadow-[0_2px_6px_rgba(0,0,0,0.06),inset_0_1px_0_rgba(255,255,255,0.8)]"
+                className="font-num min-h-[32px] py-1 px-2 shadow-[0_2px_6px_rgba(0,0,0,0.06),inset_0_1px_0_rgba(255,255,255,0.8)]"
               >
-                <CurrencyIcon className="w-3.5 h-3.5" strokeWidth={2.4} />
-                <span>{formatNumber(prog.coins)}</span>
+                <CurrencyIcon className="w-3 h-3" strokeWidth={2.4} />
+                <span className="text-[11px]">{formatNumber(prog.coins)}</span>
               </Chip>
             </div>
           </div>

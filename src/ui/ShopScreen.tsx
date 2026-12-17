@@ -210,8 +210,8 @@ export const ShopScreen: React.FC = () => {
 
       <div className="flex-1 min-w-0 min-h-0 flex flex-col gap-1.5 overflow-hidden">
         {/* Top Header */}
-        <header className="flex items-center justify-between gap-2 shrink-0 min-h-[44px]">
-          <div className="flex items-center gap-2 min-w-0">
+        <header className="flex items-center justify-between gap-1.5 shrink-0 min-h-[36px]">
+          <div className="flex items-center gap-1.5 min-w-0">
             <button
               type="button"
               aria-label="Back to menu"
@@ -219,38 +219,38 @@ export const ShopScreen: React.FC = () => {
                 soundEngine.playUiTap();
                 navigate('menu');
               }}
-              className="press-feedback w-11 h-11 min-w-[44px] min-h-[44px] rounded-full bg-white hover:bg-[#F7F7F9] border border-[#E2E2E7] text-[#111111] flex items-center justify-center cursor-pointer shrink-0 transition-colors"
+              className="press-feedback w-9 h-9 min-w-[36px] min-h-[36px] rounded-full bg-white hover:bg-[#F7F7F9] border border-[#E2E2E7] text-[#111111] flex items-center justify-center cursor-pointer shrink-0 transition-colors"
             >
-              <ChevronLeft className="w-5 h-5" strokeWidth={2.2} />
+              <ChevronLeft className="w-4 h-4" strokeWidth={2.2} />
             </button>
             <div className="min-w-0">
-              <h1 className="text-[clamp(14px,2.1dvw,19px)] font-black tracking-tight uppercase text-[#111111] leading-none truncate">
+              <h1 className="text-[clamp(13px,1.9dvw,17px)] font-black tracking-tight uppercase text-[#111111] leading-none truncate">
                 Pro Shop
               </h1>
-              <p className="hidden lg:block text-[11px] text-[#6E6E74] mt-0.5 leading-none truncate">
+              <p className="hidden lg:block text-[10px] text-[#6E6E74] mt-0.5 leading-none truncate">
                 Tournament cues, slate tables &amp; phenolic ball sets
               </p>
             </div>
           </div>
 
-          <div className="flex items-center gap-1.5 shrink-0">
+          <div className="flex items-center gap-1 shrink-0">
             <button
               type="button"
               onClick={() => {
                 soundEngine.playUiTap();
                 navigate('inventory');
               }}
-              className="press-feedback min-h-[44px] min-w-[44px] px-3 rounded-full bg-white hover:bg-[#F7F7F9] border border-[#E2E2E7] text-[12px] font-bold text-[#111111] inline-flex items-center justify-center gap-1.5 cursor-pointer transition-colors"
+              className="press-feedback min-h-[34px] min-w-[34px] px-2.5 rounded-full bg-white hover:bg-[#F7F7F9] border border-[#E2E2E7] text-[11px] font-bold text-[#111111] inline-flex items-center justify-center gap-1 cursor-pointer transition-colors"
             >
-              <Backpack className="w-4 h-4 text-[#F05A1A]" strokeWidth={2} />
+              <Backpack className="w-3.5 h-3.5 text-[#F05A1A]" strokeWidth={2} />
               <span>Bag</span>
             </button>
             <Chip
               variant="neutral"
-              className="min-h-[36px] py-1.5 px-2.5 rounded-full bg-white border border-[#E2E2E7] text-[#111111]"
+              className="min-h-[32px] py-1 px-2 rounded-full bg-white border border-[#E2E2E7] text-[#111111]"
             >
-              <CurrencyIcon className="w-3.5 h-3.5" strokeWidth={2.4} />
-              <span className="font-num font-bold text-[12px]">{formatNumber(prog.coins)}</span>
+              <CurrencyIcon className="w-3 h-3" strokeWidth={2.4} />
+              <span className="font-num font-bold text-[11px]">{formatNumber(prog.coins)}</span>
             </Chip>
           </div>
         </header>
@@ -452,7 +452,7 @@ export const ShopScreen: React.FC = () => {
           </div>
 
           {/* Right Preview & Spec Column */}
-          <div className="flex-[0.85] min-w-[200px] max-w-[360px] min-h-0 flex flex-col gap-1.5 overflow-hidden">
+          <div className="flex-[0.75] min-w-[180px] max-w-[300px] min-h-0 flex flex-col gap-1 overflow-hidden">
             {/* Live Preview Canvas */}
             <div className="relative flex-1 min-h-[56px] w-full flex items-center justify-center overflow-hidden pointer-events-none select-none">
               <div className="w-full h-full flex items-center justify-center drop-shadow-[0_10px_16px_rgba(17,17,17,0.18)]">
@@ -467,11 +467,11 @@ export const ShopScreen: React.FC = () => {
             </div>
 
             {/* Bottom Spec Card & Buy/Equip Action (Zero Scroll) */}
-            <div className="shrink-0 rounded-[16px] bg-white border border-[#E2E2E7] p-2.5 h-xs:p-2 flex flex-col gap-1.5 overflow-hidden">
+            <div className="shrink-0 rounded-[14px] bg-white border border-[#E2E2E7] p-2 h-xs:p-1.5 flex flex-col gap-1 overflow-hidden">
               <div className="min-w-0">
                 <div className="flex items-center justify-between gap-1.5">
                   <RarityChip rarity={detail.item.rarity} />
-                  <span className="text-[11px] font-num font-extrabold text-[#111111] inline-flex items-center gap-0.5 shrink-0">
+                  <span className="text-[10px] sm:text-[11px] font-num font-extrabold text-[#111111] inline-flex items-center gap-0.5 shrink-0">
                     {detail.price === 0 ? (
                       'Free'
                     ) : (
@@ -482,21 +482,21 @@ export const ShopScreen: React.FC = () => {
                     )}
                   </span>
                 </div>
-                <h2 className="mt-1 text-[13px] sm:text-[15px] font-extrabold text-[#111111] truncate leading-tight">
+                <h2 className="mt-0.5 text-[12px] sm:text-[13px] font-extrabold text-[#111111] truncate leading-tight">
                   {detail.item.name}
                 </h2>
-                <p className="text-[11px] text-[#6E6E74] truncate leading-snug h-short:hidden">
+                <p className="text-[10px] text-[#6E6E74] truncate leading-snug h-short:hidden">
                   {detail.item.description}
                 </p>
               </div>
 
               <div className="min-w-0">
                 {detail.category === 'cues' && (
-                  <CueComparisonBars cue={detail.item} equippedCue={equippedCue} />
+                  <CueComparisonBars cue={detail.item} equippedCue={equippedCue} compact />
                 )}
 
                 {detail.category === 'tables' && (
-                  <div className="rounded-[10px] bg-[#F5F5F7] border border-[#E6E6EB] px-2.5 py-1.5 flex items-center justify-between gap-2 text-[11px]">
+                  <div className="rounded-[10px] bg-[#F5F5F7] border border-[#E6E6EB] px-2 py-1 flex items-center justify-between gap-2 text-[10px]">
                     <span className="truncate">
                       <span className="text-[#6E6E74]">Pockets: </span>
                       <span className="font-bold text-[#111111] capitalize">{detail.item.pocketType}</span>
@@ -508,7 +508,7 @@ export const ShopScreen: React.FC = () => {
                 )}
 
                 {detail.category === 'balls' && (
-                  <div className="rounded-[10px] bg-[#F5F5F7] border border-[#E6E6EB] px-2.5 py-1.5 flex items-center justify-between gap-2 text-[11px]">
+                  <div className="rounded-[10px] bg-[#F5F5F7] border border-[#E6E6EB] px-2 py-1 flex items-center justify-between gap-2 text-[10px]">
                     <span className="truncate">
                       <span className="text-[#6E6E74]">Finish: </span>
                       <span className="font-bold text-[#111111] capitalize">{detail.item.finish}</span>
@@ -538,7 +538,7 @@ export const ShopScreen: React.FC = () => {
                     } as ShopSkinItem);
                   }
                 }}
-                className={`press-feedback w-full min-h-[44px] shrink-0 rounded-[12px] px-3 text-[12px] sm:text-[13px] font-extrabold uppercase tracking-wide flex items-center justify-center gap-1.5 transition-all select-none ${
+                className={`press-feedback w-full min-h-[38px] shrink-0 rounded-[10px] px-2.5 text-[11px] sm:text-[12px] font-extrabold uppercase tracking-wide flex items-center justify-center gap-1.5 transition-all select-none ${
                   detail.equipped
                     ? 'cursor-default bg-[#ECECEF] text-[#78787E] border border-[#E0E0E6]'
                     : detail.owned

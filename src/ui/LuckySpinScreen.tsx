@@ -196,8 +196,8 @@ export const LuckySpinScreen: React.FC = () => {
 
       <div className="flex-1 min-w-0 min-h-0 flex flex-col gap-1.5 sm:gap-2 overflow-hidden">
         {/* Header Bar */}
-        <header className="flex items-center justify-between gap-2 px-0.5 shrink-0">
-          <div className="flex items-center gap-2 min-w-0">
+        <header className="flex items-center justify-between gap-1.5 px-0.5 shrink-0 min-h-[36px]">
+          <div className="flex items-center gap-1.5 min-w-0">
             <button
               type="button"
               aria-label="Back to menu"
@@ -205,13 +205,13 @@ export const LuckySpinScreen: React.FC = () => {
                 soundEngine.playUiTap();
                 navigate('menu');
               }}
-              className="press-feedback w-11 h-11 rounded-full bg-white border border-[#E2E2E7] text-[#111111] flex items-center justify-center cursor-pointer shrink-0"
+              className="press-feedback w-9 h-9 rounded-full bg-white border border-[#E2E2E7] text-[#111111] flex items-center justify-center cursor-pointer shrink-0"
             >
-              <ChevronLeft className="w-5 h-5" strokeWidth={2.2} />
+              <ChevronLeft className="w-4 h-4" strokeWidth={2.2} />
             </button>
             <div className="min-w-0">
               <div className="flex items-center gap-1.5 min-w-0">
-                <h1 className="text-[clamp(15px,2.1dvw,20px)] font-bold text-[#111111] tracking-tight leading-none truncate">
+                <h1 className="text-[clamp(14px,1.9dvw,18px)] font-bold text-[#111111] tracking-tight leading-none truncate">
                   {wheel.themeTitle}
                 </h1>
                 {topCashJackpot > 0 && (
@@ -230,20 +230,20 @@ export const LuckySpinScreen: React.FC = () => {
           <div className="flex items-center gap-1.5 shrink-0">
             <Chip
               variant="neutral"
-              className="py-1.5 px-2.5 rounded-full bg-white border border-[#E2E2E7]"
+              className="py-1 px-2 rounded-full bg-white border border-[#E2E2E7]"
             >
-              <Disc className="w-3.5 h-3.5 text-[#F05A1A]" strokeWidth={1.85} />
-              <span className="font-num font-semibold text-[12px]">
+              <Disc className="w-3 h-3 text-[#F05A1A]" strokeWidth={1.85} />
+              <span className="font-num font-semibold text-[11px]">
                 {formatNumber(prog.inventory.spinTokens)}
                 <span className="hidden sm:inline"> tokens</span>
               </span>
             </Chip>
             <Chip
               variant="neutral"
-              className="py-1.5 px-2.5 rounded-full bg-white border border-[#E2E2E7]"
+              className="py-1 px-2 rounded-full bg-white border border-[#E2E2E7]"
             >
-              <CurrencyIcon className="w-3.5 h-3.5" strokeWidth={2.4} />
-              <span className="font-num font-semibold text-[12px]">{formatNumber(prog.coins)}</span>
+              <CurrencyIcon className="w-3 h-3" strokeWidth={2.4} />
+              <span className="font-num font-semibold text-[11px]">{formatNumber(prog.coins)}</span>
             </Chip>
           </div>
         </header>

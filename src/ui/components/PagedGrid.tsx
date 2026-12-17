@@ -227,19 +227,19 @@ export function PagedGrid<T>({
           </div>
 
           {totalPages > 1 && (
-            <div className="flex items-center gap-1.5 shrink-0">
+            <div className="flex items-center gap-1 shrink-0">
               <button
                 type="button"
                 onClick={goPrev}
                 disabled={page === 0}
                 aria-label="Previous page"
-                className={`press-feedback w-11 h-11 min-w-[44px] min-h-[44px] rounded-full flex items-center justify-center cursor-pointer disabled:cursor-not-allowed ${btnClasses}`}
+                className={`press-feedback w-8 h-8 rounded-full flex items-center justify-center cursor-pointer disabled:cursor-not-allowed ${btnClasses}`}
               >
-                <ChevronLeft className="w-5 h-5" strokeWidth={2} />
+                <ChevronLeft className="w-4 h-4" strokeWidth={2} />
               </button>
 
               <span
-                className={`min-w-[54px] h-8 px-2.5 rounded-full inline-flex items-center justify-center text-[12px] font-semibold font-num ${pillClasses}`}
+                className={`min-w-[44px] h-7 px-2 rounded-full inline-flex items-center justify-center text-[11px] font-semibold font-num ${pillClasses}`}
               >
                 {page + 1} / {totalPages}
               </span>
@@ -249,9 +249,9 @@ export function PagedGrid<T>({
                 onClick={goNext}
                 disabled={page >= totalPages - 1}
                 aria-label="Next page"
-                className={`press-feedback w-11 h-11 min-w-[44px] min-h-[44px] rounded-full flex items-center justify-center cursor-pointer disabled:cursor-not-allowed ${btnClasses}`}
+                className={`press-feedback w-8 h-8 rounded-full flex items-center justify-center cursor-pointer disabled:cursor-not-allowed ${btnClasses}`}
               >
-                <ChevronRight className="w-5 h-5" strokeWidth={2} />
+                <ChevronRight className="w-4 h-4" strokeWidth={2} />
               </button>
             </div>
           )}

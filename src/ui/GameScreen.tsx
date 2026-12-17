@@ -2342,7 +2342,7 @@ export const GameScreen: React.FC = () => {
   );
 
   const fineAimColumn = (
-    <div className="z-10 h-full w-11 flex flex-col items-center justify-center py-0.5 shrink-0">
+    <div className="z-10 h-full w-9 flex flex-col items-center justify-center py-0.5 shrink-0">
       <FineAimControl
         orientation="vertical"
         disabled={controlsDisabled}
@@ -2794,100 +2794,130 @@ export const GameScreen: React.FC = () => {
         {leftHanded ? powerColumn : fineAimColumn}
       </div>
 
-      {/* Unified Match Pause Modal (Compact 2-Column Grid for 568x320) */}
-      <Modal
-        open={paused && !orientationBlocked}
-        onClose={() => {
-          soundEngine.playUiTap();
-          setPaused(false);
-        }}
-        title="Match paused"
-        subtitle={pauseSubtitle}
-        headerBadge={<Chip variant="neutral">{game.shotsTaken} shots</Chip>}
-        zLayer="interrupt"
-        maxWidthClass="max-w-md"
-      >
-        <div className="grid grid-cols-2 gap-2">
-          <Button
-            variant="primary"
-            fullWidth
-            className="min-h-[44px]"
-            onClick={() => {
-              soundEngine.playUiTap();
-              setPaused(false);
-            }}
-          >
-            Resume match
-          </Button>
-          {game.playKind !== 'tournament' && (
-            <Button
-              variant="secondary"
-              fullWidth
-              className="min-h-[44px]"
-              disabled={
-                game.playKind === 'vs_bot' &&
-                (!isTierUnlocked(prog.coins, game.botDifficulty) ||
-                  prog.coins < entryFee(game.botDifficulty))
-              }
+     {/* Match Pause Modal: hero resume + action tiles */}
+{(() => {
+  const isTournament = game.playKind === 'tournament';
+  const isBot = game.playKind === 'vs_bot';
+  const fee = isBot ? entryFee(game.botDifficulty) : 0;
+  const restartDisabled =
+    isBot &&
+    (!isTierUnlocked(prog.coins, game.botDifficulty) || prog.coins < fee);
+
+  const quitLabels: Record<string, string> = {
+    tour: 'tours',
+    championship: 'championships',
+    challenge: 'challenges',
+    event: 'events',
+  };
+
+  const resume = () => {
+    soundEngine.playUiTap();
+    setPaused(false);
+  };
+
+  const quit = () => {
+    soundEngine.playUiTap();
+    if (isTournament) {
+      prog.forfeitActiveTournamentMatch();
+      game.navigate('tournaments');
+    } else if (game.playKind === 'tour') {
+      game.openTour(game.tourId);
+    } else if (game.playKind === 'championship') {
+      game.navigate('championships');
+    } else if (game.playKind === 'challenge') {
+      game.navigate('challenges');
+    } else if (game.playKind === 'event') {
+      game.navigate('events');
+    } else {
+      game.navigate('menu');
+    }
+  };
+
+  const tile =
+    'flex min-h-[64px] flex-col items-center justify-center gap-1 rounded-2xl px-2 ' +
+    'text-xs font-semibold transition active:scale-95 ' +
+    'disabled:opacity-40 disabled:active:scale-100';
+  const neutral = `${tile} bg-neutral-100 text-neutral-900`;
+
+  const icon = (d: string) => (
+    <svg viewBox="0 0 24 24" className="h-5 w-5" fill="none" stroke="currentColor"
+      strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+      <path d={d} />
+    </svg>
+  );
+
+  return (
+    <Modal
+      open={paused && !orientationBlocked}
+      onClose={resume}
+      hideHeader
+      zLayer="interrupt"
+      maxWidthClass="max-w-md"
+    >
+      <div className="flex flex-col gap-2">
+        <button
+          type="button"
+          onClick={resume}
+          className="flex min-h-[56px] w-full items-center justify-between rounded-2xl bg-neutral-950 px-4 text-white transition active:scale-[0.98]"
+        >
+          <span className="text-base font-bold">Resume match</span>
+          <span className="flex h-9 w-9 items-center justify-center rounded-full bg-orange-500">
+            <svg viewBox="0 0 24 24" className="h-4 w-4" fill="currentColor" aria-hidden="true">
+              <path d="M7 4l13 8-13 8z" />
+            </svg>
+          </span>
+        </button>
+
+        <div className={`grid gap-2 ${isTournament ? 'grid-cols-2' : 'grid-cols-3'}`}>
+          {!isTournament && (
+            <button
+              type="button"
+              className={neutral}
+              disabled={restartDisabled}
               onClick={() => {
                 soundEngine.playUiTap();
                 game.restartCurrentMatch();
               }}
             >
-              {game.playKind === 'vs_bot'
-                ? `New · ${entryFee(game.botDifficulty).toLocaleString()}`
-                : 'Restart rack'}
-            </Button>
+              {icon('M3 12a9 9 0 1 0 3-6.7M3 4v5h5')}
+              <span>
+                {isBot ? (
+                  <>New <span className="text-green-600">${fee.toLocaleString()}</span></>
+                ) : (
+                  'Restart rack'
+                )}
+              </span>
+            </button>
           )}
-          <Button
-            variant="secondary"
-            fullWidth
-            className="min-h-[44px]"
+
+          <button
+            type="button"
+            className={neutral}
+            aria-pressed={!prog.settings.muted}
             onClick={() => {
               soundEngine.playUiTap();
               prog.toggleMute();
             }}
           >
-            {prog.settings.muted ? 'Sound: Off' : 'Sound: On'}
-          </Button>
-          <Button
-            variant="secondary"
-            fullWidth
-            className="min-h-[44px]"
-            onClick={() => {
-              soundEngine.playUiTap();
-              if (game.playKind === 'tournament') {
-                prog.forfeitActiveTournamentMatch();
-                game.navigate('tournaments');
-              } else if (game.playKind === 'tour') {
-                game.openTour(game.tourId);
-              } else if (game.playKind === 'championship') {
-                game.navigate('championships');
-              } else if (game.playKind === 'challenge') {
-                game.navigate('challenges');
-              } else if (game.playKind === 'event') {
-                game.navigate('events');
-              } else {
-                game.navigate('menu');
-              }
-            }}
-          >
-            {game.playKind === 'tournament'
-              ? 'Forfeit & quit'
-              : `Quit to ${
-                  game.playKind === 'tour'
-                    ? 'tours'
-                    : game.playKind === 'championship'
-                    ? 'championships'
-                    : game.playKind === 'challenge'
-                    ? 'challenges'
-                    : game.playKind === 'event'
-                    ? 'events'
-                    : 'home'
-                }`}
-          </Button>
+            {icon(
+              prog.settings.muted
+                ? 'M11 5L6 9H3v6h3l5 4zM16 9l6 6M22 9l-6 6'
+                : 'M11 5L6 9H3v6h3l5 4zM16 9a4 4 0 0 1 0 6M19 6a8 8 0 0 1 0 12'
+            )}
+            <span>{prog.settings.muted ? 'Sound off' : 'Sound on'}</span>
+          </button>
+
+          <button type="button" className={`${tile} bg-red-50 text-red-600`} onClick={quit}>
+            {icon('M10 4H5v16h5M14 8l4 4-4 4M18 12H9')}
+            <span>
+              {isTournament ? 'Forfeit & quit' : `Quit to ${quitLabels[game.playKind] ?? 'home'}`}
+            </span>
+          </button>
         </div>
-      </Modal>
+      </div>
+    </Modal>
+  );
+})()}
     </div>
   );
 };

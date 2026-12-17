@@ -4,6 +4,7 @@ import { CueSkin } from '../../data/skins';
 interface CueComparisonBarsProps {
   cue: CueSkin;
   equippedCue: CueSkin;
+  compact?: boolean;
 }
 
 interface StatSpec {
@@ -13,7 +14,7 @@ interface StatSpec {
   max: number;
 }
 
-export const CueComparisonBars: React.FC<CueComparisonBarsProps> = ({ cue, equippedCue }) => {
+export const CueComparisonBars: React.FC<CueComparisonBarsProps> = ({ cue, equippedCue, compact }) => {
   const isSame = cue.id === equippedCue.id;
   const stats: StatSpec[] = [
     { label: 'Aim guide', value: cue.aimLength, equippedValue: equippedCue.aimLength, max: 1.7 },
@@ -22,17 +23,20 @@ export const CueComparisonBars: React.FC<CueComparisonBarsProps> = ({ cue, equip
   ];
 
   return (
-    <div className="space-y-2">
+    <div className={compact ? 'space-y-1' : 'space-y-2'}>
       {stats.map((s) => {
         const pct = Math.min(100, Math.max(10, (s.value / s.max) * 100));
         const eqPct = Math.min(100, Math.max(10, (s.equippedValue / s.max) * 100));
         const deltaPct = Math.round((s.value - s.equippedValue) * 100);
 
         return (
-          <div key={s.label} className="flex items-center gap-2.5 text-[12px]">
-            <span className="w-18 text-[#8A8A8E] shrink-0">{s.label}</span>
+          <div
+            key={s.label}
+            className={`flex items-center ${compact ? 'gap-1.5 text-[10px] sm:text-[11px]' : 'gap-2.5 text-[12px]'}`}
+          >
+            <span className={`${compact ? 'w-14' : 'w-18'} text-[#8A8A8E] shrink-0`}>{s.label}</span>
 
-            <div className="relative flex-1 h-2 rounded-full bg-[#F4F4F6] overflow-hidden">
+            <div className={`relative flex-1 ${compact ? 'h-1.5' : 'h-2'} rounded-full bg-[#F4F4F6] overflow-hidden`}>
               {!isSame && (
                 <div
                   className="absolute inset-y-0 left-0 bg-[#D9D9DD] rounded-full"
@@ -45,13 +49,15 @@ export const CueComparisonBars: React.FC<CueComparisonBarsProps> = ({ cue, equip
               />
             </div>
 
-            <div className="w-20 text-right font-num flex items-center justify-end gap-1.5 shrink-0">
+            <div
+              className={`${compact ? 'w-14 gap-1' : 'w-20 gap-1.5'} text-right font-num flex items-center justify-end shrink-0`}
+            >
               <span className="font-semibold text-[#111111]">
                 {Math.round(s.value * 100)}%
               </span>
               {!isSame && deltaPct !== 0 && (
                 <span
-                  className={`text-[12px] font-semibold ${
+                  className={`${compact ? 'text-[10px] sm:text-[11px]' : 'text-[12px]'} font-semibold ${
                     deltaPct > 0 ? 'text-[#F05A1A]' : 'text-[#8A8A8E]'
                   }`}
                 >

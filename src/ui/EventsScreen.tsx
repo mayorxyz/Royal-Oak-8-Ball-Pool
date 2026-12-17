@@ -147,8 +147,8 @@ export const EventsScreen: React.FC = () => {
 
       <div className="flex-1 min-w-0 min-h-0 flex flex-col gap-2 overflow-hidden">
         {/* Top Bar */}
-        <header className="flex items-center justify-between gap-2 px-0.5 shrink-0">
-          <div className="flex items-center gap-2 min-w-0">
+        <header className="flex items-center justify-between gap-1.5 px-0.5 shrink-0 min-h-[36px]">
+          <div className="flex items-center gap-1.5 min-w-0">
             <button
               type="button"
               aria-label="Back to menu"
@@ -156,27 +156,27 @@ export const EventsScreen: React.FC = () => {
                 soundEngine.playUiTap();
                 navigate('menu');
               }}
-              className="press-feedback w-11 h-11 rounded-full bg-white border border-[#E2E2E7] text-[#111111] flex items-center justify-center cursor-pointer shrink-0"
+              className="press-feedback w-9 h-9 rounded-full bg-white border border-[#E2E2E7] text-[#111111] flex items-center justify-center cursor-pointer shrink-0"
             >
-              <ChevronLeft className="w-5 h-5" strokeWidth={2.2} />
+              <ChevronLeft className="w-4 h-4" strokeWidth={2.2} />
             </button>
             <div className="min-w-0">
-              <h1 className="text-[clamp(16px,2.2dvw,20px)] font-bold text-[#111111] tracking-tight leading-none truncate">
+              <h1 className="text-[clamp(14px,2dvw,18px)] font-bold text-[#111111] tracking-tight leading-none truncate">
                 Live Events
               </h1>
-              <p className="hidden sm:block text-[12px] text-[#7A7A82] mt-1 leading-none truncate">
+              <p className="hidden sm:block text-[11px] text-[#7A7A82] mt-0.5 leading-none truncate">
                 Rotating local cups · Fresh names &amp; themes every cycle
               </p>
             </div>
           </div>
 
-          <div className="flex items-center gap-1.5 shrink-0">
+          <div className="flex items-center gap-1 shrink-0">
             <Chip
               variant="neutral"
-              className="py-1.5 px-2.5 rounded-full bg-white border border-[#E2E2E7]"
+              className="py-1 px-2 rounded-full bg-white border border-[#E2E2E7]"
             >
-              <Trophy className="w-3.5 h-3.5 text-[#F05A1A]" strokeWidth={1.85} />
-              <span className="font-num font-semibold text-[12px]">
+              <Trophy className="w-3 h-3 text-[#F05A1A]" strokeWidth={1.85} />
+              <span className="font-num font-semibold text-[11px]">
                 {formatNumber(prog.inventory.eventTrophies.length)}
                 <span className="hidden sm:inline">
                   {' '}
@@ -186,10 +186,10 @@ export const EventsScreen: React.FC = () => {
             </Chip>
             <Chip
               variant="neutral"
-              className="py-1.5 px-2.5 rounded-full bg-white border border-[#E2E2E7]"
+              className="py-1 px-2 rounded-full bg-white border border-[#E2E2E7]"
             >
-              <CurrencyIcon className="w-3.5 h-3.5" strokeWidth={2.4} />
-              <span className="font-num font-semibold text-[12px]">{formatNumber(prog.coins)}</span>
+              <CurrencyIcon className="w-3 h-3" strokeWidth={2.4} />
+              <span className="font-num font-semibold text-[11px]">{formatNumber(prog.coins)}</span>
             </Chip>
           </div>
         </header>

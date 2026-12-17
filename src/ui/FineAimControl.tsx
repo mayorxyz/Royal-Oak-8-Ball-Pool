@@ -112,8 +112,8 @@ export const FineAimControl: React.FC<FineAimControlProps> = ({
   }
 
   return (
-    <div className="w-11 flex-1 min-h-0 flex flex-col items-center justify-center gap-1 select-none touch-none-canvas">
-      <span className="text-[9px] font-bold uppercase tracking-tight text-[#6E6E74] shrink-0 leading-none">
+    <div className="w-9 flex-1 min-h-0 flex flex-col items-center justify-center gap-1 select-none touch-none-canvas">
+      <span className="text-[8px] font-bold uppercase tracking-tight text-[#6E6E74]/80 shrink-0 leading-none">
         Aim
       </span>
       <button
@@ -122,9 +122,9 @@ export const FineAimControl: React.FC<FineAimControlProps> = ({
         onPointerDown={(e) => e.stopPropagation()}
         onClick={() => onAdjustAngle(-stepRad)}
         aria-label="Fine aim counterclockwise"
-        className="press-feedback w-11 h-11 min-w-[44px] min-h-[44px] shrink-0 rounded-[13px] bg-white border border-[#ECECEE] hover:border-[#111111] flex items-center justify-center text-[#111111] disabled:opacity-40 cursor-pointer shadow-soft"
+        className="press-feedback w-9 h-9 shrink-0 rounded-[10px] bg-transparent border-none shadow-none flex items-center justify-center text-[#111111] hover:bg-white/60 disabled:opacity-40 cursor-pointer"
       >
-        <ChevronUp className="w-5 h-5" strokeWidth={1.75} />
+        <ChevronUp className="w-4 h-4" strokeWidth={1.75} />
       </button>
 
       <div
@@ -156,17 +156,17 @@ export const FineAimControl: React.FC<FineAimControlProps> = ({
         }}
         title="Drag vertically for precision aim"
         aria-label="Fine aim drag strip"
-        className={`w-11 min-w-[44px] flex-1 min-h-[44px] max-h-[160px] rounded-[13px] border flex flex-col items-center justify-center gap-1.5 touch-none-canvas shadow-soft ${
+        className={`w-9 flex-1 min-h-[44px] max-h-[160px] rounded-[10px] border-none shadow-none flex flex-col items-center justify-center gap-1.5 touch-none-canvas ${
           disabled
-            ? 'bg-white/60 border-[#ECECEE] opacity-45 cursor-not-allowed'
-            : 'bg-white border-[#ECECEE] hover:border-[#111111] cursor-ns-resize'
+            ? 'bg-transparent opacity-45 cursor-not-allowed'
+            : 'bg-transparent hover:bg-white/60 cursor-ns-resize'
         }`}
       >
         {Array.from({ length: 5 }).map((_, idx) => (
           <div
             key={idx}
             className={`h-0.5 rounded-full ${
-              idx === 2 ? 'w-5 bg-[#F05A1A]' : 'w-3.5 bg-[#D9D9DD]'
+              idx === 2 ? 'w-4 bg-[#F05A1A]' : 'w-2.5 bg-[#C9C9CF]'
             }`}
           />
         ))}
@@ -178,9 +178,9 @@ export const FineAimControl: React.FC<FineAimControlProps> = ({
         onPointerDown={(e) => e.stopPropagation()}
         onClick={() => onAdjustAngle(stepRad)}
         aria-label="Fine aim clockwise"
-        className="press-feedback w-11 h-11 min-w-[44px] min-h-[44px] shrink-0 rounded-[13px] bg-white border border-[#ECECEE] hover:border-[#111111] flex items-center justify-center text-[#111111] disabled:opacity-40 cursor-pointer shadow-soft"
+        className="press-feedback w-9 h-9 shrink-0 rounded-[10px] bg-transparent border-none shadow-none flex items-center justify-center text-[#111111] hover:bg-white/60 disabled:opacity-40 cursor-pointer"
       >
-        <ChevronDown className="w-5 h-5" strokeWidth={1.75} />
+        <ChevronDown className="w-4 h-4" strokeWidth={1.75} />
       </button>
     </div>
   );

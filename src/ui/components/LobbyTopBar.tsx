@@ -95,7 +95,7 @@ export const LobbyTopBar: React.FC = () => {
 
   return (
     <header
-      className="relative z-20 w-full h-12 bg-[#172033] border-b-2 border-[#2A3B5E] shadow-[0_4px_14px_rgba(0,0,0,0.48)] flex items-center justify-between gap-1.5 sm:gap-2.5 shrink-0"
+      className="relative z-20 w-full h-10 bg-[#172033] border-b-2 border-[#2A3B5E] shadow-[0_4px_14px_rgba(0,0,0,0.48)] flex items-center justify-between gap-1.5 sm:gap-2.5 shrink-0"
       style={{
         paddingLeft: 'max(8px, env(safe-area-inset-left, 0px))',
         paddingRight: 'max(8px, env(safe-area-inset-right, 0px))',
@@ -110,7 +110,7 @@ export const LobbyTopBar: React.FC = () => {
             navigate('stats');
           }}
           aria-label="Open Achievements"
-          className="lobby-press min-h-[44px] flex items-center gap-1.5 px-1.5 py-1 rounded-[10px] hover:bg-white/5 cursor-pointer shrink-0"
+          className="lobby-press min-h-[36px] flex items-center gap-1.5 px-1.5 py-1 rounded-[10px] hover:bg-white/5 cursor-pointer shrink-0"
         >
           <div className="relative p-[1.5px] rounded-[9px] bg-gradient-to-b from-[#6984B8] to-[#27385B] shadow">
             <PlayerAvatarCrest />
@@ -142,7 +142,7 @@ export const LobbyTopBar: React.FC = () => {
             navigate('inventory');
           }}
           aria-label="Open Cues & Skins Inventory"
-          className="lobby-press relative min-h-[44px] flex items-center gap-1.5 px-2 py-1 rounded-[10px] bg-[#1E2B45]/90 border border-[#344A75] hover:border-[#4D6BA6] cursor-pointer shrink-0"
+          className="lobby-press relative min-h-[36px] flex items-center gap-1.5 px-2 py-1 rounded-[10px] bg-[#1E2B45]/90 border border-[#344A75] hover:border-[#4D6BA6] cursor-pointer shrink-0"
         >
           <CueIconSvg />
           <div className="flex flex-col items-start min-w-[48px] sm:min-w-[66px]">
@@ -176,7 +176,7 @@ export const LobbyTopBar: React.FC = () => {
               ? `Claim Daily Bonus (+${formatDollar(dailyLoginReward(prog.dailyStreak + 1))})`
               : `${prog.dailyStreak}d Streak (Claimed today)`
           }
-          className={`lobby-press relative min-w-[44px] min-h-[44px] px-2 sm:px-2.5 rounded-[10px] border flex items-center justify-center gap-1 cursor-pointer shrink-0 ${
+          className={`lobby-press relative min-w-[36px] min-h-[36px] px-2 sm:px-2.5 rounded-[10px] border flex items-center justify-center gap-1 cursor-pointer shrink-0 ${
             canClaimDaily
               ? 'bg-gradient-to-b from-[#FFD23F] to-[#D99000] border-[#FFE98E] text-[#2B1700]'
               : 'bg-[#1E2B45]/80 border-[#304368] text-white/85'
@@ -204,7 +204,7 @@ export const LobbyTopBar: React.FC = () => {
             navigate('lucky_spin');
           }}
           aria-label="Open Lucky Spin"
-          className="lobby-press relative min-w-[44px] min-h-[44px] px-2 sm:px-2.5 rounded-[10px] bg-[#1E2B45]/90 border border-[#344A75] hover:border-[#4D6BA6] flex items-center justify-center gap-1 text-white cursor-pointer shrink-0"
+          className="lobby-press relative min-w-[36px] min-h-[36px] px-2 sm:px-2.5 rounded-[10px] bg-[#1E2B45]/90 border border-[#344A75] hover:border-[#4D6BA6] flex items-center justify-center gap-1 text-white cursor-pointer shrink-0"
         >
           <Disc className="w-4 h-4 text-[#FFC21A] shrink-0" strokeWidth={2.2} />
           <span className="text-[12px] font-extrabold leading-none lobby-text-shadow hidden min-[680px]:inline">
@@ -223,7 +223,7 @@ export const LobbyTopBar: React.FC = () => {
             navigate('shop');
           }}
           aria-label="Open Pro Shop"
-          className="lobby-press min-w-[44px] min-h-[44px] px-2 sm:px-2.5 rounded-[10px] bg-[#1E2B45]/90 border border-[#344A75] hover:border-[#4D6BA6] flex items-center justify-center gap-1 text-white cursor-pointer shrink-0"
+          className="lobby-press min-w-[36px] min-h-[36px] px-2 sm:px-2.5 rounded-[10px] bg-[#1E2B45]/90 border border-[#344A75] hover:border-[#4D6BA6] flex items-center justify-center gap-1 text-white cursor-pointer shrink-0"
         >
           <ShoppingBag className="w-4 h-4 text-[#4FE634] shrink-0" strokeWidth={2.2} />
           <span className="text-[12px] font-extrabold leading-none lobby-text-shadow hidden min-[680px]:inline">
@@ -239,13 +239,13 @@ export const LobbyTopBar: React.FC = () => {
             navigate('settings');
           }}
           aria-label="Open Settings"
-          className="lobby-press w-11 min-h-[44px] rounded-[10px] bg-[#1E2B45]/90 border border-[#344A75] hover:border-[#4D6BA6] flex items-center justify-center text-white/90 cursor-pointer shrink-0"
+          className="lobby-press w-9 min-h-[36px] rounded-[10px] bg-[#1E2B45]/90 border border-[#344A75] hover:border-[#4D6BA6] flex items-center justify-center text-white/90 cursor-pointer shrink-0"
         >
           <Settings className="w-4 h-4" strokeWidth={2.1} />
         </button>
 
         {/* Cash Balance on the right */}
-        <div className="min-h-[44px] flex items-center rounded-[10px] bg-[#0C1322] border border-[#2F4369] overflow-hidden shrink-0">
+        <div className="min-h-[36px] flex items-center rounded-[10px] bg-[#0C1322] border border-[#2F4369] overflow-hidden shrink-0">
           <button
             type="button"
             onClick={() => {
@@ -253,7 +253,7 @@ export const LobbyTopBar: React.FC = () => {
               navigate('wallet');
             }}
             aria-label="Open Wallet History"
-            className="lobby-press h-11 px-2 sm:px-2.5 flex items-center gap-1 cursor-pointer"
+            className="lobby-press h-9 px-2 sm:px-2.5 flex items-center gap-1 cursor-pointer"
           >
             <CurrencyIcon tone="bright" className="w-4 h-4 shrink-0" strokeWidth={2.5} />
             <span className="text-[13px] font-black font-num text-[#4ADE80] lobby-text-shadow leading-none">
@@ -267,7 +267,7 @@ export const LobbyTopBar: React.FC = () => {
               navigate('shop');
             }}
             aria-label="Go to Shop"
-            className="lobby-press w-8 h-11 bg-gradient-to-b from-[#45D92B] to-[#239C10] border-l border-[#6BF055]/60 flex items-center justify-center text-white cursor-pointer"
+            className="lobby-press w-8 h-9 bg-gradient-to-b from-[#45D92B] to-[#239C10] border-l border-[#6BF055]/60 flex items-center justify-center text-white cursor-pointer"
           >
             <Plus className="w-4 h-4 stroke-[3]" />
           </button>
@@ -275,7 +275,7 @@ export const LobbyTopBar: React.FC = () => {
       </div>
 
       {dailyToast && (
-        <div className="pointer-events-none absolute top-[54px] right-3 z-30 px-3 py-1.5 rounded-[10px] bg-[#172033] border-2 border-[#FFC21A] text-[#FFC21A] text-[12px] font-extrabold shadow-lg animate-card-enter">
+        <div className="pointer-events-none absolute top-[46px] right-3 z-30 px-3 py-1.5 rounded-[10px] bg-[#172033] border-2 border-[#FFC21A] text-[#FFC21A] text-[12px] font-extrabold shadow-lg animate-card-enter">
           {dailyToast}
         </div>
       )}

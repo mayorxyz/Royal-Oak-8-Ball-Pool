@@ -160,7 +160,7 @@ export const SpinSelector: React.FC<SpinSelectorProps> = ({
               e.stopPropagation();
               finishDrag();
             }}
-            className="relative mx-auto w-28 h-28 select-none touch-none cursor-crosshair rounded-full bg-white/60 backdrop-blur-sm border border-white/80 shadow-inner"
+            className="relative mx-auto w-28 h-28 select-none touch-none cursor-crosshair rounded-full bg-transparent"
           >
             <div className="absolute inset-0 flex items-center justify-center pointer-events-none">
               <CueBallSprite skin={ballSkin} size={112} />
@@ -174,25 +174,6 @@ export const SpinSelector: React.FC<SpinSelectorProps> = ({
             </div>
           </div>
 
-          <div className="flex items-center gap-2 w-full">
-            <button
-              type="button"
-              onClick={() => {
-                onChange(0, 0);
-                setOpen(false);
-              }}
-              className="flex-1 min-h-[44px] rounded-xl bg-[#F4F4F6] text-[#111111] text-[11px] font-bold cursor-pointer"
-            >
-              Center
-            </button>
-            <button
-              type="button"
-              onClick={() => setOpen(false)}
-              className="flex-1 min-h-[44px] rounded-xl bg-[#111111] text-white text-[11px] font-bold cursor-pointer"
-            >
-              Done
-            </button>
-          </div>
         </div>
       </Modal>
     </>
