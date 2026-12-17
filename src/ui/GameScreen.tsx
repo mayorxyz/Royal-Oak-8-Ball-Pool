@@ -32,7 +32,6 @@ import {
   findNearestValidCueSpot,
   findSafeCueSpawn,
   isValidCuePlacement,
-  respotBall,
 } from '../core/rack';
 import { stepShotTimer } from '../core/shotTimer';
 import { Ball, ShotTelemetry } from '../core/types';
@@ -69,10 +68,10 @@ import { PlayerGroup } from '../modes/types';
 import { renderPoolTable } from '../render/canvasRenderer';
 import { useGameStore } from '../store/useGameStore';
 import { useProgressionStore } from '../store/useProgressionStore';
-import { formatNumber } from '../utils/format';
+import { formatDollar, formatNumber } from '../utils/format';
 import { triggerHaptic } from '../utils/haptics';
 import { BallTray } from './BallTray';
-import { Button, Chip, CurrencyIcon, Modal } from './components';
+import { CurrencyIcon, Modal } from './components';
 import { FineAimControl } from './FineAimControl';
 import { PowerSlider } from './PowerSlider';
 import { SpinSelector } from './SpinSelector';
@@ -2540,23 +2539,6 @@ export const GameScreen: React.FC = () => {
     return null;
   };
 
-  const pauseSubtitle = stage
-    ? `${mode.shortLabel} · ${stage.title}`
-    : tournament
-    ? `${tournament.name} · ${getRoundLabel(
-        game.activeTournamentTotalRounds,
-        game.activeTournamentRoundIndex
-      )} vs ${game.playerNames[1]}`
-    : championship
-    ? `${championship.name} · ${championship.tableSkin.name} · ${championship.pocketCallLabel}`
-    : liveEvent
-    ? `${liveEvent.title} · ${liveEvent.cadenceLabel}`
-    : activeClub
-    ? `[${activeClub.tag}] ${activeClub.name}`
-    : challenge
-    ? `Level ${challenge.level} · ${challenge.goalText}`
-    : `${game.playerNames[0]} vs ${game.playerNames[1]}`;
-
   const p1Badge = (
     <div
       className={`flex items-center gap-1 px-1.5 py-0.5 h-large:gap-1.5 h-large:px-2 h-large:py-1 rounded-full bg-white/95 shadow-soft min-w-0 transition-colors ${
@@ -2882,7 +2864,7 @@ export const GameScreen: React.FC = () => {
               {icon('M3 12a9 9 0 1 0 3-6.7M3 4v5h5')}
               <span>
                 {isBot ? (
-                  <>New <span className="text-green-600">${fee.toLocaleString()}</span></>
+                  <>New <span className="text-[#16A34A]">{formatDollar(fee)}</span></>
                 ) : (
                   'Restart rack'
                 )}

@@ -1,5 +1,6 @@
 import { create } from 'zustand';
 import { soundEngine } from '../audio/soundEngine';
+import { DEV_MODE_ENABLED } from '../utils/devMode';
 import { ACHIEVEMENTS } from '../data/achievements';
 import {
   BALL_SET_SKINS,
@@ -576,7 +577,7 @@ function loadFromStorage(): NonWalletPersistedData {
             ? parsed.settings.renderQuality
             : defaults.settings.renderQuality,
       },
-      debugEconomy: Boolean(parsed.debugEconomy),
+      debugEconomy: DEV_MODE_ENABLED ? Boolean(parsed.debugEconomy) : false,
       autoPauseOnBlur:
         typeof parsed.autoPauseOnBlur === 'boolean'
           ? parsed.autoPauseOnBlur
@@ -2421,6 +2422,7 @@ export const useProgressionStore = create<ProgressionStore>((set, get) => ({
   },
 
   toggleDebugEconomy: () => {
+    if (!DEV_MODE_ENABLED) return;
     const state = get();
     const next = { ...extractNonWallet(state), debugEconomy: !state.debugEconomy };
     saveToStorage(next);
@@ -2437,6 +2439,7 @@ export const useProgressionStore = create<ProgressionStore>((set, get) => ({
   isDevAllUnlocked: () => get().devUnlockBackup !== null,
 
   unlockAllDev: () => {
+    if (!DEV_MODE_ENABLED) return;
     const state = get();
     const backup: DevUnlockBackup = {
       ownedCueIds: state.ownedCueIds,
@@ -2493,6 +2496,7 @@ export const useProgressionStore = create<ProgressionStore>((set, get) => ({
   },
 
   lockAllDev: () => {
+    if (!DEV_MODE_ENABLED) return;
     const state = get();
     if (!state.devUnlockBackup) return;
     const b = state.devUnlockBackup;

@@ -1,4 +1,5 @@
-import { useEffect } from 'react';
+import { Suspense, lazy, useEffect } from 'react';
+import { soundEngine } from './audio/soundEngine';
 import { useGameStore } from './store/useGameStore';
 import { useProgressionStore } from './store/useProgressionStore';
 import { TourMapScreen } from './ui/TourMapScreen';
@@ -14,7 +15,6 @@ import { ModeSelectScreen } from './ui/ModeSelectScreen';
 import { ResultsScreen } from './ui/ResultsScreen';
 import { SettingsScreen } from './ui/SettingsScreen';
 import { ShopScreen } from './ui/ShopScreen';
-import { SimulatorScreen } from './ui/SimulatorScreen';
 import { SplashScreen } from './ui/SplashScreen';
 import { StatsScreen } from './ui/StatsScreen';
 import { TournamentTrophyScreen } from './ui/TournamentTrophyScreen';
@@ -25,13 +25,24 @@ import {
   RotateOverlay,
 } from './ui/components';
 import { useViewport } from './ui/hooks/useViewport';
+import { consumeTopBackOverlay } from './utils/backStack';
+import { DEV_MODE_ENABLED } from './utils/devMode';
 import {
   exitNativeApp,
   handleFirstUserInteraction,
+  hideNativeSystemBars,
   initPlatformOnStart,
+  lockLandscapeOrientation,
   registerAndroidBackHandler,
   registerAppStateListener,
 } from './utils/platform';
+
+const LazySimulatorScreen =
+  import.meta.env.DEV && import.meta.env.VITE_ENABLE_DEV_TOOLS === 'true'
+    ? lazy(() =>
+        import('./ui/SimulatorScreen').then((m) => ({ default: m.SimulatorScreen }))
+      )
+    : null;
 
 export default function App() {
   const screen = useGameStore((s) => s.screen);
@@ -49,21 +60,25 @@ export default function App() {
     void initPlatformOnStart();
 
     const onFirstTap = () => {
+      soundEngine.unlock();
       void handleFirstUserInteraction();
     };
     window.addEventListener('pointerdown', onFirstTap, { once: true, passive: true });
 
-    const unregisterBack = registerAndroidBackHandler(() => {
-      if (useGameStore.getState().orientationBlocked) return;
-      useGameStore.getState().goBack();
-    });
+    const handleBackAction = () => {
+      const store = useGameStore.getState();
+      if (store.orientationBlocked) return;
+      if (store.screen === 'splash' || store.screen === 'loading') return;
+      // Close any open popup / modal first before navigating back or pausing
+      if (consumeTopBackOverlay()) return;
+      store.goBack();
+    };
+
+    const unregisterBack = registerAndroidBackHandler(handleBackAction);
 
     const onKeyDown = (e: KeyboardEvent) => {
       if (e.key === 'Escape') {
-        const currentScreen = useGameStore.getState().screen;
-        if (currentScreen !== 'splash' && currentScreen !== 'loading') {
-          useGameStore.getState().goBack();
-        }
+        handleBackAction();
       }
     };
     window.addEventListener('keydown', onKeyDown);
@@ -117,14 +132,27 @@ export default function App() {
       store.setPaused(true);
     };
 
+    const enterBackground = () => {
+      soundEngine.suspendForBackground();
+      pauseGameNow(false);
+    };
+
+    const returnToForeground = () => {
+      soundEngine.resumeFromBackground();
+      void hideNativeSystemBars();
+      void lockLandscapeOrientation();
+    };
+
     const onVisibilityChange = () => {
       if (document.hidden) {
-        pauseGameNow(false);
+        enterBackground();
+      } else {
+        returnToForeground();
       }
     };
 
     const onPageHide = () => {
-      pauseGameNow(false);
+      enterBackground();
     };
 
     const onBlur = () => {
@@ -133,7 +161,9 @@ export default function App() {
 
     const unregisterAppState = registerAppStateListener((isActive) => {
       if (!isActive) {
-        pauseGameNow(false);
+        enterBackground();
+      } else {
+        returnToForeground();
       }
     });
 
@@ -187,7 +217,13 @@ export default function App() {
       case 'wallet':
         return <WalletHistoryScreen />;
       case 'simulator':
-        return <SimulatorScreen />;
+        return DEV_MODE_ENABLED && LazySimulatorScreen ? (
+          <Suspense fallback={null}>
+            <LazySimulatorScreen />
+          </Suspense>
+        ) : (
+          <MainMenu />
+        );
       default:
         return <MainMenu />;
     }

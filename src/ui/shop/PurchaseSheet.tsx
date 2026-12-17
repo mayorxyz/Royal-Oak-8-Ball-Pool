@@ -1,6 +1,7 @@
-import React from 'react';
+import React, { useEffect, useRef } from 'react';
 import { X } from 'lucide-react';
 import { BallSetSkin, CueSkin, TableClothSkin, getPrice } from '../../data/skins';
+import { pushBackOverlay } from '../../utils/backStack';
 import { formatDollar, formatNumber } from '../../utils/format';
 import { Button, Chip, CurrencyIcon } from '../components';
 import { RarityChip } from './RarityChip';
@@ -30,6 +31,14 @@ export const PurchaseSheet: React.FC<PurchaseSheetProps> = ({
   onCancel,
   onConfirm,
 }) => {
+  const onCancelRef = useRef(onCancel);
+  onCancelRef.current = onCancel;
+
+  useEffect(() => {
+    if (!target) return;
+    return pushBackOverlay(() => onCancelRef.current());
+  }, [target]);
+
   if (!target) return null;
 
   const { item, category } = target;

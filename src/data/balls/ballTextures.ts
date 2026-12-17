@@ -5,7 +5,7 @@
  */
 
 import { paintPattern, shade } from '../designPatterns';
-import type { BallSetSkin, ToneMode } from '../skinShared';
+import type { ToneMode } from '../skinShared';
 
 export interface BallTexture {
   specular: number;
@@ -55,7 +55,7 @@ export function getBallTexture(skinId: string, finish: 'gloss' | 'matte' | 'pear
 // EQUIRECTANGULAR TEXTURE GENERATION & 3D SPHERE SAMPLER
 // ============================================================================
 
-function tones(mode: ToneMode, c: string, accent = '#d4af37'): string[] {
+function tones(mode: ToneMode, c: string, _accent = '#d4af37'): string[] {
   switch (mode) {
     case 'marble': return [c, '#ffffff', shade(c, -0.8), shade(c, 0.3)];
     case 'nebula': return ['#050510', shade(c, -0.6), c, '#00f0ff', '#ff00aa'];

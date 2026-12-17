@@ -4,7 +4,6 @@ import {
   FOOT_SPOT_X,
   HEAD_STRING_X,
   TABLE_HEIGHT,
-  TABLE_WIDTH,
 } from '../../core/constants';
 import { createBall, seededRng } from '../../core/rack';
 import { computeTourShotTimeSec } from '../../core/shotTimer';

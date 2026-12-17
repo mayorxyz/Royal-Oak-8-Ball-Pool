@@ -33,6 +33,7 @@ import { ECONOMY_CONFIG } from '../economy/config';
 import { WalletTransactionType } from '../economy/wallet';
 import { useGameStore } from '../store/useGameStore';
 import { useProgressionStore } from '../store/useProgressionStore';
+import { DEV_MODE_ENABLED } from '../utils/devMode';
 import { formatDollar, formatNumber } from '../utils/format';
 import { Chip, CurrencyIcon, PagedGrid, TopBar } from './components';
 
@@ -198,7 +199,7 @@ export const SettingsScreen: React.FC = () => {
     { id: 'visuals', label: 'Visuals', icon: Eye },
     { id: 'stats', label: 'Stats', icon: Activity },
     { id: 'wallet', label: 'Wallet', icon: Wallet },
-    { id: 'dev', label: 'Dev', icon: Code2 },
+    ...(DEV_MODE_ENABLED ? [{ id: 'dev' as const, label: 'Dev', icon: Code2 }] : []),
   ];
 
   return (
@@ -238,7 +239,11 @@ export const SettingsScreen: React.FC = () => {
         {/* Main Zero-Scroll Tabbed Container */}
         <div className="flex-1 min-h-0 bg-white/80 backdrop-blur-xl rounded-2xl shadow-[0_10px_30px_rgba(17,17,17,0.07)] overflow-hidden flex flex-col border border-white/90">
           {/* Single-Row Tab Bar (44px+ targets) */}
-          <div className="shrink-0 grid grid-cols-5 gap-1 p-1.5 bg-[#F4F4F7] border-b border-[#E6E6EB]">
+          <div
+            className={`shrink-0 grid ${
+              DEV_MODE_ENABLED ? 'grid-cols-5' : 'grid-cols-4'
+            } gap-1 p-1.5 bg-[#F4F4F7] border-b border-[#E6E6EB]`}
+          >
             {tabs.map((t) => {
               const Icon = t.icon;
               const active = tab === t.id;
@@ -266,7 +271,7 @@ export const SettingsScreen: React.FC = () => {
           {/* Tab Panel Content (Zero Scroll) */}
           <div className="flex-1 min-h-0 p-2 sm:p-3 flex flex-col overflow-hidden">
             {tab === 'gameplay' && (
-              <div className="flex-1 min-h-0 grid grid-cols-2 grid-rows-2 gap-2">
+              <div className="flex-1 min-h-0 grid grid-cols-2 sm:grid-cols-3 grid-rows-3 sm:grid-rows-2 gap-1.5 sm:gap-2">
                 <PrefCard
                   icon={<Volume2 className="w-4 h-4 text-white" strokeWidth={2} />}
                   iconBg="bg-gradient-to-br from-[#F05A1A] to-[#ff7a3d]"
@@ -328,6 +333,65 @@ export const SettingsScreen: React.FC = () => {
                     />
                   }
                 />
+                <PrefCard
+                  icon={<ShieldCheck className="w-4 h-4 text-white" strokeWidth={2} />}
+                  iconBg="bg-gradient-to-br from-teal-500 to-teal-600"
+                  title="Auto-pause"
+                  subtitle="Pause when backgrounded"
+                  control={
+                    <Toggle
+                      checked={prog.autoPauseOnBlur}
+                      onChange={() => {
+                        soundEngine.playUiTap();
+                        prog.toggleAutoPauseOnBlur();
+                      }}
+                      label="Toggle auto-pause"
+                    />
+                  }
+                />
+                <div className="rounded-2xl bg-white/85 border border-[#ECECEE] px-3 py-1.5 flex items-center justify-between gap-2 shadow-sm min-w-0">
+                  <div className="flex items-center gap-2 min-w-0">
+                    <div className="w-8 h-8 sm:w-9 sm:h-9 rounded-xl bg-red-500/12 flex items-center justify-center shrink-0">
+                      <Trash2 className="w-4 h-4 text-red-500" strokeWidth={2} />
+                    </div>
+                    <div className="min-w-0">
+                      <div className="text-[12px] font-bold text-[#111111] truncate">Reset save</div>
+                      <div className="text-[10px] text-[#7A7A80] truncate">Clear local progress</div>
+                    </div>
+                  </div>
+                  {!confirmReset ? (
+                    <button
+                      type="button"
+                      onClick={() => {
+                        soundEngine.playUiTap();
+                        setConfirmReset(true);
+                      }}
+                      className="min-h-[44px] min-w-[54px] px-2.5 rounded-xl bg-red-500/10 border border-red-500/20 text-red-600 text-[11px] font-bold cursor-pointer shrink-0"
+                    >
+                      Reset
+                    </button>
+                  ) : (
+                    <div className="flex items-center gap-1 shrink-0">
+                      <button
+                        type="button"
+                        onClick={() => setConfirmReset(false)}
+                        className="min-h-[44px] min-w-[44px] px-2 rounded-xl bg-[#F4F4F6] text-[#111111] text-[11px] font-bold cursor-pointer"
+                      >
+                        No
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => {
+                          prog.resetSave();
+                          setConfirmReset(false);
+                        }}
+                        className="min-h-[44px] min-w-[44px] px-2 rounded-xl bg-red-500 text-white text-[11px] font-bold cursor-pointer"
+                      >
+                        Yes
+                      </button>
+                    </div>
+                  )}
+                </div>
               </div>
             )}
 
@@ -557,8 +621,8 @@ export const SettingsScreen: React.FC = () => {
               </div>
             )}
 
-            {tab === 'dev' && (
-              <div className="flex-1 min-h-0 grid grid-cols-2 grid-rows-2 gap-2">
+            {DEV_MODE_ENABLED && tab === 'dev' && (
+              <div className="flex-1 min-h-0 grid grid-cols-2 gap-2 content-start">
                 <div className="rounded-2xl bg-white/85 border border-[#ECECEE] px-3 py-2 flex items-center justify-between gap-2 shadow-sm">
                   <div className="flex items-center gap-2 min-w-0">
                     <div className="w-8 h-8 rounded-xl bg-gradient-to-br from-indigo-500 to-indigo-600 flex items-center justify-center shrink-0">
@@ -593,23 +657,6 @@ export const SettingsScreen: React.FC = () => {
                     />
                   </div>
                 </div>
-
-                <PrefCard
-                  icon={<ShieldCheck className="w-4 h-4 text-white" strokeWidth={2} />}
-                  iconBg="bg-gradient-to-br from-teal-500 to-teal-600"
-                  title="Auto-pause on blur"
-                  subtitle="Pause when app backgrounded"
-                  control={
-                    <Toggle
-                      checked={prog.autoPauseOnBlur}
-                      onChange={() => {
-                        soundEngine.playUiTap();
-                        prog.toggleAutoPauseOnBlur();
-                      }}
-                      label="Toggle auto-pause"
-                    />
-                  }
-                />
 
                 <div className="rounded-2xl bg-white/85 border border-[#ECECEE] px-3 py-2 flex items-center justify-between gap-2 shadow-sm">
                   <div className="min-w-0">
@@ -652,48 +699,6 @@ export const SettingsScreen: React.FC = () => {
                       <span className="hidden sm:inline">Lock</span>
                     </button>
                   </div>
-                </div>
-
-                <div className="rounded-2xl bg-white/85 border border-[#ECECEE] px-3 py-2 flex items-center justify-between gap-2 shadow-sm">
-                  <div className="flex items-center gap-2 min-w-0">
-                    <Trash2 className="w-4 h-4 text-red-500 shrink-0" />
-                    <div className="min-w-0">
-                      <div className="text-[12px] font-bold text-[#111111] truncate">Reset progress</div>
-                      <div className="text-[10px] text-[#7A7A80] truncate">Clear local save</div>
-                    </div>
-                  </div>
-                  {!confirmReset ? (
-                    <button
-                      type="button"
-                      onClick={() => {
-                        soundEngine.playUiTap();
-                        setConfirmReset(true);
-                      }}
-                      className="min-h-[44px] min-w-[64px] px-3 rounded-xl bg-red-500/10 border border-red-500/20 text-red-600 text-[11px] font-bold cursor-pointer shrink-0"
-                    >
-                      Reset
-                    </button>
-                  ) : (
-                    <div className="flex items-center gap-1.5 shrink-0">
-                      <button
-                        type="button"
-                        onClick={() => setConfirmReset(false)}
-                        className="min-h-[44px] min-w-[44px] px-2.5 rounded-xl bg-[#F4F4F6] text-[#111111] text-[11px] font-bold cursor-pointer"
-                      >
-                        No
-                      </button>
-                      <button
-                        type="button"
-                        onClick={() => {
-                          prog.resetSave();
-                          setConfirmReset(false);
-                        }}
-                        className="min-h-[44px] min-w-[44px] px-2.5 rounded-xl bg-red-500 text-white text-[11px] font-bold cursor-pointer"
-                      >
-                        Yes
-                      </button>
-                    </div>
-                  )}
                 </div>
               </div>
             )}

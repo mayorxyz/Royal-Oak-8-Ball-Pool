@@ -41,7 +41,6 @@ export function evaluateEightBallTurn(ctx: TurnContext): TurnOutcome {
     currentPlayer,
     playerGroups,
     isBreak,
-    calledPocketId,
     shotsTaken,
     consecutiveFouls,
     bankDoneInStage,

@@ -1,6 +1,7 @@
 import { App as CapApp } from '@capacitor/app';
 import { Capacitor } from '@capacitor/core';
 import { ScreenOrientation } from '@capacitor/screen-orientation';
+import { SplashScreen } from '@capacitor/splash-screen';
 import { StatusBar } from '@capacitor/status-bar';
 
 let firstTapRequested = false;
@@ -57,7 +58,17 @@ export async function requestFullscreenWeb(): Promise<void> {
 export async function hideNativeSystemBars(): Promise<void> {
   if (!isNativeCapacitor()) return;
   try {
+    await StatusBar.setOverlaysWebView({ overlay: true });
     await StatusBar.hide();
+  } catch {
+    // Ignore on unsupported devices
+  }
+}
+
+export async function hideNativeSplash(): Promise<void> {
+  if (!isNativeCapacitor()) return;
+  try {
+    await SplashScreen.hide({ fadeOutDuration: 250 });
   } catch {
     // Ignore on unsupported devices
   }
@@ -66,6 +77,7 @@ export async function hideNativeSystemBars(): Promise<void> {
 export async function initPlatformOnStart(): Promise<void> {
   await hideNativeSystemBars();
   await lockLandscapeOrientation();
+  await hideNativeSplash();
 }
 
 export async function handleFirstUserInteraction(): Promise<void> {

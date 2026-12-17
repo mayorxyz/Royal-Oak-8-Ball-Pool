@@ -1,5 +1,5 @@
 import React, { useCallback, useMemo, useRef, useState } from 'react';
-import { Crown, Lock, Play, Trophy } from 'lucide-react';
+import { Crown, Play, Trophy } from 'lucide-react';
 import { soundEngine } from '../audio/soundEngine';
 import {
   TOURNAMENTS,
@@ -18,16 +18,15 @@ import {
   Chip,
   CoverflowCarousel,
   CurrencyIcon,
-  FullTableCardCanvas,
   Modal,
   PagedGrid,
   ResponsiveFullTableFrame,
   TABLE_ASPECT,
   TopBar,
-  getTableCardGeometry,
   type CoverflowCardSize,
   type CoverflowCarouselHandle,
 } from './components';
+import { TournamentTableCard } from './components/TournamentTableCard';
 import { TournamentTrophySvg } from './components/TournamentTrophySvg';
 
 type TournamentTab = 'circuit' | 'bracket' | 'cabinet';
@@ -203,11 +202,6 @@ export const TournamentsScreen: React.FC = () => {
                 const live = bracket?.status === 'active';
                 const isLiveHere = live && bracket?.tournamentId === tourn.id;
                 const prev = TOURNAMENTS.find((t) => t.index === tourn.index - 1);
-                const { cornerRadius, feltPadX, feltPadY } = getTableCardGeometry(
-                  cardBox.width,
-                  cardBox.height,
-                  false
-                );
 
                 const handleCardClick = () => {
                   soundEngine.playUiTap();
@@ -224,127 +218,21 @@ export const TournamentsScreen: React.FC = () => {
                 };
 
                 return (
-                  <div
-                    role="button"
-                    tabIndex={0}
-                    onClick={handleCardClick}
-                    onKeyDown={(e) => {
-                      if (e.key === 'Enter' || e.key === ' ') {
-                        e.preventDefault();
-                        handleCardClick();
-                      }
-                    }}
-                    style={{
-                      borderRadius: `${cornerRadius}px`,
-                      boxShadow: isSelected
-                        ? '0 0 0 2.5px #F05A1A, 0 20px 38px -10px rgba(0, 0, 0, 0.48)'
-                        : '0 12px 24px -8px rgba(0, 0, 0, 0.34)',
-                    }}
-                    className={`group relative w-full h-full transition-shadow duration-200 select-none ${
-                      unlocked ? 'cursor-pointer' : 'cursor-not-allowed'
-                    }`}
-                  >
-                    <FullTableCardCanvas
-                      skin={tourn.theme.tableSkin}
-                      width={cardBox.width}
-                      height={cardBox.height}
-                      vertical={false}
-                      dimmed={!unlocked}
-                    />
-
-                    <div
-                      style={{
-                        top: `${feltPadY}px`,
-                        bottom: `${feltPadY}px`,
-                        left: `${feltPadX}px`,
-                        right: `${feltPadX}px`,
-                      }}
-                      className="absolute flex flex-col justify-between p-2 h-xs:p-1.5 sm:p-3 text-white rounded-[8px] overflow-hidden"
-                    >
-                      <div
-                        aria-hidden="true"
-                        className="pointer-events-none absolute inset-0 bg-gradient-to-b from-black/52 via-black/20 to-black/62"
-                      />
-
-                      {/* Header row */}
-                      <div className="relative z-10 flex items-center gap-2">
-                        <Ball n={tourn.index} size={22} />
-                        <div className="min-w-0 flex-1">
-                          <h3 className="text-[clamp(13px,2.2dvw,18px)] font-black italic uppercase leading-tight drop-shadow truncate">
-                            {tourn.name}
-                          </h3>
-                          <div className="text-[10px] sm:text-[11px] font-bold text-[#FFD23F] leading-tight truncate">
-                            {tourn.theme.city} · {tourn.playerCount}P · {formatLabel(tourn.gameFormat)}
-                          </div>
-                        </div>
-                        <TournamentTrophySvg
-                          motif={tourn.theme.trophyPalette.motif}
-                          primary={tourn.theme.trophyPalette.primary}
-                          secondary={tourn.theme.trophyPalette.secondary}
-                          size={32}
-                          className="shrink-0"
-                          locked={!unlocked && wins === 0}
-                        />
-                      </div>
-
-                      {/* Center prize */}
-                      <div className="relative z-10 my-auto text-center px-1">
-                        <div className="font-num font-black text-[clamp(20px,3.8dvw,32px)] leading-none text-[#4ADE80] drop-shadow-[0_2px_6px_rgba(0,0,0,0.85)]">
-                          {formatDollar(tourn.winnerPrize)}
-                        </div>
-                        <div className="text-[10px] sm:text-[11px] text-white/90 truncate drop-shadow mt-0.5">
-                          {tourn.twist.summaryLabel}
-                          {wins > 0 ? ` · Won ${formatNumber(wins)}x` : ''}
-                        </div>
-                      </div>
-
-                      {/* Bottom action */}
-                      <div className="relative z-10">
-                        {!unlocked ? (
-                          <div className="min-h-[44px] rounded-[12px] bg-black/65 border border-white/15 px-3 flex items-center justify-center gap-1.5 text-[11px] font-bold text-center">
-                            <Lock className="w-3.5 h-3.5 shrink-0 text-amber-300" />
-                            <span className="truncate">
-                              Win {prev ? prev.name : 'previous cup'} to unlock
-                            </span>
-                          </div>
-                        ) : isLiveHere ? (
-                          <ArcadeButton
-                            tone="gold"
-                            className="w-full"
-                            onClick={(e) => {
-                              e?.stopPropagation();
-                              setTab('bracket');
-                            }}
-                          >
-                            <Play className="w-4 h-4" fill="currentColor" /> Resume
-                          </ArcadeButton>
-                        ) : live ? (
-                          <ArcadeButton
-                            tone="plain"
-                            className="w-full"
-                            onClick={(e) => {
-                              e?.stopPropagation();
-                              setTab('bracket');
-                            }}
-                          >
-                            Finish current draw
-                          </ArcadeButton>
-                        ) : (
-                          <ArcadeButton
-                            tone={prog.coins >= tourn.entryFee ? 'go' : 'plain'}
-                            className="w-full"
-                            onClick={(e) => {
-                              e?.stopPropagation();
-                              setConfirmTourn(tourn);
-                            }}
-                          >
-                            {prog.coins >= tourn.entryFee ? 'Enter for' : 'Need'}{' '}
-                            {formatDollar(tourn.entryFee)}
-                          </ArcadeButton>
-                        )}
-                      </div>
-                    </div>
-                  </div>
+                  <TournamentTableCard
+                    tourn={tourn}
+                    prevTournamentName={prev?.name}
+                    cardBox={cardBox}
+                    isSelected={isSelected}
+                    unlocked={unlocked}
+                    wins={wins}
+                    live={live}
+                    isLiveHere={isLiveHere}
+                    canAfford={prog.coins >= tourn.entryFee}
+                    onCardClick={handleCardClick}
+                    onResumeClick={() => setTab('bracket')}
+                    onFinishOtherClick={() => setTab('bracket')}
+                    onEnterClick={() => setConfirmTourn(tourn)}
+                  />
                 );
               }}
             />

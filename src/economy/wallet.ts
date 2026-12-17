@@ -148,7 +148,7 @@ function migrateFromLegacySave(): WalletState | null {
           id: `mig_${Date.now()}`,
           type: 'earn',
           amount: coins,
-          reason: 'Migrated coin balance',
+          reason: 'Migrated balance',
           timestamp: Date.now(),
         },
       ],

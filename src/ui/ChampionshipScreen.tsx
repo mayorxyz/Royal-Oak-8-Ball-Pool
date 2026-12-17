@@ -1,7 +1,6 @@
 import React, { useCallback, useMemo, useRef, useState } from 'react';
 import {
   ChevronLeft,
-  Lock,
   Star,
   Trophy,
 } from 'lucide-react';
@@ -14,30 +13,15 @@ import {
   Chip,
   CoverflowCarousel,
   CurrencyIcon,
-  FullTableCardCanvas,
   NavRail,
   TABLE_ASPECT,
-  getTableCardGeometry,
   type CoverflowCardSize,
   type CoverflowCarouselHandle,
 } from './components';
-
-const TITLE_FONTS_URL =
-  'https://fonts.googleapis.com/css2?family=Abril+Fatface&family=Audiowide&family=Bangers&family=Bungee&family=Cinzel:wght@900&family=Lobster&family=Monoton&family=Permanent+Marker&family=Rye&family=Press+Start+2P&display=swap';
-
-/* One lettering style and line per table, in carousel order. */
-const TABLE_TEXT: Array<{ line: string; style: React.CSSProperties }> = [
-  { line: 'Every legend starts here', style: { fontFamily: "'Bangers', cursive", color: '#FFE14D', letterSpacing: '0.06em', textShadow: '3px 3px 0 #111' } },
-  { line: 'The house is watching', style: { fontFamily: "'Lobster', cursive", color: '#FFFFFF', textShadow: '0 3px 0 #B8321F' } },
-  { line: 'Gold or go home', style: { fontFamily: "'Cinzel', serif", fontWeight: 900, color: '#F6D27A', textTransform: 'uppercase', textShadow: '0 2px 8px #000' } },
-  { line: 'Lights on, nerves off', style: { fontFamily: "'Monoton', cursive", color: '#7DF9FF', textTransform: 'uppercase', textShadow: '0 0 10px #00C8FF' } },
-  { line: 'High noon at the rail', style: { fontFamily: "'Rye', serif", color: '#FFE8C2', textShadow: '2px 3px 0 #5A2A0C' } },
-  { line: 'Call it, then sink it', style: { fontFamily: "'Permanent Marker', cursive", color: '#FFFFFF', transform: 'rotate(-3deg)', textShadow: '2px 2px 0 #E0342B' } },
-  { line: 'Precision beats power', style: { fontFamily: "'Audiowide', sans-serif", color: '#C9FF4D', textTransform: 'uppercase', textShadow: '0 2px 6px #000' } },
-  { line: 'Black tie, cold blood', style: { fontFamily: "'Abril Fatface', serif", color: '#F4EAD5', letterSpacing: '0.02em', textShadow: '0 4px 10px #000' } },
-  { line: 'No room for a miss', style: { fontFamily: "'Bungee', sans-serif", color: '#FF7A3D', textShadow: '2px 2px 0 #2A0A00' } },
-  { line: 'The final boss break', style: { fontFamily: "'Press Start 2P', monospace", fontSize: '0.7em', lineHeight: 1.5, color: '#FF66C4', textShadow: '3px 3px 0 #2B0A3D' } },
-];
+import {
+  CHAMPIONSHIP_FONTS_URL,
+  ChampionshipTableCard,
+} from './components/ChampionshipTableCard';
 
 export const ChampionshipScreen: React.FC = () => {
   const { navigate, startChampionship } = useGameStore();
@@ -90,7 +74,7 @@ export const ChampionshipScreen: React.FC = () => {
 
   return (
     <div className="h-dvh w-dvw bg-[#EFEFF2] text-[#111111] flex portrait:flex-col-reverse landscape:flex-row safe-area-landscape gap-1.5 sm:gap-2 overflow-hidden">
-      <link rel="stylesheet" href={TITLE_FONTS_URL} />
+      <link rel="stylesheet" href={CHAMPIONSHIP_FONTS_URL} />
       <NavRail activeTab="play" />
 
       <div className="flex-1 min-w-0 min-h-0 flex flex-col gap-1.5 sm:gap-2 overflow-hidden">
@@ -160,18 +144,6 @@ export const ChampionshipScreen: React.FC = () => {
             renderItem={(champ, idx, { isSelected, cardBox, centerCard }) => {
               const rec = prog.getChampionshipRecord(champ.id);
               const lockReason = prog.getChampionshipUnlockReason(champ.id);
-              const unlocked = rec.unlocked;
-              const target = champ.starsToUnlockNext;
-              const pct = Math.max(0, Math.min(100, Math.round((rec.stars / Math.max(1, target)) * 100)));
-              const maxed = rec.stars >= target;
-              const text = TABLE_TEXT[idx % TABLE_TEXT.length];
-
-              // Exact geometry matching the rendered table sprite so overlays stay cleanly inside the baize felt
-              const { cornerRadius, feltPadX, feltPadY } = getTableCardGeometry(
-                cardBox.width,
-                cardBox.height,
-                Boolean(cardBox.vertical)
-              );
 
               const handleCardActivate = () => {
                 soundEngine.playUiTap();
@@ -179,121 +151,21 @@ export const ChampionshipScreen: React.FC = () => {
                   centerCard();
                   return;
                 }
-                if (unlocked) {
+                if (rec.unlocked) {
                   startChampionship(champ.id);
                 }
               };
 
               return (
-                <div
-                  role="button"
-                  tabIndex={0}
-                  onClick={handleCardActivate}
-                  onKeyDown={(e) => {
-                    if (e.key === 'Enter' || e.key === ' ') {
-                      e.preventDefault();
-                      handleCardActivate();
-                    }
-                  }}
-                  style={{
-                    borderRadius: `${cornerRadius}px`,
-                    boxShadow: isSelected
-                      ? '0 0 0 2.5px #F05A1A, 0 20px 38px -10px rgba(0, 0, 0, 0.48)'
-                      : '0 12px 24px -8px rgba(0, 0, 0, 0.34)',
-                  }}
-                  className={`group relative w-full h-full transition-shadow duration-200 select-none ${
-                    unlocked ? 'cursor-pointer' : 'cursor-not-allowed'
-                  }`}
-                >
-                  {/* Actual Main Game Table Skin */}
-                  <FullTableCardCanvas
-                    skin={champ.tableSkin}
-                    width={cardBox.width}
-                    height={cardBox.height}
-                    vertical={Boolean(cardBox.vertical)}
-                  />
-
-                  {/* Championship Details Strictly Inside the Felt Bed (Rails & Pockets Uncovered) */}
-                  <div
-                    style={{
-                      top: `${feltPadY}px`,
-                      bottom: `${feltPadY}px`,
-                      left: `${feltPadX}px`,
-                      right: `${feltPadX}px`,
-                    }}
-                    className="absolute flex flex-col justify-between p-2.5 sm:p-3.5 h-short:p-1.5 text-white rounded-[8px] overflow-hidden"
-                  >
-                    {/* Light felt legibility scrim */}
-                    <div
-                      aria-hidden="true"
-                      className="pointer-events-none absolute inset-0 bg-gradient-to-b from-black/45 via-black/15 to-black/55"
-                    />
-
-                    {/* Top Felt Row: Stage + Ruleset & Star Progress */}
-                    <div className="relative z-10 flex items-center justify-between gap-1.5">
-                      <span className="px-2 py-0.5 rounded-md bg-black/50 border border-white/15 text-[10px] sm:text-[12px] font-num font-extrabold tracking-wide uppercase text-amber-200 shadow-sm truncate">
-                        #{champ.index} · {champ.gameType === 'nineBall' ? '9-Ball' : '8-Ball'} · {champ.pocketCallLabel}
-                      </span>
-
-                      <span className="px-2 py-0.5 rounded-md bg-black/50 border border-white/15 text-[10px] sm:text-[12px] font-num font-extrabold text-white inline-flex items-center gap-1 shadow-sm shrink-0">
-                        <Star
-                          className="w-3 h-3 text-amber-300 fill-amber-300"
-                          strokeWidth={2}
-                        />
-                        {formatNumber(rec.stars)}/{formatNumber(target)}
-                      </span>
-                    </div>
-
-                    {/* Center Stylized Championship Title & Table Metadata */}
-                    <div className="relative z-10 my-auto text-center px-1.5">
-                      <div className="text-[11px] h-short:hidden font-bold uppercase tracking-[0.14em] text-white/90 drop-shadow-[0_1px_4px_rgba(0,0,0,0.85)]">
-                        {champ.tableSkin.name}
-                      </div>
-                      <h3 className="mt-0.5 text-[clamp(16px,3.2dvw,26px)] h-short:text-[16px] h-xs:text-[15px] leading-tight line-clamp-2">
-                        <span className="inline-block" style={text.style}>
-                          {champ.name}
-                        </span>
-                      </h3>
-                      <div className="mt-0.5 text-[11px] h-xs:hidden font-bold italic text-white drop-shadow-[0_1px_4px_rgba(0,0,0,0.9)] truncate">
-                        {maxed ? 'Championship cleared' : text.line}
-                      </div>
-                    </div>
-
-                    {/* Bottom Felt Row: Tap Prompt & Progress Bar */}
-                    <div className="relative z-10 space-y-1">
-                      <div className="flex items-center justify-between text-[11px] sm:text-[12px] font-num font-bold text-white drop-shadow-[0_1px_4px_rgba(0,0,0,0.9)]">
-                        <span className="truncate">
-                          {unlocked
-                            ? isSelected
-                              ? maxed
-                                ? 'Tap table · Cash match'
-                                : 'Tap table to play'
-                              : 'Tap to center'
-                            : 'Locked'}
-                        </span>
-                        <span className="shrink-0">{pct}%</span>
-                      </div>
-                      <div className="h-1.5 sm:h-2 w-full rounded-full bg-black/45 overflow-hidden border border-white/15">
-                        <div
-                          className="h-full rounded-full bg-[#F05A1A] transition-all duration-300"
-                          style={{ width: `${pct}%` }}
-                        />
-                      </div>
-                    </div>
-
-                    {/* Lock Overlay Inside Felt Bed so Table Rails & Pockets Remain Visible */}
-                    {!unlocked && (
-                      <div className="absolute inset-0 z-20 bg-black/68 backdrop-blur-[1.5px] flex flex-col items-center justify-center gap-1.5 px-4 text-center rounded-[8px]">
-                        <div className="w-10 h-10 rounded-full bg-white/15 border border-white/25 flex items-center justify-center">
-                          <Lock className="w-4 h-4 text-amber-300" strokeWidth={2.2} />
-                        </div>
-                        <span className="text-[12px] font-bold text-white drop-shadow line-clamp-2">
-                          {lockReason ?? 'Locked Championship'}
-                        </span>
-                      </div>
-                    )}
-                  </div>
-                </div>
+                <ChampionshipTableCard
+                  champ={champ}
+                  idx={idx}
+                  rec={rec}
+                  lockReason={lockReason}
+                  cardBox={cardBox}
+                  isSelected={isSelected}
+                  onActivate={handleCardActivate}
+                />
               );
             }}
           />

@@ -335,8 +335,6 @@ export function drawAimGuidelines(
         const tangentX = tx * sign;
         const tangentY = ty * sign;
 
-        const cutFactor = Math.sqrt(Math.max(0, 1 - alignment * alignment));
-        
         // Use the same reduced length for visual balance
         const baseDefLen = Math.min(safeDeflectionLen * 0.4, 200);
 

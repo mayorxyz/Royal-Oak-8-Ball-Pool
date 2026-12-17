@@ -74,7 +74,7 @@ export const WalletHistoryScreen: React.FC = () => {
             <Card padding="sm" className="flex-1 min-h-0 flex flex-col justify-center">
               <div className="text-[11px] text-[#8A8A8E] truncate">Practice cap</div>
               <div className="text-[clamp(16px,2.6dvw,24px)] font-bold font-num text-[#111111] leading-tight">
-                {practiceRemaining}/{ECONOMY_CONFIG.practiceDailyCap}
+                {formatDollar(practiceRemaining)}/{formatDollar(ECONOMY_CONFIG.practiceDailyCap)}
               </div>
             </Card>
           </div>
@@ -84,7 +84,7 @@ export const WalletHistoryScreen: React.FC = () => {
             <div className="px-3 py-2 border-b border-[#ECECEE] flex items-center justify-between shrink-0">
               <h2 className="text-[13px] sm:text-[15px] font-semibold text-[#111111]">Recent transactions</h2>
               <span className="text-[11px] font-num text-[#8A8A8E]">
-                {transactions.length} entries
+                {formatNumber(transactions.length)} entries
               </span>
             </div>
 

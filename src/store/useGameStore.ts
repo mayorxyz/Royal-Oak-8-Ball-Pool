@@ -15,6 +15,7 @@ import {
   getUserCurrentOpponent,
 } from '../modes/tournaments';
 import { BotTier, PlayKind, PlayerGroup, PoolVariant, TourId } from '../modes/types';
+import { DEV_MODE_ENABLED } from '../utils/devMode';
 import { useProgressionStore } from './useProgressionStore';
 
 export type ScreenId =
@@ -277,6 +278,7 @@ export const useGameStore = create<GameSessionState>((set, get) => ({
 
   navigate: (screen) =>
     set((s) => {
+      if (screen === 'simulator' && !DEV_MODE_ENABLED) return s;
       if (s.screen === screen) return s;
       const shouldPushHistory = s.screen !== 'splash' && s.screen !== 'loading';
       const nextHistory =

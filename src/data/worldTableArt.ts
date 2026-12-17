@@ -265,7 +265,7 @@ const FELTS: Record<WorldFeltId, Felt> = {
     }
     relief(c, () => circle(c, w * 0.8, 70, 34), acc, 0, 4);
   },
-  cloudScrolls: (c, w, h, base, acc) => {
+  cloudScrolls: (c, _w, h, base, acc) => {
     for (let row = 0; row < 4; row++)
       for (let col = -1; col < 6; col++) {
         const x = col * 200 + (row % 2) * 100 + 60, y = row * (h / 4) + 62;

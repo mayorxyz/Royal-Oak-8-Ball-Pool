@@ -3,11 +3,12 @@ class SoundEngine {
   private out: AudioNode | null = null;
   private noiseBuffer: AudioBuffer | null = null;
   private muted = false;
+  private backgrounded = false;
   private lastBallClickAt = 0;
   private lastCushionAt = 0;
 
   private ensureContext(): AudioContext | null {
-    if (this.muted || typeof window === 'undefined') return null;
+    if (this.muted || this.backgrounded || typeof window === 'undefined') return null;
     const AudioCtx = window.AudioContext || (window as unknown as { webkitAudioContext?: typeof AudioContext }).webkitAudioContext;
     if (!AudioCtx) return null;
 
@@ -93,6 +94,25 @@ class SoundEngine {
 
   public setMuted(muted: boolean): void {
     this.muted = muted;
+    if (muted && this.ctx && this.ctx.state === 'running') {
+      this.ctx.suspend().catch(() => {});
+    } else if (!muted && !this.backgrounded && this.ctx && this.ctx.state === 'suspended') {
+      this.ctx.resume().catch(() => {});
+    }
+  }
+
+  public suspendForBackground(): void {
+    this.backgrounded = true;
+    if (this.ctx && this.ctx.state === 'running') {
+      this.ctx.suspend().catch(() => {});
+    }
+  }
+
+  public resumeFromBackground(): void {
+    this.backgrounded = false;
+    if (!this.muted && this.ctx && this.ctx.state === 'suspended') {
+      this.ctx.resume().catch(() => {});
+    }
   }
 
   public isMuted(): boolean {

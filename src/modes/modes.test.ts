@@ -487,7 +487,7 @@ assert.equal(posInRes.won, true);
 const orderCh = generateChallenge(2);
 assert.equal(orderCh.type, 'ordered_pot');
 assert.ok(orderCh.orderedBallIds && orderCh.orderedBallIds.length >= 2);
-const [firstSeqId, secondSeqId] = orderCh.orderedBallIds;
+const [, secondSeqId] = orderCh.orderedBallIds;
 const wrongOrderHit = evaluateChallengeShot({
   challenge: orderCh,
   runtime: createChallengeInitialRuntime(),

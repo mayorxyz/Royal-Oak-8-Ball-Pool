@@ -31,7 +31,6 @@ export function evaluateNineBallTurn(ctx: TurnContext): TurnOutcome {
     currentPlayer,
     isBreak,
     isPushOutShot,
-    calledPocketId,
     shotsTaken,
     consecutiveFouls,
     bankDoneInStage,

@@ -1,5 +1,6 @@
-import React from 'react';
+import React, { useEffect, useRef } from 'react';
 import { X } from 'lucide-react';
+import { pushBackOverlay } from '../../utils/backStack';
 
 interface ModalProps {
   open: boolean;
@@ -26,6 +27,14 @@ export const Modal: React.FC<ModalProps> = ({
   zLayer = 'modal',
   children,
 }) => {
+  const onCloseRef = useRef(onClose);
+  onCloseRef.current = onClose;
+
+  useEffect(() => {
+    if (!open) return;
+    return pushBackOverlay(() => onCloseRef.current());
+  }, [open]);
+
   if (!open) return null;
 
   const zClass = zLayer === 'interrupt' ? 'z-50' : 'z-40';
