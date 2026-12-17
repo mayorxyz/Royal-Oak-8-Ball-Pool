@@ -41,7 +41,7 @@ export const WorldCard: React.FC<WorldCardProps> = ({
   const sizeClass = showcase
     ? 'w-full h-full rounded-[22px] p-4 sm:p-5 border-2'
     : compactGrid
-    ? 'w-full h-[112px] rounded-[16px] p-2.5 border'
+    ? 'w-full h-[170px] rounded-[16px] p-2.5 border'
     : `${
         fullWidth
           ? 'w-full h-[170px] h-short:h-[170px]'

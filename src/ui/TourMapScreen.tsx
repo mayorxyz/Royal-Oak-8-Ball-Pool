@@ -246,7 +246,7 @@ export const TourMapScreen: React.FC = () => {
         </div>
       ) : (
         /* Tablet Landscape Layout: Paged 5-World Row + Stage Matrix + Stage Details (Zero Scroll) */
-        <div className="flex-1 min-h-0 flex flex-col gap-2 overflow-hidden">
+        <div className="flex-1 min-h-0 flex flex-col gap-2 pb-6 overflow-hidden">
           <div className="shrink-0 flex items-center gap-2">
             <button
               type="button"
