@@ -259,7 +259,7 @@ export const ShopScreen: React.FC = () => {
         <div className="flex-1 min-h-0 flex flex-row gap-2 overflow-hidden">
           <div className="flex-[1.2] min-w-0 min-h-0 flex flex-col gap-1.5 overflow-hidden">
             {/* Category Tabs + Filter/Sort */}
-            <div className="shrink-0 flex items-center justify-between gap-1.5 min-h-[44px]">
+            <div className="shrink-0 flex items-center justify-between gap-1.5 min-h-[36px]">
               <div className="flex items-center gap-0.5 bg-white border border-[#E2E2E7] rounded-full p-0.5 shrink-0">
                 {(
                   [
@@ -277,7 +277,7 @@ export const ShopScreen: React.FC = () => {
                         soundEngine.playUiTap();
                         setTab(c.id);
                       }}
-                      className={`press-feedback min-h-[44px] px-2.5 sm:px-3 rounded-full inline-flex items-center gap-1 text-[11px] sm:text-[12px] font-bold cursor-pointer transition-colors ${
+                      className={`press-feedback min-h-[34px] px-2 sm:px-2.5 rounded-full inline-flex items-center gap-1 text-[10px] sm:text-[11px] font-bold cursor-pointer transition-colors ${
                         active
                           ? 'bg-[#111111] text-white'
                           : 'text-[#6E6E74] hover:text-[#111111]'
@@ -295,18 +295,18 @@ export const ShopScreen: React.FC = () => {
                   type="button"
                   onClick={cycleFilter}
                   aria-label={`Filter: ${filter}`}
-                  className="press-feedback min-h-[44px] min-w-[44px] px-2.5 rounded-full bg-white hover:bg-[#F7F7F9] border border-[#E2E2E7] text-[11px] font-bold text-[#111111] inline-flex items-center justify-center gap-1 capitalize cursor-pointer"
+                  className="press-feedback min-h-[34px] min-w-[34px] px-2 rounded-full bg-white hover:bg-[#F7F7F9] border border-[#E2E2E7] text-[10px] sm:text-[11px] font-bold text-[#111111] inline-flex items-center justify-center gap-1 capitalize cursor-pointer"
                 >
-                  <Filter className="w-3.5 h-3.5 text-[#F05A1A] shrink-0" strokeWidth={2.1} />
+                  <Filter className="w-3 h-3 text-[#F05A1A] shrink-0" strokeWidth={2.1} />
                   <span className="hidden min-[620px]:inline">{filter}</span>
                 </button>
                 <button
                   type="button"
                   onClick={cycleSort}
                   aria-label={`Sort: ${sortMode}`}
-                  className="press-feedback min-h-[44px] min-w-[44px] px-2.5 rounded-full bg-white hover:bg-[#F7F7F9] border border-[#E2E2E7] text-[11px] font-bold text-[#111111] inline-flex items-center justify-center gap-1 cursor-pointer"
+                  className="press-feedback min-h-[34px] min-w-[34px] px-2 rounded-full bg-white hover:bg-[#F7F7F9] border border-[#E2E2E7] text-[10px] sm:text-[11px] font-bold text-[#111111] inline-flex items-center justify-center gap-1 cursor-pointer"
                 >
-                  <ArrowUpDown className="w-3.5 h-3.5 shrink-0" strokeWidth={2.1} />
+                  <ArrowUpDown className="w-3 h-3 shrink-0" strokeWidth={2.1} />
                   <span className="hidden min-[680px]:inline">
                     {sortMode === 'price_asc' ? 'Low' : sortMode === 'price_desc' ? 'High' : 'Sort'}
                   </span>
