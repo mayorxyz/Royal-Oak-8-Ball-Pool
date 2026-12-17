@@ -24,6 +24,7 @@ export const TOURNAMENT_TABLES: Record<TournamentId, TableClothSkin> = {
     railSightColor: '#FDE047',
     pocketType: 'net',
     centerLogo: 'RIO',
+    centerLogoStyle: 'wave_playful',
     feltNoise: 0.04,
     vignette: 0.16,
     feltPattern: {
@@ -49,6 +50,7 @@ export const TOURNAMENT_TABLES: Record<TournamentId, TableClothSkin> = {
     railSightColor: '#F3D081',
     pocketType: 'drop',
     centerLogo: 'AMSTERDAM',
+    centerLogoStyle: 'hollow_serif',
     feltNoise: 0.035,
     vignette: 0.18,
     feltPattern: {
@@ -74,6 +76,7 @@ export const TOURNAMENT_TABLES: Record<TournamentId, TableClothSkin> = {
     railSightColor: '#F5D06B',
     pocketType: 'drop',
     centerLogo: 'BARCELONA',
+    centerLogoStyle: 'arched_crest',
     feltNoise: 0.036,
     vignette: 0.2,
     feltPattern: {
@@ -99,6 +102,7 @@ export const TOURNAMENT_TABLES: Record<TournamentId, TableClothSkin> = {
     railSightColor: '#F472B6',
     pocketType: 'drop',
     centerLogo: 'TOKYO',
+    centerLogoStyle: 'cyber_tracked',
     feltNoise: 0.028,
     vignette: 0.14,
     feltPattern: {
@@ -124,6 +128,7 @@ export const TOURNAMENT_TABLES: Record<TournamentId, TableClothSkin> = {
     railSightColor: '#FDE68A',
     pocketType: 'drop',
     centerLogo: 'SINGAPORE',
+    centerLogoStyle: 'tall_deco',
     feltNoise: 0.032,
     vignette: 0.2,
     feltPattern: {
@@ -149,6 +154,7 @@ export const TOURNAMENT_TABLES: Record<TournamentId, TableClothSkin> = {
     railSightColor: '#FEF08A',
     pocketType: 'drop',
     centerLogo: 'MONTE CARLO',
+    centerLogoStyle: 'stacked_serif_crest',
     feltNoise: 0.028,
     vignette: 0.22,
     feltPattern: {

@@ -23,6 +23,7 @@ import {
   clamp01,
   darkenHex,
   lightenHex,
+  type CenterLogoStyle,
   type Rarity,
   type RawTableSkin,
   type TableClothSkin,
@@ -48,6 +49,7 @@ function makeTable(cfg: {
   trim: string;
   pocketType: 'drop' | 'net';
   centerLogo?: string;
+  centerLogoStyle?: CenterLogoStyle;
   feltNoise?: number;
   vignette?: number;
   clothWeave?: number;
@@ -68,6 +70,7 @@ function makeTable(cfg: {
     railTrim: cfg.trim,
     pocketType: cfg.pocketType,
     centerLogo: cfg.centerLogo,
+    centerLogoStyle: cfg.centerLogoStyle,
     feltNoise: clamp01(cfg.feltNoise ?? 0.06),
     vignette: clamp01(cfg.vignette ?? 0.2),
     clothWeave: clamp01(cfg.clothWeave ?? 0.35),
@@ -90,6 +93,7 @@ function makeDesignedTable(t: {
   feltPattern?: PatternSpec;
   railCarving?: CarvingSpec;
   centerLogo?: string;
+  centerLogoStyle?: CenterLogoStyle;
 }): DesignedTable {
   return {
     id: t.id,
@@ -104,6 +108,7 @@ function makeDesignedTable(t: {
     railTrim: t.trim,
     pocketType: t.pocket,
     centerLogo: t.centerLogo,
+    centerLogoStyle: t.centerLogoStyle,
     feltNoise: 0.05,
     vignette: 0.18,
     feltPattern: t.feltPattern,
@@ -255,6 +260,7 @@ export const CORE_TABLE_SKINS: RawTableSkin[] = [
     trim: '#e0b23a',
     pocketType: 'drop',
     centerLogo: 'MAYOR CUP',
+    centerLogoStyle: 'arched_crest',
     feltNoise: 0.04,
     vignette: 0.22,
     clothWeave: 0.28,
@@ -413,6 +419,7 @@ export const CHAMPIONSHIP_DESIGNED_TABLES: DesignedTable[] = [
     trim: '#e2e8f0',
     pocket: 'drop',
     centerLogo: 'STEEL BALL',
+    centerLogoStyle: 'stencil_cut',
     feltPattern: { id: 'brushedSteel', colors: ['#2d3b48', '#1e2832', '#94a3b8', '#cbd5e1'], scale: 1.1, opacity: 0.5 },
     railCarving: { kind: 'riveted', wood: '#3d4752', accent: '#e2e8f0' },
   }),
@@ -427,6 +434,7 @@ export const CHAMPIONSHIP_DESIGNED_TABLES: DesignedTable[] = [
     trim: '#d98a43',
     pocket: 'net',
     centerLogo: 'BRONZE OPEN',
+    centerLogoStyle: 'stacked_split',
     feltPattern: { id: 'herringbone', colors: ['#4a3222', '#382416', '#67462f', '#d98a43'], scale: 1.1, opacity: 0.54 },
     railCarving: { kind: 'rope', wood: '#2b1a10', accent: '#d98a43' },
   }),
@@ -441,6 +449,7 @@ export const CHAMPIONSHIP_DESIGNED_TABLES: DesignedTable[] = [
     trim: '#d8e0ea',
     pocket: 'drop',
     centerLogo: 'SILVER CLASSIC',
+    centerLogoStyle: 'tall_deco',
     feltPattern: { id: 'herringbone', colors: ['#223c58', '#172a3e', '#33577a', '#cbd5e1'], scale: 1.0, opacity: 0.5 },
     railCarving: { kind: 'greekKey', wood: '#282f38', accent: '#cbd5e1' },
   }),
@@ -455,6 +464,7 @@ export const CHAMPIONSHIP_DESIGNED_TABLES: DesignedTable[] = [
     trim: '#e0f2fe',
     pocket: 'drop',
     centerLogo: 'ARCTIC TROPHY',
+    centerLogoStyle: 'hollow_double',
     feltPattern: { id: 'frost', colors: ['#3b7496', '#6cb2d4', '#e0f2fe'], scale: 1.2, opacity: 0.52 },
     railCarving: { kind: 'celtic', wood: '#dcd4c4', accent: '#3b82a6' },
   }),
@@ -469,6 +479,7 @@ export const CHAMPIONSHIP_DESIGNED_TABLES: DesignedTable[] = [
     trim: '#eab308',
     pocket: 'drop',
     centerLogo: 'GOLD MASTERS',
+    centerLogoStyle: 'engraved_serif',
     feltPattern: { id: 'filigree', colors: ['#142d4c', '#0d1f36', '#eab308', '#fde68a'], scale: 1.15, opacity: 0.5 },
     railCarving: { kind: 'vine', wood: '#401e12', accent: '#eab308' },
   }),
@@ -483,6 +494,7 @@ export const CHAMPIONSHIP_DESIGNED_TABLES: DesignedTable[] = [
     trim: '#e5b842',
     pocket: 'net',
     centerLogo: 'CRIMSON CROWN',
+    centerLogoStyle: 'italic_ribbon',
     feltPattern: { id: 'filigree', colors: ['#781423', '#4f0a15', '#e5b842', '#fce7a2'], scale: 1.1, opacity: 0.52 },
     railCarving: { kind: 'celtic', wood: '#331015', accent: '#e5b842' },
   }),
@@ -497,6 +509,7 @@ export const CHAMPIONSHIP_DESIGNED_TABLES: DesignedTable[] = [
     trim: '#c87a4b',
     pocket: 'drop',
     centerLogo: 'SHADOW SLATE',
+    centerLogoStyle: 'offset_echo',
     feltPattern: { id: 'damascus', colors: ['#151a20', '#242d37', '#394654', '#1a2028'], scale: 1.35, seed: 42, opacity: 0.6 },
     railCarving: { kind: 'riveted', wood: '#14171c', accent: '#c87a4b' },
   }),
@@ -511,6 +524,7 @@ export const CHAMPIONSHIP_DESIGNED_TABLES: DesignedTable[] = [
     trim: '#e2b644',
     pocket: 'drop',
     centerLogo: 'EMERALD CUP',
+    centerLogoStyle: 'arched_cupped',
     feltPattern: { id: 'filigree', colors: ['#0d5c3b', '#073924', '#e2b644', '#a7f3d0'], scale: 1.2, opacity: 0.5 },
     railCarving: { kind: 'vine', wood: '#362012', accent: '#e2b644' },
   }),
@@ -525,6 +539,7 @@ export const CHAMPIONSHIP_DESIGNED_TABLES: DesignedTable[] = [
     trim: '#e2e8f0',
     pocket: 'drop',
     centerLogo: 'PLATINUM',
+    centerLogoStyle: 'cyber_tracked',
     feltPattern: { id: 'circuit', colors: ['#313b47', '#94a3b8', '#7dd3fc'], scale: 1.1, opacity: 0.54 },
     railCarving: { kind: 'circuit', wood: '#11151b', accent: '#7dd3fc' },
   }),
@@ -539,6 +554,7 @@ export const CHAMPIONSHIP_DESIGNED_TABLES: DesignedTable[] = [
     trim: '#f59e0b',
     pocket: 'drop',
     centerLogo: 'OBSIDIAN',
+    centerLogoStyle: 'slanted_speed',
     feltPattern: { id: 'marble', colors: ['#141219', '#f59e0b', '#272033'], scale: 1.35, seed: 29, opacity: 0.54 },
     railCarving: { kind: 'dragonScale', wood: '#0b0a0e', accent: '#f59e0b' },
   }),

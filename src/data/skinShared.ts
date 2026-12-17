@@ -83,6 +83,26 @@ export interface CueSkin {
 // TABLE TYPES
 // ----------------------------------------------------------------------------
 
+export type CenterLogoStyle =
+  | 'arched_crest'
+  | 'stencil_cut'
+  | 'stacked_split'
+  | 'tall_deco'
+  | 'hollow_double'
+  | 'engraved_serif'
+  | 'italic_ribbon'
+  | 'offset_echo'
+  | 'arched_cupped'
+  | 'cyber_tracked'
+  | 'slanted_speed'
+  | 'monogram_caps'
+  | 'octagon_plaque'
+  | 'pillared_roman'
+  | 'diamond_badge'
+  | 'wave_playful'
+  | 'hollow_serif'
+  | 'stacked_serif_crest';
+
 export interface TableClothSkin {
   id: string;
   name: string;
@@ -97,6 +117,7 @@ export interface TableClothSkin {
   railTrim: string;
   pocketType?: 'drop' | 'net';
   centerLogo?: string;
+  centerLogoStyle?: CenterLogoStyle;
   feltNoise?: number;
   vignette?: number;
   /** Rail sight diamond / marker color along cushion top */

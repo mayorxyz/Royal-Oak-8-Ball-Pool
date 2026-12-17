@@ -24,6 +24,7 @@ import {
 import { renderCarvingCanvas, renderPatternCanvas } from '../data/designPatterns';
 import { getTableTexture, migrateTableSkin, type TableClothSkin } from '../data/tables';
 import type { WorldTableSkin } from '../data/worldTables';
+import { drawCenterLogoWatermark } from './centerLogo';
 import { drawPocketVisual, drawTablePockets, traceTableBedWithPocketCutouts } from './pockets';
 import {
   createCanvas,
@@ -65,6 +66,20 @@ const MAX_MINI_TABLE_CACHE = 20;
 const tableSpriteCache = new Map<string, HTMLCanvasElement>();
 const cardTableSpriteCache = new Map<string, HTMLCanvasElement>();
 const miniTableSpriteCache = new Map<string, HTMLCanvasElement>();
+
+let fontCacheEpoch = 0;
+if (typeof document !== 'undefined' && document.fonts?.ready) {
+  document.fonts.ready
+    .then(() => {
+      fontCacheEpoch += 1;
+      tableSpriteCache.clear();
+      cardTableSpriteCache.clear();
+      miniTableSpriteCache.clear();
+    })
+    .catch(() => {
+      // Offline / unsupported font loading — system fallbacks already rendered cleanly
+    });
+}
 
 function lruGet(cache: Map<string, HTMLCanvasElement>, key: string): HTMLCanvasElement | undefined {
   const hit = cache.get(key);
@@ -246,13 +261,16 @@ function buildTableSpriteInternal(
     ctx.fill();
 
     if (skin.centerLogo) {
-      ctx.save();
-      ctx.fillStyle = 'rgba(255, 255, 255, 0.14)';
-      ctx.font = '600 44px Inter, system-ui, sans-serif';
-      ctx.textAlign = 'center';
-      ctx.textBaseline = 'middle';
-      ctx.fillText(skin.centerLogo, TABLE_WIDTH * 0.5, TABLE_HEIGHT * 0.5, TABLE_WIDTH * 0.44);
-      ctx.restore();
+      drawCenterLogoWatermark(
+        ctx,
+        skin.centerLogo,
+        skin.id,
+        skin.centerLogoStyle,
+        TABLE_WIDTH * 0.5,
+        TABLE_HEIGHT * 0.5,
+        TABLE_WIDTH * 0.44,
+        TABLE_HEIGHT * 0.34
+      );
     }
 
     ctx.fillStyle = skin.feltSecondary;
@@ -557,13 +575,16 @@ function buildTableSpriteInternal(
   ctx.fill();
 
   if (skin.centerLogo) {
-    ctx.save();
-    ctx.fillStyle = 'rgba(255, 255, 255, 0.14)';
-    ctx.font = '600 44px Inter, system-ui, sans-serif';
-    ctx.textAlign = 'center';
-    ctx.textBaseline = 'middle';
-    ctx.fillText(skin.centerLogo, TABLE_WIDTH * 0.5, TABLE_HEIGHT * 0.5, TABLE_WIDTH * 0.44);
-    ctx.restore();
+    drawCenterLogoWatermark(
+      ctx,
+      skin.centerLogo,
+      skin.id,
+      skin.centerLogoStyle,
+      TABLE_WIDTH * 0.5,
+      TABLE_HEIGHT * 0.5,
+      TABLE_WIDTH * 0.44,
+      TABLE_HEIGHT * 0.34
+    );
   }
 
   const aoTop = 0.22 + tex.cushionShade * 0.24;
@@ -717,7 +738,7 @@ export function getFullTableSprite(
   // so mobile WebViews never hit VRAM pressure while staying razor-sharp on Retina screens.
   const effectiveScale =
     quality === 'low' ? Math.min(1.25, d) : Math.min(2, Math.max(1.25, d));
-  const key = `${rawSkin.id}@${effectiveScale.toFixed(2)}:${quality}`;
+  const key = `${rawSkin.id}@${effectiveScale.toFixed(2)}:${quality}:f${fontCacheEpoch}`;
   return buildTableSpriteInternal(
     rawSkin,
     effectiveScale,
@@ -737,7 +758,7 @@ export function getCardTableSprite(
   // use ~1-2 MB instead of 43.5 MB and paint in ~2ms on mobile phones.
   const rawScale = targetLongEdgePx / OUTER_WIDTH;
   const quantizedScale = rawScale <= 0.62 ? 0.55 : 0.82;
-  const key = `card:${rawSkin.id}@${quantizedScale}`;
+  const key = `card:${rawSkin.id}@${quantizedScale}:f${fontCacheEpoch}`;
   return buildTableSpriteInternal(
     rawSkin,
     quantizedScale,
@@ -764,7 +785,7 @@ export function getMiniTableSprite(
     tex.diamond === 'none' ? skin.railTrim : worldSkin?.diamonds ?? tex.diamondColor;
   const w = Math.round(width);
   const h = Math.round(height);
-  const key = `${skin.id}:${w}x${h}@${d}`;
+  const key = `${skin.id}:${w}x${h}@${d}:f${fontCacheEpoch}`;
   const cached = lruGet(miniTableSpriteCache, key);
   if (cached) return cached;
 
@@ -874,11 +895,16 @@ export function getMiniTableSprite(
   ctx.stroke();
 
   if (skin.centerLogo) {
-    ctx.fillStyle = 'rgba(255, 255, 255, 0.14)';
-    ctx.font = `600 ${Math.max(10, Math.round(feltH * 0.15))}px Inter, system-ui, sans-serif`;
-    ctx.textAlign = 'center';
-    ctx.textBaseline = 'middle';
-    ctx.fillText(skin.centerLogo, w * 0.5, h * 0.5 + 0.5, feltW * 0.62);
+    drawCenterLogoWatermark(
+      ctx,
+      skin.centerLogo,
+      skin.id,
+      skin.centerLogoStyle,
+      w * 0.5,
+      h * 0.5 + 0.5,
+      feltW * 0.62,
+      feltH * 0.52
+    );
   }
   ctx.restore();
 

@@ -1,5 +1,5 @@
 import type { CarvingSpec, PatternSpec } from './designPatterns';
-import type { Rarity, TableClothSkin } from './skinShared';
+import type { CenterLogoStyle, Rarity, TableClothSkin } from './skinShared';
 
 export type FeltPattern = 'plain' | 'worsted' | 'brushed';
 
@@ -68,6 +68,7 @@ export function makeWorldTable(cfg: {
   feltDesign?: PatternSpec;
   railCarving?: CarvingSpec;
   centerLogo?: string;
+  centerLogoStyle?: CenterLogoStyle;
   vignette?: number;
   feltNoise?: number;
 }): WorldTableSkin {
@@ -92,6 +93,7 @@ export function makeWorldTable(cfg: {
     feltPattern: cfg.feltDesign,
     railCarving: cfg.railCarving,
     centerLogo: cfg.centerLogo,
+    centerLogoStyle: cfg.centerLogoStyle,
     feltNoise:
       cfg.feltNoise ??
       (cfg.feltPattern === 'brushed' ? 0.068 : cfg.feltPattern === 'worsted' ? 0.036 : 0.05),
@@ -213,6 +215,7 @@ export const WORLD_TABLE_SKINS: WorldTableSkin[] = [
     feltPattern: 'worsted',
     railGrain: 'rosewood',
     centerLogo: 'ROYAL',
+    centerLogoStyle: 'monogram_caps',
     feltDesign: { id: 'rosette', colors: ['#5a1f3a', '#e2bd45'], opacity: 1 },
     railCarving: { kind: 'vine', wood: '#3a1a14', accent: '#e2bd45' },
   }),
@@ -264,6 +267,7 @@ export const WORLD_TABLE_SKINS: WorldTableSkin[] = [
     feltPattern: 'worsted',
     railGrain: 'burl_walnut',
     centerLogo: 'CHAMPIONSHIP',
+    centerLogoStyle: 'octagon_plaque',
     vignette: 0.2,
     feltDesign: { id: 'laurelWreath', colors: ['#0f6a6a', '#edc14a'], opacity: 1 },
     railCarving: { kind: 'laurel', wood: '#4a2a17', accent: '#edc14a' },
@@ -397,6 +401,7 @@ export const NINE_BALL_WORLD_TABLES: WorldTableSkin[] = [
     feltPattern: 'worsted',
     railGrain: 'mahogany',
     centerLogo: 'IMPERIAL',
+    centerLogoStyle: 'pillared_roman',
     feltDesign: { id: 'cloudScrolls', colors: ['#6a1424', '#e8c14e'], opacity: 1 },
     railCarving: { kind: 'greekKey', wood: '#3a160f', accent: '#e8c14e' },
   }),
@@ -431,6 +436,7 @@ export const NINE_BALL_WORLD_TABLES: WorldTableSkin[] = [
     feltPattern: 'worsted',
     railGrain: 'hickory',
     centerLogo: 'MASTERS',
+    centerLogoStyle: 'diamond_badge',
     vignette: 0.2,
     feltDesign: { id: 'nineRack', colors: ['#0e4f7a', '#f0c24a'], opacity: 1 },
     railCarving: { kind: 'celtic', wood: '#4a2a17', accent: '#f0c24a' },
