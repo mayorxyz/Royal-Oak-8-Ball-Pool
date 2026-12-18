@@ -83,37 +83,21 @@ for (const cue of CUE_SKINS) {
   assert.ok(proGuide.maxGuideDistance >= 340, `${cue.id}: pro maxGuideDistance too small`);
 }
 
-// 2. Aim guide scales strictly monotonically across starter -> rare -> epic -> legendary (no 1.35 cap!)
+// 2. Every cue must use the exact same default aim guidelines regardless of its aim rating
 const aimProgression = [starter, rareWalnut, rareAsh, epicEbony, epicPearl, legRoyal, legNebula];
-for (let i = 1; i < aimProgression.length; i++) {
-  const prev = computeCueGuideMetrics({ aimLength: aimProgression[i - 1].aimLength, isProSetting: false });
-  const curr = computeCueGuideMetrics({ aimLength: aimProgression[i].aimLength, isProSetting: false });
-  assert.ok(
-    curr.objectPathLength > prev.objectPathLength,
-    `${aimProgression[i].id} objectPathLength (${curr.objectPathLength}) should exceed ${aimProgression[i - 1].id} (${prev.objectPathLength})`
-  );
-  assert.ok(
-    curr.deflectionLength > prev.deflectionLength,
-    `${aimProgression[i].id} deflectionLength (${curr.deflectionLength}) should exceed ${aimProgression[i - 1].id} (${prev.deflectionLength})`
-  );
-  assert.ok(
-    curr.bounceLength > prev.bounceLength,
-    `${aimProgression[i].id} bounceLength (${curr.bounceLength}) should exceed ${aimProgression[i - 1].id} (${prev.bounceLength})`
-  );
-
-  const prevPro = computeCueGuideMetrics({ aimLength: aimProgression[i - 1].aimLength, isProSetting: true });
-  const currPro = computeCueGuideMetrics({ aimLength: aimProgression[i].aimLength, isProSetting: true });
-  assert.ok(
-    currPro.maxGuideDistance > prevPro.maxGuideDistance,
-    `${aimProgression[i].id} pro guide (${currPro.maxGuideDistance}) should exceed ${aimProgression[i - 1].id} (${prevPro.maxGuideDistance})`
-  );
+const defaultGuide = computeCueGuideMetrics({ aimLength: 1, isProSetting: false });
+const defaultProGuide = computeCueGuideMetrics({ aimLength: 1, isProSetting: true });
+for (const cue of CUE_SKINS) {
+  const guide = computeCueGuideMetrics({ aimLength: cue.aimLength, isProSetting: false });
+  assert.deepEqual(guide, defaultGuide, `${cue.id}: standard guide must match default guidelines`);
+  const proGuide = computeCueGuideMetrics({ aimLength: cue.aimLength, isProSetting: true });
+  assert.deepEqual(proGuide, defaultProGuide, `${cue.id}: pro guide must match default guidelines`);
 }
-
-// Legendary Nebula should have dramatically longer guides than House Maple
-const starterGuide = computeCueGuideMetrics({ aimLength: starter.aimLength, isProSetting: false });
-const nebulaGuide = computeCueGuideMetrics({ aimLength: legNebula.aimLength, isProSetting: false });
-assert.ok(nebulaGuide.objectPathLength >= starterGuide.objectPathLength * 4);
-assert.ok(nebulaGuide.bounceLength >= starterGuide.bounceLength * 4);
+for (const cue of aimProgression) {
+  assert.equal(computeCueGuideMetrics({ aimLength: cue.aimLength, isProSetting: false }).objectPathLength, 72);
+  assert.equal(computeCueGuideMetrics({ aimLength: cue.aimLength, isProSetting: false }).deflectionLength, 46);
+  assert.equal(computeCueGuideMetrics({ aimLength: cue.aimLength, isProSetting: false }).bounceLength, 85);
+}
 
 // 3. Power scales initial shot speed and travel distance monotonically without tunneling
 assert.equal(getEffectivePowerMultiplier(1), 1);

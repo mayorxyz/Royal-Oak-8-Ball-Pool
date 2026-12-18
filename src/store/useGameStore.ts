@@ -1,7 +1,7 @@
 import { create } from 'zustand';
 import { BOT_NAMES, getChampionshipOpponentName } from '../ai/botEngine';
 import { getGameMode, getPoolMode } from '../modes';
-import { generateChallenge } from '../modes/challenges';
+import { generateRandomChallenge, rollChallengeSeed } from '../modes/challenges';
 import { getChampionshipById, getChampionships } from '../modes/championships';
 import { getEffectiveEventBotName, getEffectiveEventTier, getLiveEventById } from '../modes/events';
 import { MODES_CONFIG } from '../modes/modesConfig';
@@ -119,6 +119,7 @@ export interface GameSessionState {
   activeChampionshipId: string | null;
   activeChallengeLevel: number;
   activeChallengeSlot: number;
+  activeChallengeSeed: number;
   activeEventId: string | null;
   activeClubName: string | null;
   activeTournamentId: TournamentId | null;
@@ -172,7 +173,7 @@ export interface GameSessionState {
   startPractice: (variant?: PoolVariant) => void;
   startTourStage: (tourId: TourId, stageId: string) => void;
   startChampionship: (champId: string) => void;
-  startChallenge: (level: number, slotIndex?: number) => void;
+  startChallenge: (level: number, seed?: number) => void;
   startEventMatch: (eventId: string) => void;
   startTournamentMatch: () => boolean;
   restartCurrentMatch: () => boolean;
@@ -235,6 +236,7 @@ export const useGameStore = create<GameSessionState>((set, get) => ({
   activeChampionshipId: null,
   activeChallengeLevel: 1,
   activeChallengeSlot: 0,
+  activeChallengeSeed: 0,
   activeEventId: null,
   activeClubName: null,
   activeTournamentId: null,
@@ -605,10 +607,11 @@ export const useGameStore = create<GameSessionState>((set, get) => ({
     }));
   },
 
-  startChallenge: (level, slotIndex = 0) => {
+  startChallenge: (level, seed) => {
     const safeLevel = Math.max(1, Math.floor(level));
-    const safeSlot = Math.max(0, Math.floor(slotIndex));
-    const ch = generateChallenge(safeLevel, safeSlot);
+    const safeSeed =
+      seed === undefined || !Number.isFinite(seed) ? rollChallengeSeed() : Math.floor(seed);
+    const ch = generateRandomChallenge(safeLevel, safeSeed);
     const shotLimit = ch.timeLimitSec ?? MODES_CONFIG.challenges.shotClockPerShotSec;
     set((s) => ({
       screen: 'loading',
@@ -624,7 +627,8 @@ export const useGameStore = create<GameSessionState>((set, get) => ({
       activeStageId: null,
       activeChampionshipId: null,
       activeChallengeLevel: safeLevel,
-      activeChallengeSlot: safeSlot,
+      activeChallengeSlot: 0,
+      activeChallengeSeed: safeSeed,
       activeEventId: null,
       activeClubName: null,
       activeEntryFee: 0,
@@ -793,7 +797,7 @@ export const useGameStore = create<GameSessionState>((set, get) => ({
       s.startChampionship(s.activeChampionshipId);
       return true;
     } else if (s.playKind === 'challenge') {
-      s.startChallenge(s.activeChallengeLevel, s.activeChallengeSlot);
+      s.startChallenge(s.activeChallengeLevel);
       return true;
     } else if (s.playKind === 'event' && s.activeEventId) {
       s.startEventMatch(s.activeEventId);

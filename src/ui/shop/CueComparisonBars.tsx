@@ -17,7 +17,7 @@ interface StatSpec {
 export const CueComparisonBars: React.FC<CueComparisonBarsProps> = ({ cue, equippedCue, compact }) => {
   const isSame = cue.id === equippedCue.id;
   const stats: StatSpec[] = [
-    { label: 'Aim guide', value: cue.aimLength, equippedValue: equippedCue.aimLength, max: 1.7 },
+    { label: 'Aim accuracy', value: cue.aimLength, equippedValue: equippedCue.aimLength, max: 1.7 },
     { label: 'Power', value: cue.power, equippedValue: equippedCue.power, max: 1.25 },
     { label: 'Spin', value: cue.spin, equippedValue: equippedCue.spin, max: 1.45 },
   ];

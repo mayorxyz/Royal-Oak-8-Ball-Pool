@@ -25,6 +25,34 @@ export default defineConfig(() => {
           if (fs.existsSync(distDir) && fs.existsSync(srcAssets)) {
             fs.cpSync(srcAssets, distAssets, {recursive: true, force: true});
           }
+          // Inject the full built asset list into the service worker precache manifest
+          // so the installed PWA works offline immediately after installation.
+          const swPath = path.join(distDir, 'sw.js');
+          if (fs.existsSync(distDir) && fs.existsSync(swPath)) {
+            const skipDirs = ['assets/aistudio/', 'src/'];
+            const files: string[] = [];
+            const walk = (dir: string, prefix = '') => {
+              for (const entry of fs.readdirSync(dir, {withFileTypes: true})) {
+                const rel = prefix ? `${prefix}/${entry.name}` : entry.name;
+                const full = path.join(dir, entry.name);
+                if (entry.isDirectory()) {
+                  if (skipDirs.some((skip) => `${rel}/` === skip || `${rel}/`.startsWith(skip))) {
+                    continue;
+                  }
+                  walk(full, rel);
+                } else if (entry.isFile() && rel !== 'sw.js') {
+                  files.push(`/${rel}`);
+                }
+              }
+            };
+            walk(distDir);
+            const swSrc = fs.readFileSync(swPath, 'utf8');
+            const injected = swSrc.replace(
+              'self.__PRECACHE_MANIFEST__',
+              JSON.stringify(files)
+            );
+            fs.writeFileSync(swPath, injected);
+          }
         },
       },
     ],

@@ -36,12 +36,12 @@ export function getEffectiveSpinMultiplier(cueSpin: number): number {
 }
 
 /**
- * Computes exact aim-guide line lengths from the equipped cue's `aimLength` (1.00 .. 1.70)
- * and the active mode/stage/pro restrictions.
+ * Computes aim-guide line lengths for the active mode/stage/pro restrictions.
+ * Every cue uses the same default guideline lengths — a cue's `aimLength`
+ * rating must not lengthen or alter the visual aim guide.
  */
 export function computeCueGuideMetrics(input: CueGuideMetricsInput): CueGuideMetrics {
   const {
-    aimLength,
     isProSetting,
     stageGuideMultiplier = 1,
     guideDisabled = false,
@@ -59,12 +59,10 @@ export function computeCueGuideMetrics(input: CueGuideMetricsInput): CueGuideMet
     };
   }
 
-  const safeAim = Number.isFinite(aimLength) && aimLength > 0 ? aimLength : 1;
   const safeGm =
     Number.isFinite(stageGuideMultiplier) && stageGuideMultiplier >= 0
       ? stageGuideMultiplier
       : 1;
-  const aimBonus = Math.max(0, safeAim - 1);
 
   const isReducedStage = safeGm < 0.999;
   const isRestricted = isProSetting || isReducedStage;
@@ -78,10 +76,10 @@ export function computeCueGuideMetrics(input: CueGuideMetricsInput): CueGuideMet
     scaleFactor = safeGm * userProCap;
   }
 
-  const maxGuideDistance = isRestricted ? Math.round(baseGuide * safeAim) : UNCAPPED_GUIDE_REACH;
-  const objectPathLength = Math.round((72 + aimBonus * 455) * scaleFactor);
-  const deflectionLength = Math.round((46 + aimBonus * 215) * scaleFactor);
-  const bounceLength = Math.round((85 + aimBonus * 535) * scaleFactor);
+  const maxGuideDistance = isRestricted ? Math.round(baseGuide) : UNCAPPED_GUIDE_REACH;
+  const objectPathLength = Math.round(72 * scaleFactor);
+  const deflectionLength = Math.round(46 * scaleFactor);
+  const bounceLength = Math.round(85 * scaleFactor);
 
   const showCushionBounce =
     !isProSetting &&

@@ -27,6 +27,7 @@ import { useGameStore } from '../store/useGameStore';
 import { useProgressionStore } from '../store/useProgressionStore';
 import { formatDollar, formatNumber } from '../utils/format';
 import { Chip, CoverflowCarousel, CurrencyIcon, NavRail, type CoverflowCardSize } from './components';
+import { InstallAppButton } from './components/InstallAppButton';
 
 type ModeCardThemeId =
   | 'eightBall'
@@ -435,6 +436,7 @@ export const MainMenu: React.FC = () => {
             </div>
 
             <div className="flex items-center gap-1 shrink-0">
+              <InstallAppButton />
               {utilityTiles.map((tile) => {
                 const Icon = tile.icon;
                 return (

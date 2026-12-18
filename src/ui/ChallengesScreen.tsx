@@ -1,16 +1,8 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
-import {
-  ChevronLeft,
-  ChevronRight,
-  Flame,
-  Play,
-  RotateCcw,
-  Shield,
-  Target,
-} from 'lucide-react';
+import { ChevronLeft, Flame, Play, RotateCcw, Shield, Target } from 'lucide-react';
 import { soundEngine } from '../audio/soundEngine';
 import { getBallSetSkin, getCueSkin, getTableSkin } from '../data/skins';
-import { generateChallengeBoard } from '../modes/challenges';
+import { generateRandomChallenge, rollChallengeSeed } from '../modes/challenges';
 import { renderPoolTable } from '../render/canvasRenderer';
 import { getSafeDpr } from '../render/textures';
 import { useGameStore } from '../store/useGameStore';
@@ -23,19 +15,16 @@ export const ChallengesScreen: React.FC = () => {
   const prog = useProgressionStore();
   const currentLevel = Math.max(1, prog.challengeProgress.currentLevel);
 
-  const [selectedLevel, setSelectedLevel] = useState<number>(currentLevel);
-  const [selectedSlot, setSelectedSlot] = useState<number>(0);
+  const [challengeSeed, setChallengeSeed] = useState<number>(() => rollChallengeSeed());
 
   useEffect(() => {
-    setSelectedLevel(currentLevel);
-    setSelectedSlot(0);
+    setChallengeSeed(rollChallengeSeed());
   }, [currentLevel]);
 
-  const challengeBoard = useMemo(
-    () => generateChallengeBoard(selectedLevel, 4),
-    [selectedLevel]
+  const challenge = useMemo(
+    () => generateRandomChallenge(currentLevel, challengeSeed),
+    [currentLevel, challengeSeed]
   );
-  const challenge = challengeBoard[selectedSlot] ?? challengeBoard[0];
 
   const tableSkin = getTableSkin(prog.equippedTableId);
   const ballSkin = getBallSetSkin(prog.equippedBallSetId);
@@ -96,14 +85,6 @@ export const ChallengesScreen: React.FC = () => {
     return () => observer.disconnect();
   }, [challenge, tableSkin, ballSkin, cueSkin, prog.settings.renderQuality]);
 
-  const stepLevel = (delta: number) => {
-    const next = Math.max(1, Math.min(currentLevel, selectedLevel + delta));
-    if (next === selectedLevel) return;
-    soundEngine.playUiTap();
-    setSelectedLevel(next);
-    setSelectedSlot(0);
-  };
-
   return (
     <div className="h-dvh w-dvw bg-[#EFEFF2] text-[#111111] dark:text-[#F3F4F6] flex flex-row safe-area-landscape gap-1.5 sm:gap-2 overflow-hidden">
       <NavRail activeTab="play" />
@@ -128,7 +109,7 @@ export const ChallengesScreen: React.FC = () => {
                 Infinite Challenges
               </h1>
               <p className="hidden md:block text-[10px] text-white/75 mt-0.5 leading-none truncate drop-shadow-[0_1px_2px_rgba(0,0,0,0.75)]">
-                Choose from 4 procedural challenges per tier · Endless difficulty scaling
+                Random challenge every play · Clear a tier to advance to the next
               </p>
             </div>
           </div>
@@ -155,93 +136,22 @@ export const ChallengesScreen: React.FC = () => {
 
         {/* Main Split Workspace */}
         <div className="flex-1 min-h-0 grid grid-cols-12 overflow-hidden gap-2">
-          {/* Left: Level Switcher + Live Pool Table Rack + 4-Challenge Picker */}
+          {/* Left: Current Tier + Live Pool Table Rack */}
           <div className="col-span-7 h-full min-h-0 flex flex-col overflow-hidden">
             <div className="flex-1 min-h-0 rounded-[18px] bg-white dark:bg-[#141720]/95 border border-[#E2E2E7] dark:border-white/12 p-2 flex flex-col justify-between gap-1.5 overflow-hidden">
-              {/* Level Switcher Strip */}
+              {/* Current Tier Strip */}
               <div className="flex items-center justify-between gap-1.5 shrink-0">
-                <div className="inline-flex items-center gap-0.5 rounded-full bg-[#F3F3F6] dark:bg-[#0E1118] border border-[#E4E4EA] dark:border-white/10 p-0.5">
-                  <button
-                    type="button"
-                    aria-label="Previous challenge tier"
-                    disabled={selectedLevel <= 1}
-                    onClick={() => stepLevel(-1)}
-                    className="press-feedback w-8 h-8 rounded-full bg-white dark:bg-[#1C202C] border border-[#E4E4EA] dark:border-white/12 text-[#111111] dark:text-[#F3F4F6] flex items-center justify-center cursor-pointer disabled:opacity-30 disabled:cursor-default"
-                  >
-                    <ChevronLeft className="w-3.5 h-3.5" strokeWidth={2.4} />
-                  </button>
-                  <span className="px-1 text-[10px] sm:text-[11px] font-num font-extrabold text-[#111111] dark:text-[#F3F4F6] whitespace-nowrap">
-                    TIER {formatNumber(selectedLevel)}
-                    <span className="text-[#78787E] dark:text-[#9CA3AF] font-semibold">/{formatNumber(currentLevel)}</span>
-                  </span>
-                  <button
-                    type="button"
-                    aria-label="Next challenge tier"
-                    disabled={selectedLevel >= currentLevel}
-                    onClick={() => stepLevel(1)}
-                    className="press-feedback w-8 h-8 rounded-full bg-white dark:bg-[#1C202C] border border-[#E4E4EA] dark:border-white/12 text-[#111111] dark:text-[#F3F4F6] flex items-center justify-center cursor-pointer disabled:opacity-30 disabled:cursor-default"
-                  >
-                    <ChevronRight className="w-3.5 h-3.5" strokeWidth={2.4} />
-                  </button>
-                </div>
-
-                {selectedLevel !== currentLevel ? (
-                  <button
-                    type="button"
-                    onClick={() => {
-                      soundEngine.playUiTap();
-                      setSelectedLevel(currentLevel);
-                      setSelectedSlot(0);
-                    }}
-                    className="press-feedback min-h-[44px] px-3 rounded-full bg-[#FFF1EA] dark:bg-[#F05A1A]/18 border border-[#F05A1A]/30 dark:border-[#F05A1A]/40 text-[#F05A1A] dark:text-[#FF8547] text-[11px] font-bold cursor-pointer shrink-0"
-                  >
-                    Latest ({formatNumber(currentLevel)})
-                  </button>
-                ) : (
-                  <span className="text-[10px] sm:text-[11px] font-semibold text-[#6E6E74] dark:text-[#9CA3AF] truncate hidden min-[640px]:inline">
-                    Pick any of 4 challenges below
-                  </span>
-                )}
+                <span className="inline-flex items-center px-2.5 min-h-[32px] rounded-full bg-[#111111] dark:bg-[#23293A] text-white text-[10px] sm:text-[11px] font-num font-extrabold whitespace-nowrap">
+                  TIER {formatNumber(currentLevel)}
+                </span>
+                <span className="text-[10px] sm:text-[11px] font-semibold text-[#6E6E74] dark:text-[#9CA3AF] truncate hidden min-[640px]:inline">
+                  Random challenge · Difficulty rises each tier
+                </span>
               </div>
 
               {/* Live Pool Table Rack */}
               <div className="flex-1 min-h-0 rounded-[13px] bg-[#14472E] border-2 border-[#5B3419] p-1 flex items-center justify-center overflow-hidden">
                 <canvas ref={previewCanvasRef} className="w-full h-full block rounded-[9px]" />
-              </div>
-
-              {/* Multi-Challenge Selector (4 Distinct Choices at a Time) */}
-              <div className="grid grid-cols-4 gap-1 shrink-0" role="radiogroup" aria-label="Choose a challenge">
-                {challengeBoard.map((item, idx) => {
-                  const active = idx === selectedSlot;
-                  return (
-                    <button
-                      key={`${item.level}-${idx}-${item.type}`}
-                      type="button"
-                      role="radio"
-                      aria-checked={active}
-                      onClick={() => {
-                        soundEngine.playUiTap();
-                        setSelectedSlot(idx);
-                      }}
-                      className={`press-feedback min-h-[44px] min-w-[44px] px-1.5 py-1 rounded-[11px] border text-left flex flex-col justify-center gap-0.5 cursor-pointer transition-all overflow-hidden ${
-                        active
-                          ? 'bg-[#111111] dark:bg-[#23293A] text-white border-[#F05A1A] ring-1 ring-[#F05A1A]/40'
-                          : 'bg-[#F5F5F7] dark:bg-[#1C202C] hover:bg-[#ECECF0] dark:hover:bg-[#252B3B] text-[#111111] dark:text-[#F3F4F6] border-[#E2E2E7] dark:border-white/10'
-                      }`}
-                    >
-                      <span className="text-[10px] sm:text-[11px] font-extrabold leading-tight truncate w-full">
-                        {item.title}
-                      </span>
-                      <span
-                        className={`text-[9px] sm:text-[10px] font-num font-bold leading-none inline-flex items-center gap-0.5 truncate ${
-                          active ? 'text-[#22C55E] dark:text-[#4ADE80]' : 'text-[#16A34A] dark:text-[#4ADE80]'
-                        }`}
-                      >
-                        +${formatNumber(item.rewardCoins)}
-                      </span>
-                    </button>
-                  );
-                })}
               </div>
             </div>
           </div>
@@ -300,12 +210,12 @@ export const ChallengesScreen: React.FC = () => {
               type="button"
               onClick={() => {
                 soundEngine.playUiTap();
-                startChallenge(selectedLevel, selectedSlot);
+                startChallenge(currentLevel, challengeSeed);
               }}
               className="press-feedback w-full min-h-[44px] shrink-0 rounded-[12px] px-3 bg-[#F05A1A] hover:bg-[#DF4E12] text-white font-extrabold text-[13px] tracking-wide uppercase flex items-center justify-center gap-2 cursor-pointer transition-all select-none"
             >
               <Play className="w-4 h-4 fill-white" strokeWidth={2.2} />
-              <span className="truncate">Play {challenge.title}</span>
+              <span className="truncate">Play Challenge</span>
             </button>
           </aside>
         </div>

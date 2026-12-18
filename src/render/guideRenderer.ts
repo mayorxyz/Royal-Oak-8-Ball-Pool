@@ -309,7 +309,7 @@ export function drawAimGuidelines(
       const dx = Math.cos(angle);
       const dy = Math.sin(angle);
 
-      // 3. Object-ball predicted path: scales directly with cue Aim rating and stops at pockets/rails/balls
+      // 3. Object-ball predicted path: fixed default length, stops at pockets/rails/balls
       if (safeObjectPathLen > 8) {
         const objHit = traceRayInternal(
           hit.hitBall.x,
@@ -335,7 +335,7 @@ export function drawAimGuidelines(
       }
 
       if (!hideCueBallPathGuide && safeDeflectionLen > 8) {
-        // 4. Cue-ball post-impact deflection path: scales with cue Aim + Spin ratings
+        // 4. Cue-ball post-impact deflection path: fixed default length, bends with spin
         const tx = -uy;
         const ty = ux;
         const sign = dx * tx + dy * ty >= 0 ? 1 : -1;
@@ -409,7 +409,7 @@ export function drawAimGuidelines(
     ctx.fillStyle = 'rgba(255, 255, 255, 0.95)';
     ctx.fill();
 
-    // 8. Cushion bounce segment: scales with cue Aim rating and bends with side English
+    // 8. Cushion bounce segment: fixed default length and bends with side English
     if (showCushionBounce && !firstContactOnly && bounceMaxLen > 12) {
       const dx = Math.cos(angle);
       const dy = Math.sin(angle);

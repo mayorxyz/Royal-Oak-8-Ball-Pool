@@ -1128,6 +1128,28 @@ export function generateChallenge(level: number, slotIndex = 0): ChallengeDef {
   return board[safeSlot];
 }
 
+export function rollChallengeSeed(): number {
+  return Math.floor(Math.random() * 0x7fffffff);
+}
+
+/**
+ * Generates a single procedural challenge for `level` using a random seed.
+ * The layout/type changes every time the player presses Play, while difficulty
+ * continues to scale with the level.
+ */
+export function generateRandomChallenge(level: number, seedInput?: number): ChallengeDef {
+  const safeLevel = Math.max(1, Math.floor(level));
+  const rawSeed =
+    seedInput === undefined || !Number.isFinite(seedInput)
+      ? rollChallengeSeed()
+      : Math.floor(seedInput);
+  const safeSeed = ((rawSeed % 0x7fffffff) + 0x7fffffff) % 0x7fffffff;
+  const rng = seededRng(safeSeed);
+  const type = pickChallengeTypeForLevel(safeLevel, rng);
+  const layoutSeed = (safeLevel * 7919 + 17 + safeSeed * 104729) % 0x7fffffff;
+  return generateChallengeForType(safeLevel, 0, type, layoutSeed);
+}
+
 /**
  * Generates `count` (default 4) distinct, winnable challenges simultaneously so
  * the player can choose which rule set and layout to tackle at their current level.

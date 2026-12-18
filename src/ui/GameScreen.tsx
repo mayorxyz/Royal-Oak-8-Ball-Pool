@@ -48,7 +48,7 @@ import {
   type ChallengeRuntimeState,
   createChallengeInitialRuntime,
   evaluateChallengeShot,
-  generateChallenge,
+  generateRandomChallenge,
 } from '../modes/challenges';
 import {
   computeChampionshipDifficulty,
@@ -240,9 +240,9 @@ export const GameScreen: React.FC = () => {
   const challenge = useMemo(
     () =>
       game.playKind === 'challenge'
-        ? generateChallenge(game.activeChallengeLevel, game.activeChallengeSlot)
+        ? generateRandomChallenge(game.activeChallengeLevel, game.activeChallengeSeed)
         : undefined,
-    [game.playKind, game.activeChallengeLevel, game.activeChallengeSlot]
+    [game.playKind, game.activeChallengeLevel, game.activeChallengeSeed]
   );
 
   const liveEvent = useMemo(
@@ -276,7 +276,7 @@ export const GameScreen: React.FC = () => {
     game.activeStageId,
     game.activeChampionshipId,
     game.activeChallengeLevel,
-    game.activeChallengeSlot,
+    game.activeChallengeSeed,
     game.activeEventId,
   ]);
 
@@ -2177,7 +2177,7 @@ export const GameScreen: React.FC = () => {
             : 1;
 
         const guideMetrics = computeCueGuideMetrics({
-          aimLength: activeIsBot ? 1 : cueSkin.aimLength,
+          aimLength: 1,
           isProSetting,
           stageGuideMultiplier,
           guideDisabled: Boolean(stage?.guideDisabled || tournament?.twist.guideDisabled),
