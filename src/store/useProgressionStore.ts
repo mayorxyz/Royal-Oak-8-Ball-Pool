@@ -75,7 +75,7 @@ export interface WorldUnlockStatus {
 export interface PlayerSettings {
   muted: boolean;
   hapticsEnabled: boolean;
-  fineAimSensitivity: number; // 0.5 .. 1.5
+  fineAimSensitivity: number; // 0.4 .. 1.6
   guideDifficulty: 'standard' | 'pro';
   renderQuality: 'low' | 'medium' | 'high';
   leftHanded: boolean;

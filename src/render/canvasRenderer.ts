@@ -63,9 +63,8 @@ export function renderPoolTable(
   ctx.clearRect(0, 0, width, height);
 
   const quality: RenderQuality = state.renderQuality ?? 'high';
-  const pad = 8;
-  const availW = Math.max(100, width - pad * 2);
-  const availH = Math.max(100, height - pad * 2);
+  const availW = Math.max(100, width);
+  const availH = Math.max(100, height);
   const scale = Math.min(availW / OUTER_WIDTH, availH / OUTER_HEIGHT);
 
   const drawW = OUTER_WIDTH * scale;

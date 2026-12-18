@@ -72,7 +72,6 @@ import { formatDollar, formatNumber } from '../utils/format';
 import { triggerHaptic } from '../utils/haptics';
 import { BallTray } from './BallTray';
 import { CurrencyIcon, Modal } from './components';
-import { FineAimControl } from './FineAimControl';
 import { PowerSlider } from './PowerSlider';
 import { SpinSelector } from './SpinSelector';
 
@@ -268,7 +267,8 @@ export const GameScreen: React.FC = () => {
   const strikeAnimRef = useRef<number>(0);
   const transformRef = useRef({ scale: 1, offsetX: 0, offsetY: 0 });
   const isPointerDraggingRef = useRef(false);
-  const pointerDragModeRef = useRef<'aim' | 'move_cue' | null>(null);
+  const pointerDragModeRef = useRef<'aim' | 'aim_absolute' | 'move_cue' | null>(null);
+  const aimPointerXRef = useRef<number | null>(null);
   const cueGrabOffsetRef = useRef<{ x: number; y: number }>({ x: 0, y: 0 });
   const ballInHandValidRef = useRef(true);
   const bankDoneInStageRef = useRef(false);
@@ -2242,9 +2242,8 @@ export const GameScreen: React.FC = () => {
     const canvas = canvasRef.current;
     if (!canvas) return { x: 0, y: 0 };
     const rect = canvas.getBoundingClientRect();
-    const pad = 8;
-    const availW = Math.max(100, rect.width - pad * 2);
-    const availH = Math.max(100, rect.height - pad * 2);
+    const availW = Math.max(100, rect.width);
+    const availH = Math.max(100, rect.height);
     const scale = Math.min(availW / OUTER_WIDTH, availH / OUTER_HEIGHT);
     const offsetX = (rect.width - OUTER_WIDTH * scale) * 0.5;
     const offsetY = (rect.height - OUTER_HEIGHT * scale) * 0.5;
@@ -2278,12 +2277,21 @@ export const GameScreen: React.FC = () => {
       return;
     }
 
-    if (ts.turnPhase === 'aiming' || ts.turnPhase === 'ball_in_hand') {
+    if (
+      (ts.turnPhase === 'aiming' || ts.turnPhase === 'ball_in_hand') &&
+      pointerDragModeRef.current === 'aim_absolute'
+    ) {
       const dx = pt.x - cue.x;
       const dy = pt.y - cue.y;
-      if (Math.hypot(dx, dy) > 4) {
-        aimAngleRef.current = Math.atan2(dy, dx);
-      }
+      if (Math.hypot(dx, dy) > 4) aimAngleRef.current = Math.atan2(dy, dx);
+    } else if (
+      (ts.turnPhase === 'aiming' || ts.turnPhase === 'ball_in_hand') &&
+      pointerDragModeRef.current === 'aim' &&
+      aimPointerXRef.current !== null
+    ) {
+      const deltaX = clientX - aimPointerXRef.current;
+      aimPointerXRef.current = clientX;
+      aimAngleRef.current += deltaX * 0.0014 * prog.settings.fineAimSensitivity;
     }
   };
 
@@ -2336,19 +2344,6 @@ export const GameScreen: React.FC = () => {
         ballSkin={ballSkin}
         disabled={controlsDisabled}
         onChange={(x, y) => game.setSpin(x, y)}
-      />
-    </div>
-  );
-
-  const fineAimColumn = (
-    <div className="z-10 h-full w-9 flex flex-col items-center justify-center py-0.5 shrink-0">
-      <FineAimControl
-        orientation="vertical"
-        disabled={controlsDisabled}
-        sensitivity={prog.settings.fineAimSensitivity}
-        onAdjustAngle={(d) => {
-          aimAngleRef.current += d;
-        }}
       />
     </div>
   );
@@ -2655,7 +2650,7 @@ export const GameScreen: React.FC = () => {
       className="pool-game-screen h-dvh w-dvw bg-[#F2F2F4] flex flex-col gap-1 sm:gap-1.5 safe-area-landscape overflow-hidden select-none relative"
     >
       {/* Compact Single-Row Top HUD Strip ABOVE the Table (never covers felt) */}
-      <header className="z-20 w-full min-h-[44px] flex items-center justify-between gap-1.5 shrink-0">
+      <header className="z-20 w-[calc(100%-12px)] max-w-[600px] mx-auto min-h-[30px] flex items-center justify-between gap-1.5 shrink-0">
         <div className="flex items-center gap-1.5 min-w-0">
           {p1Badge}
         </div>
@@ -2673,7 +2668,7 @@ export const GameScreen: React.FC = () => {
 
       {/* Main Play Area: Left Thumb Rail | Maximized Pool Table Canvas | Right Thumb Rail */}
       <div className="flex-1 min-h-0 flex items-stretch gap-1.5 sm:gap-2 overflow-hidden">
-        {leftHanded ? fineAimColumn : powerColumn}
+        {leftHanded && powerColumn}
 
         <div ref={containerRef} className="z-0 relative flex-1 h-full min-w-0 overflow-hidden">
           {needsPocketCall &&
@@ -2742,9 +2737,14 @@ export const GameScreen: React.FC = () => {
 
               if (grabbedCue && cue) {
                 pointerDragModeRef.current = 'move_cue';
+                aimPointerXRef.current = null;
                 cueGrabOffsetRef.current = { x: cue.x - pt.x, y: cue.y - pt.y };
+              } else if (e.pointerType === 'mouse') {
+                pointerDragModeRef.current = 'aim_absolute';
+                aimPointerXRef.current = null;
               } else {
                 pointerDragModeRef.current = 'aim';
+                aimPointerXRef.current = e.clientX;
               }
 
               try {
@@ -2763,17 +2763,19 @@ export const GameScreen: React.FC = () => {
               finishCueMoveIfInvalid();
               isPointerDraggingRef.current = false;
               pointerDragModeRef.current = null;
+              aimPointerXRef.current = null;
             }}
             onPointerCancel={() => {
               finishCueMoveIfInvalid();
               isPointerDraggingRef.current = false;
               pointerDragModeRef.current = null;
+              aimPointerXRef.current = null;
             }}
             className="block w-full h-full touch-none-canvas cursor-crosshair"
           />
         </div>
 
-        {leftHanded ? powerColumn : fineAimColumn}
+        {!leftHanded && powerColumn}
       </div>
 
      {/* Match Pause Modal: hero resume + action tiles */}

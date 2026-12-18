@@ -433,9 +433,9 @@ export const SettingsScreen: React.FC = () => {
                         </div>
                         <div className="min-w-0">
                           <div className="text-[12px] font-bold text-[#111111] truncate">
-                            Fine-aim sensitivity
+                            Aim sensitivity
                           </div>
-                          <div className="text-[10px] text-[#7A7A80] truncate">Precision multiplier</div>
+                          <div className="text-[10px] text-[#7A7A80] truncate">Horizontal drag speed</div>
                         </div>
                       </div>
                       <span className="text-[13px] font-black font-num text-[#F05A1A] shrink-0">
@@ -444,7 +444,7 @@ export const SettingsScreen: React.FC = () => {
                     </div>
                     <input
                       type="range"
-                      aria-label="Fine-aim sensitivity"
+                      aria-label="Aim sensitivity"
                       min={0.4}
                       max={1.6}
                       step={0.1}
