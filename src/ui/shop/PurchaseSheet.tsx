@@ -54,24 +54,24 @@ export const PurchaseSheet: React.FC<PurchaseSheetProps> = ({
       onClick={onCancel}
     >
       <div
-        className="w-full max-w-[540px] max-w-[calc(var(--app-w,100dvw)-16px)] max-h-[calc(var(--app-h,100dvh)-16px)] rounded-[20px] bg-white border border-[#ECECEE] shadow-soft flex flex-col overflow-hidden animate-card-enter"
+        className="w-full max-w-[540px] max-w-[calc(var(--app-w,100dvw)-16px)] max-h-[calc(var(--app-h,100dvh)-16px)] rounded-[20px] bg-white dark:bg-[#141720] border border-[#ECECEE] dark:border-white/12 text-[#111111] dark:text-[#F3F4F6] shadow-soft dark:shadow-[0_24px_48px_rgba(0,0,0,0.65)] flex flex-col overflow-hidden animate-card-enter"
         onClick={(e) => e.stopPropagation()}
       >
-        <div className="shrink-0 px-3.5 py-2 border-b border-[#ECECEE] flex items-center justify-between gap-2">
+        <div className="shrink-0 px-3.5 py-2 border-b border-[#ECECEE] dark:border-white/10 flex items-center justify-between gap-2">
           <div className="min-w-0 flex-1">
             <div className="flex items-center gap-2">
-              <h2 className="text-[clamp(15px,2.1dvw,18px)] font-semibold text-[#111111] leading-tight truncate">
+              <h2 className="text-[clamp(15px,2.1dvw,18px)] font-semibold text-[#111111] dark:text-[#F3F4F6] leading-tight truncate">
                 {item.name}
               </h2>
               <RarityChip rarity={item.rarity} />
             </div>
-            <p className="text-[11px] text-[#8A8A8E] mt-0.5 truncate">{item.description}</p>
+            <p className="text-[11px] text-[#8A8A8E] dark:text-[#9CA3AF] mt-0.5 truncate">{item.description}</p>
           </div>
           <button
             type="button"
             onClick={onCancel}
             aria-label="Close purchase confirmation"
-            className="press-feedback w-11 h-11 min-w-[44px] min-h-[44px] rounded-full bg-[#F4F4F6] hover:bg-[#ECECEE] flex items-center justify-center text-[#111111] shrink-0 cursor-pointer"
+            className="press-feedback w-11 h-11 min-w-[44px] min-h-[44px] rounded-full bg-[#F4F4F6] dark:bg-white/10 hover:bg-[#ECECEE] dark:hover:bg-white/18 flex items-center justify-center text-[#111111] dark:text-white shrink-0 cursor-pointer"
           >
             <X className="w-5 h-5" strokeWidth={1.75} />
           </button>
@@ -88,20 +88,20 @@ export const PurchaseSheet: React.FC<PurchaseSheetProps> = ({
             {category === 'balls' && <BallSetPreviewCanvas ballSet={item} />}
           </div>
 
-          <div className="rounded-[14px] bg-[#F4F4F6] p-2.5 space-y-1.5 text-[12px] sm:text-[13px]">
+          <div className="rounded-[14px] bg-[#F4F4F6] dark:bg-[#1C202C] border border-transparent dark:border-white/8 p-2.5 space-y-1.5 text-[12px] sm:text-[13px]">
             <div className="flex items-center justify-between gap-2">
-              <span className="text-[#8A8A8E]">Balance</span>
-              <span className="font-num font-semibold text-[#111111] inline-flex items-center gap-0.5">
+              <span className="text-[#8A8A8E] dark:text-[#9CA3AF]">Balance</span>
+              <span className="font-num font-semibold text-[#111111] dark:text-[#F3F4F6] inline-flex items-center gap-0.5">
                 <CurrencyIcon className="w-3.5 h-3.5" strokeWidth={2.4} />
                 {formatNumber(coins)}
               </span>
             </div>
             <div className="flex items-center justify-between gap-2">
-              <span className="text-[#8A8A8E]">Price</span>
-              <span className="font-num font-semibold text-[#111111]">-{formatDollar(price)}</span>
+              <span className="text-[#8A8A8E] dark:text-[#9CA3AF]">Price</span>
+              <span className="font-num font-semibold text-[#111111] dark:text-[#F3F4F6]">-{formatDollar(price)}</span>
             </div>
-            <div className="pt-1.5 border-t border-[#E4E4E8] flex items-center justify-between gap-2">
-              <span className="font-semibold text-[#111111]">After</span>
+            <div className="pt-1.5 border-t border-[#E4E4E8] dark:border-white/10 flex items-center justify-between gap-2">
+              <span className="font-semibold text-[#111111] dark:text-[#F3F4F6]">After</span>
               <Chip variant={canAfford ? 'accent' : 'neutral'}>
                 <span className="font-num font-semibold">
                   {canAfford ? formatDollar(remaining) : `Need ${formatDollar(Math.abs(remaining))}`}
@@ -111,7 +111,7 @@ export const PurchaseSheet: React.FC<PurchaseSheetProps> = ({
           </div>
         </div>
 
-        <div className="shrink-0 px-3.5 py-2 border-t border-[#ECECEE] bg-white grid grid-cols-2 gap-2.5">
+        <div className="shrink-0 px-3.5 py-2 border-t border-[#ECECEE] dark:border-white/10 bg-white dark:bg-[#141720] grid grid-cols-2 gap-2.5">
           <Button variant="secondary" fullWidth onClick={onCancel} className="min-h-[44px]">
             Cancel
           </Button>

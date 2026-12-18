@@ -24,9 +24,9 @@ export const BarChart: React.FC<BarChartProps> = ({
 
   return (
     <div className="flex flex-col flex-1 min-h-0">
-      <div className="flex items-center justify-end gap-4 mb-2 text-[12px] text-[#8A8A8E] shrink-0">
+      <div className="flex items-center justify-end gap-4 mb-2 text-[12px] text-[#8A8A8E] dark:text-[#9CA3AF] shrink-0">
         <span className="inline-flex items-center gap-1.5">
-          <span className="w-2.5 h-2.5 rounded-[3px] bg-[#D9D9DD]" />
+          <span className="w-2.5 h-2.5 rounded-[3px] bg-[#D9D9DD] dark:bg-white/25" />
           {baselineLabel}
         </span>
         <span className="inline-flex items-center gap-1.5">
@@ -43,7 +43,7 @@ export const BarChart: React.FC<BarChartProps> = ({
             <div key={d.label} className="flex-1 flex flex-col items-center gap-1.5 h-full justify-end">
               <div className="flex items-end gap-1 flex-1 w-full justify-center">
                 <div
-                  className="w-3 rounded-t-[4px] bg-[#D9D9DD] transition-all duration-200"
+                  className="w-3 rounded-t-[4px] bg-[#D9D9DD] dark:bg-white/25 transition-all duration-200"
                   style={{ height: `${baseH}%` }}
                 />
                 <div
@@ -51,7 +51,7 @@ export const BarChart: React.FC<BarChartProps> = ({
                   style={{ height: `${highH}%` }}
                 />
               </div>
-              <span className="text-[12px] text-[#8A8A8E] shrink-0">{d.label}</span>
+              <span className="text-[12px] text-[#8A8A8E] dark:text-[#9CA3AF] shrink-0">{d.label}</span>
             </div>
           );
         })}

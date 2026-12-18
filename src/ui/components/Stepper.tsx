@@ -20,12 +20,12 @@ export const Stepper: React.FC<StepperProps> = ({ steps, dark = false }) => {
                   step.status === 'done'
                     ? dark
                       ? 'bg-white'
-                      : 'bg-[#111111]'
+                      : 'bg-[#111111] dark:bg-white'
                     : step.status === 'active'
-                    ? 'bg-[#FFF1EA] border-2 border-[#F05A1A]'
+                    ? 'bg-[#FFF1EA] dark:bg-[#F05A1A]/25 border-2 border-[#F05A1A]'
                     : dark
                     ? 'bg-white/25'
-                    : 'bg-[#D9D9DD]'
+                    : 'bg-[#D9D9DD] dark:bg-white/25'
                 }`}
               />
               <span
@@ -33,12 +33,12 @@ export const Stepper: React.FC<StepperProps> = ({ steps, dark = false }) => {
                   step.status === 'done'
                     ? dark
                       ? 'text-white font-medium'
-                      : 'text-[#111111] font-medium'
+                      : 'text-[#111111] dark:text-white font-medium'
                     : step.status === 'active'
                     ? 'text-[#F05A1A] font-semibold'
                     : dark
                     ? 'text-white/55'
-                    : 'text-[#8A8A8E]'
+                    : 'text-[#8A8A8E] dark:text-white/55'
                 }`}
               >
                 {step.label}
@@ -50,10 +50,10 @@ export const Stepper: React.FC<StepperProps> = ({ steps, dark = false }) => {
                   step.status === 'done'
                     ? dark
                       ? 'bg-white/70'
-                      : 'bg-[#111111]'
+                      : 'bg-[#111111] dark:bg-white/70'
                     : dark
                     ? 'bg-white/15'
-                    : 'bg-[#ECECEE]'
+                    : 'bg-[#ECECEE] dark:bg-white/15'
                 }`}
               />
             )}

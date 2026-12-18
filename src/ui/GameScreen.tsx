@@ -23,6 +23,11 @@ import {
   TABLE_WIDTH,
 } from '../core/constants';
 import {
+  computeCueGuideMetrics,
+  getEffectivePowerMultiplier,
+  getEffectiveSpinMultiplier,
+} from '../core/cueStats';
+import {
   createEmptyTelemetry,
   stepPhysicsFrame,
   strikeCueBall,
@@ -963,16 +968,27 @@ export const GameScreen: React.FC = () => {
       telemetryRef.current = createEmptyTelemetry();
       strikeAnimRef.current = 1;
 
+      const shooterIsBot = isBotTurn(ts.currentPlayer);
+      const shotPowerBonus = shooterIsBot ? 1 : cueSkin.power;
+      const shotSpinBonus = shooterIsBot ? 1 : cueSkin.spin;
+
       const ev = strikeCueBall(
         ballsRef.current,
         { angle, power, spinX: sx, spinY: sy },
-        cueSkin.power,
-        cueSkin.spin
+        shotPowerBonus,
+        shotSpinBonus
       );
 
       if (ev) {
-        soundEngine.playCueStrike(power);
-        triggerHaptic(power > 0.72 ? 'heavy' : 'medium', progStore.settings.hapticsEnabled);
+        const effectiveImpactPower = Math.min(
+          1,
+          power * getEffectivePowerMultiplier(shotPowerBonus)
+        );
+        soundEngine.playCueStrike(effectiveImpactPower);
+        triggerHaptic(
+          effectiveImpactPower > 0.72 ? 'heavy' : 'medium',
+          progStore.settings.hapticsEnabled
+        );
       }
 
       pullBackRef.current = 0;
@@ -2149,60 +2165,26 @@ export const GameScreen: React.FC = () => {
         ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
 
         const curTs = turnStateRef.current;
+        const activeIsBot = isBotTurn(curTs.currentPlayer);
         const isProSetting = prog.settings.guideDifficulty === 'pro';
-        const UNCAPPED_GUIDE_REACH = 2600;
-        let maxGuideDistance = 0;
-        let deflectionLength = 0;
-        let showCushionBounce =
-          !isProSetting &&
-          !stage?.firstContactGuideOnly &&
-          !tournament?.twist.hideCueBallPathGuide;
+        const stageGuideMultiplier =
+          curTs.playKind === 'tournament' && tournament
+            ? tournament.twist.guideMultiplier
+            : curTs.playKind === 'tour' && stage
+            ? stage.guideMultiplier
+            : curTs.playKind === 'championship' && championship
+            ? championship.guideMultiplier
+            : 1;
 
-        if (!stage?.guideDisabled && !tournament?.twist.guideDisabled) {
-          let baseGuide = UNCAPPED_GUIDE_REACH;
-          let baseDeflect = 115;
-
-          if (curTs.playKind === 'tournament' && tournament) {
-            const gm = tournament.twist.guideMultiplier;
-            if (isProSetting || gm < 0.999) {
-              const userProCap = isProSetting ? 0.42 : 1;
-              baseGuide = 880 * gm * userProCap;
-              baseDeflect = 115 * gm * userProCap;
-              showCushionBounce = showCushionBounce && gm >= 0.85;
-            } else {
-              baseGuide = UNCAPPED_GUIDE_REACH;
-              baseDeflect = 115;
-            }
-          } else if (curTs.playKind === 'tour' && stage) {
-            const gm = stage.guideMultiplier;
-            if (isProSetting || gm < 0.999) {
-              const userProCap = isProSetting ? 0.42 : 1;
-              baseGuide = 880 * gm * userProCap;
-              baseDeflect = 115 * gm * userProCap;
-              showCushionBounce = showCushionBounce && gm >= 0.85;
-            } else {
-              baseGuide = UNCAPPED_GUIDE_REACH;
-              baseDeflect = 115;
-            }
-          } else if (curTs.playKind === 'championship' && championship) {
-            const gm = championship.guideMultiplier;
-            if (isProSetting || gm < 0.999) {
-              const userProCap = isProSetting ? 0.42 : 1;
-              baseGuide = 880 * gm * userProCap;
-              baseDeflect = 115 * gm * userProCap;
-              showCushionBounce = showCushionBounce && gm >= 0.85;
-            } else {
-              baseGuide = UNCAPPED_GUIDE_REACH;
-              baseDeflect = 115;
-            }
-          } else {
-            baseGuide = isProSetting ? 340 : UNCAPPED_GUIDE_REACH;
-            baseDeflect = isProSetting ? 42 : 115;
-          }
-
-          maxGuideDistance = baseGuide * cueSkin.aimLength;
-          deflectionLength = baseDeflect * Math.min(1.35, cueSkin.aimLength);
-        }
+        const guideMetrics = computeCueGuideMetrics({
+          aimLength: activeIsBot ? 1 : cueSkin.aimLength,
+          isProSetting,
+          stageGuideMultiplier,
+          guideDisabled: Boolean(stage?.guideDisabled || tournament?.twist.guideDisabled),
+          firstContactOnly: Boolean(stage?.firstContactGuideOnly),
+          hideCueBallPathGuide: Boolean(tournament?.twist.hideCueBallPathGuide),
+        });
+        const guideSpinMult = activeIsBot ? 1 : getEffectiveSpinMultiplier(cueSkin.spin);
 
         const legalTargetIds = challenge
           ? challenge.targetBallIds
@@ -2221,8 +2203,6 @@ export const GameScreen: React.FC = () => {
         } else if (curTs.poolVariant === 'nineBall' && !curTs.isBreak) {
           targetBallId = legalTargetIds?.[0] ?? null;
         }
-
-        const activeIsBot = isBotTurn(curTs.currentPlayer);
         const needsCallNow =
           curTs.playKind !== 'practice' &&
           curTs.playKind !== 'challenge' &&
@@ -2302,17 +2282,19 @@ export const GameScreen: React.FC = () => {
               ? useGameStore.getState().calledPocketId
               : null,
           firstContactOnly: Boolean(stage?.firstContactGuideOnly),
-          showCushionBounce,
+          showCushionBounce: guideMetrics.showCushionBounce,
           hideCueBallPathGuide: Boolean(tournament?.twist.hideCueBallPathGuide),
           isAiming: canAimPhase,
           showCueAndGuide,
           aimAngle: Number.isFinite(aimAngleRef.current) ? aimAngleRef.current : 0,
           pullBackPower: Number.isFinite(pullBackRef.current) ? pullBackRef.current : 0,
           strikeAnimOffset: Number.isFinite(strikeAnimRef.current) ? strikeAnimRef.current : 0,
-          spinX: Number.isFinite(curTs.spinX) ? curTs.spinX : 0,
-          spinY: Number.isFinite(curTs.spinY) ? curTs.spinY : 0,
-          maxGuideDistance,
-          deflectionLength,
+          spinX: (Number.isFinite(curTs.spinX) ? curTs.spinX : 0) * guideSpinMult,
+          spinY: (Number.isFinite(curTs.spinY) ? curTs.spinY : 0) * guideSpinMult,
+          maxGuideDistance: guideMetrics.maxGuideDistance,
+          objectPathLength: guideMetrics.objectPathLength,
+          deflectionLength: guideMetrics.deflectionLength,
+          bounceLength: guideMetrics.bounceLength,
           isBreak: curTs.isBreak,
           ballInHand:
             (curTs.turnPhase === 'ball_in_hand' && pullBackRef.current < 0.03) ||
@@ -3056,7 +3038,7 @@ export const GameScreen: React.FC = () => {
     'flex min-h-[64px] flex-col items-center justify-center gap-1 rounded-2xl px-2 ' +
     'text-xs font-semibold transition active:scale-95 ' +
     'disabled:opacity-40 disabled:active:scale-100';
-  const neutral = `${tile} bg-neutral-100 text-neutral-900`;
+  const neutral = `${tile} bg-neutral-100 dark:bg-[#1E2330] text-neutral-900 dark:text-[#F3F4F6] border border-transparent dark:border-white/10`;
 
   const icon = (d: string) => (
     <svg viewBox="0 0 24 24" className="h-5 w-5" fill="none" stroke="currentColor"
@@ -3077,7 +3059,7 @@ export const GameScreen: React.FC = () => {
         <button
           type="button"
           onClick={resume}
-          className="flex min-h-[56px] w-full items-center justify-between rounded-2xl bg-neutral-950 px-4 text-white transition active:scale-[0.98]"
+          className="flex min-h-[56px] w-full items-center justify-between rounded-2xl bg-neutral-950 dark:bg-[#23293A] border border-transparent dark:border-white/12 px-4 text-white transition active:scale-[0.98]"
         >
           <span className="text-base font-bold">Resume match</span>
           <span className="flex h-9 w-9 items-center justify-center rounded-full bg-orange-500">
@@ -3101,7 +3083,7 @@ export const GameScreen: React.FC = () => {
               {icon('M3 12a9 9 0 1 0 3-6.7M3 4v5h5')}
               <span>
                 {isBot ? (
-                  <>New <span className="text-[#16A34A]">{formatDollar(fee)}</span></>
+                  <>New <span className="text-[#16A34A] dark:text-[#4ADE80]">{formatDollar(fee)}</span></>
                 ) : (
                   'Restart rack'
                 )}
@@ -3126,7 +3108,7 @@ export const GameScreen: React.FC = () => {
             <span>{prog.settings.muted ? 'Sound off' : 'Sound on'}</span>
           </button>
 
-          <button type="button" className={`${tile} bg-red-50 text-red-600`} onClick={quit}>
+          <button type="button" className={`${tile} bg-red-50 dark:bg-red-500/15 border border-transparent dark:border-red-500/25 text-red-600 dark:text-red-400`} onClick={quit}>
             {icon('M10 4H5v16h5M14 8l4 4-4 4M18 12H9')}
             <span>
               {isTournament ? 'Forfeit & quit' : `Quit to ${quitLabels[game.playKind] ?? 'home'}`}

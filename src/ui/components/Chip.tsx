@@ -13,10 +13,10 @@ export const Chip: React.FC<ChipProps> = ({
 }) => {
   const styles =
     variant === 'accent'
-      ? 'bg-[#FFF1EA] text-[#F05A1A]'
+      ? 'bg-[#FFF1EA] dark:bg-[#F05A1A]/18 text-[#F05A1A] dark:text-[#FF8547]'
       : variant === 'dark'
-      ? 'bg-[#222224] text-white'
-      : 'bg-[#F4F4F6] text-[#111111]';
+      ? 'bg-[#222224] dark:bg-[#222736] text-white'
+      : 'bg-[#F4F4F6] dark:bg-[#1C202C] text-[#111111] dark:text-[#F3F4F6]';
 
   return (
     <span

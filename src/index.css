@@ -1,5 +1,6 @@
 @import "tailwindcss";
 @config "../tailwind.config.ts";
+@custom-variant dark (&:where(.dark, .dark *));
 
 @custom-variant portrait (@media (orientation: portrait));
 @custom-variant landscape (@media (orientation: landscape));
@@ -37,6 +38,20 @@
     --z-rotate: 60;
   }
 
+  .dark {
+    color-scheme: dark;
+    --bg-app: #090C12;
+    --bg-card: #141720;
+    --border-card: rgba(255, 255, 255, 0.1);
+    --bg-hero: #0B0D13;
+    --text-primary: #F3F4F6;
+    --text-secondary: #9CA3AF;
+    --text-tertiary: #6B7280;
+    --accent-orange: #F05A1A;
+    --accent-tint: rgba(240, 90, 26, 0.16);
+    --chip-neutral: #1C202C;
+  }
+
   html,
   body,
   #root {
@@ -51,7 +66,7 @@
     overflow: hidden;
     font-family: var(--font-sans);
     background-color: #060910;
-    color: #111111;
+    color: var(--text-primary);
     overscroll-behavior: none;
     touch-action: manipulation;
     -webkit-tap-highlight-color: transparent;
@@ -216,4 +231,8 @@
 .custom-scroll::-webkit-scrollbar-thumb {
   background: #D9D9DD;
   border-radius: 999px;
+}
+
+.dark .custom-scroll::-webkit-scrollbar-thumb {
+  background: rgba(255, 255, 255, 0.2);
 }

@@ -27,7 +27,7 @@ export const ROLLING_DECEL = 70;
 export const SLIDING_DECEL = 700; // cloth grip while a ball skids
 export const LINEAR_DAMPING = 0.998;
 export const SPIN_TRANSFER_RATE = 4.2;
-export const SPIN_Z_DECAY = 0.992;
+export const SPIN_Z_DECAY = 0.996;
 export const SLEEP_SPEED = 4;
 
 // Shot power limits

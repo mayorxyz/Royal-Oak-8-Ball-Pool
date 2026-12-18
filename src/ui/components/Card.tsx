@@ -14,7 +14,7 @@ export const Card: React.FC<CardProps> = ({
   const padClass = padding === 'none' ? '' : padding === 'sm' ? 'p-3' : 'p-4';
   return (
     <div
-      className={`bg-white border border-[#ECECEE] rounded-[20px] shadow-soft animate-card-enter ${padClass} ${className}`}
+      className={`bg-white dark:bg-[#141720] border border-[#ECECEE] dark:border-white/10 text-[#111111] dark:text-[#F3F4F6] rounded-[20px] shadow-soft animate-card-enter ${padClass} ${className}`}
       {...rest}
     >
       {children}

@@ -72,8 +72,8 @@ const ArcadeButton: React.FC<{
 }> = ({ tone = 'go', onClick, className = '', children }) => {
   const tones = {
     go: 'bg-[#F05A1A] hover:bg-[#DF4E12] text-white shadow-[0_3px_0_#9C2E06]',
-    gold: 'bg-[#111111] hover:bg-[#222226] text-white shadow-[0_3px_0_#000000]',
-    plain: 'bg-white hover:bg-[#F7F7F9] text-[#111111] border border-[#E2E2E7] shadow-[0_2px_0_#D8D8DF]',
+    gold: 'bg-[#111111] dark:bg-[#232837] hover:bg-[#222226] dark:hover:bg-[#2E3548] text-white border border-transparent dark:border-white/14 shadow-[0_3px_0_#000000]',
+    plain: 'bg-white dark:bg-[#1E2330] hover:bg-[#F7F7F9] dark:hover:bg-[#272D3D] text-[#111111] dark:text-[#F3F4F6] border border-[#E2E2E7] dark:border-white/14 shadow-[0_2px_0_#D8D8DF] dark:shadow-[0_2px_0_#0B0D13]',
   };
   return (
     <button
@@ -175,7 +175,7 @@ export const TournamentsScreen: React.FC = () => {
           rightContent={
             <Chip
               variant="neutral"
-              className="py-1 sm:py-1.5 px-2.5 sm:px-3 rounded-full bg-white border border-[#E2E2E7] text-[#111111]"
+              className="py-1 sm:py-1.5 px-2.5 sm:px-3 rounded-full bg-white dark:bg-[#141720]/90 border border-[#E2E2E7] dark:border-white/14 text-[#111111] dark:text-[#F3F4F6]"
             >
               <CurrencyIcon className="w-3.5 h-3.5" strokeWidth={2.2} />
               <span className="font-num font-bold text-[12px]">{formatNumber(prog.coins)}</span>
@@ -262,7 +262,7 @@ export const TournamentsScreen: React.FC = () => {
           ) : (
             <div className="flex-1 min-h-0 flex flex-col gap-1 overflow-hidden">
               {/* Ultra-Compact Match Status Bar */}
-              <div className="shrink-0 rounded-[12px] bg-white border border-[#E2E2E7] px-2 py-1 text-[#111111] flex items-center justify-between gap-2">
+              <div className="shrink-0 rounded-[12px] bg-white dark:bg-[#141720] border border-[#E2E2E7] dark:border-white/12 px-2 py-1 text-[#111111] dark:text-[#F3F4F6] flex items-center justify-between gap-2">
                 <div className="flex items-center gap-2 min-w-0">
                   <TournamentTrophySvg
                     motif={activeTourn.theme.trophyPalette.motif}
@@ -280,11 +280,11 @@ export const TournamentsScreen: React.FC = () => {
                         : bracket.lastSummaryMessage ??
                           (bracket.status === 'champion' ? 'Champion!' : 'Knocked out')}
                     </span>
-                    <span className="text-[10px] font-bold text-[#15803D] truncate leading-none hidden min-[560px]:inline">
+                    <span className="text-[10px] font-bold text-[#15803D] dark:text-[#4ADE80] truncate leading-none hidden min-[560px]:inline">
                       {activeTourn.name} · {formatDollar(activeTourn.winnerPrize)}
                     </span>
                     {userMatch && (
-                      <span className="text-[9.5px] text-[#6E6E74] truncate leading-none hidden md:inline">
+                      <span className="text-[9.5px] text-[#6E6E74] dark:text-[#9CA3AF] truncate leading-none hidden md:inline">
                         {gameLabel(userMatch.gameType)}
                         {userMatch.raceTo > 1 ? ` · Bo${userMatch.raceTo * 2 - 1}` : ''}
                         {opponent ? ` · ${styleLabel(opponent.style)} (${formatNumber(opponent.rating)})` : ''}
@@ -834,7 +834,7 @@ const BracketMatchCard: React.FC<{
 
   return (
     <div
-      className={`w-full h-full ${maxCardHeight} rounded-[6px] sm:rounded-[8px] overflow-hidden bg-[#F4EAD5] text-[#2A1308] divide-y divide-[#2A1308]/15 flex flex-col justify-center ${
+      className={`w-full h-full ${maxCardHeight} rounded-[6px] sm:rounded-[8px] overflow-hidden bg-[#F4EAD5] dark:bg-[#171B26] text-[#2A1308] dark:text-[#F3F4F6] divide-y divide-[#2A1308]/15 dark:divide-white/10 border border-transparent dark:border-white/12 flex flex-col justify-center ${
         active
           ? 'ring-2 ring-[#F05A1A] shadow-[0_3px_10px_rgba(0,0,0,0.45)]'
           : isFinal

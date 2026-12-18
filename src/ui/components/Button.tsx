@@ -20,9 +20,9 @@ export const Button: React.FC<ButtonProps> = ({
   const variantClasses: Record<NonNullable<ButtonProps['variant']>, string> = {
     primary: 'min-h-[44px] h-[clamp(44px,11dvh,50px)] px-5 bg-[#F05A1A] hover:bg-[#DF4E10] text-white',
     secondary:
-      'min-h-[44px] h-[clamp(44px,10dvh,48px)] px-4 bg-white hover:bg-[#F9F9FB] text-[#111111] border border-[#ECECEE]',
-    dark: 'min-h-[44px] h-[clamp(44px,10dvh,48px)] px-4 bg-[#111111] hover:bg-[#222224] text-white',
-    'hero-white': 'min-h-[44px] px-4 bg-white hover:bg-[#F4F4F6] text-[#111111]',
+      'min-h-[44px] h-[clamp(44px,10dvh,48px)] px-4 bg-white dark:bg-[#1E2330] hover:bg-[#F9F9FB] dark:hover:bg-[#272D3D] text-[#111111] dark:text-[#F3F4F6] border border-[#ECECEE] dark:border-white/12',
+    dark: 'min-h-[44px] h-[clamp(44px,10dvh,48px)] px-4 bg-[#111111] dark:bg-[#242938] hover:bg-[#222224] dark:hover:bg-[#2F364A] text-white border border-transparent dark:border-white/12',
+    'hero-white': 'min-h-[44px] px-4 bg-white dark:bg-[#242938] hover:bg-[#F4F4F6] dark:hover:bg-[#2F364A] text-[#111111] dark:text-white border border-transparent dark:border-white/12',
     'hero-outline':
       'min-h-[44px] px-4 bg-transparent hover:bg-white/10 text-white border border-white/25',
   };

@@ -149,12 +149,12 @@ export const InventoryScreen: React.FC = () => {
                   soundEngine.playUiTap();
                   navigate('shop');
                 }}
-                className="press-feedback min-h-[44px] px-3 rounded-full bg-white border border-[#ECECEE] text-[12px] font-semibold text-[#111111] inline-flex items-center gap-1.5 cursor-pointer"
+                className="press-feedback min-h-[44px] px-3 rounded-full bg-white dark:bg-[#141720]/90 border border-[#ECECEE] dark:border-white/14 text-[12px] font-semibold text-[#111111] dark:text-[#F3F4F6] inline-flex items-center gap-1.5 cursor-pointer"
               >
                 <ShoppingBag className="w-3.5 h-3.5 text-[#F05A1A]" strokeWidth={1.75} />
                 <span>Shop</span>
               </button>
-              <Chip variant="neutral" className="min-h-[36px] py-1.5 px-2.5 rounded-full bg-white border border-[#ECECEE]">
+              <Chip variant="neutral" className="min-h-[36px] py-1.5 px-2.5 rounded-full bg-white dark:bg-[#141720]/90 border border-[#ECECEE] dark:border-white/14">
                 <CurrencyIcon className="w-3.5 h-3.5" strokeWidth={2.2} />
                 <span className="font-num font-semibold text-[12px]">{formatNumber(prog.coins)}</span>
               </Chip>
@@ -167,7 +167,7 @@ export const InventoryScreen: React.FC = () => {
           <div className="flex-1 min-w-0 h-full flex flex-col gap-1.5 overflow-hidden">
             {/* Category Tabs + Collection Count */}
             <div className="shrink-0 flex items-center justify-between gap-1.5 min-h-[44px]">
-              <div className="flex items-center gap-0.5 bg-white border border-[#ECECEE] rounded-[14px] p-0.5 shadow-soft">
+              <div className="flex items-center gap-0.5 bg-white dark:bg-[#141720]/95 border border-[#ECECEE] dark:border-white/12 rounded-[14px] p-0.5 shadow-soft">
                 {(
                   [
                     { id: 'items', label: 'Items', count: totalConsumables },
@@ -187,8 +187,8 @@ export const InventoryScreen: React.FC = () => {
                       }}
                       className={`press-feedback min-h-[44px] px-2.5 rounded-[10px] inline-flex items-center gap-1 text-[11px] sm:text-[12px] font-semibold cursor-pointer transition-colors shrink-0 ${
                         active
-                          ? 'bg-[#111111] text-white'
-                          : 'text-[#8A8A8E] hover:bg-[#F4F4F6] hover:text-[#111111]'
+                          ? 'bg-[#111111] dark:bg-[#F05A1A] text-white'
+                          : 'text-[#8A8A8E] dark:text-[#9CA3AF] hover:bg-[#F4F4F6] dark:hover:bg-white/8 hover:text-[#111111] dark:hover:text-white'
                       }`}
                     >
                       <span>{c.label}</span>
@@ -204,7 +204,7 @@ export const InventoryScreen: React.FC = () => {
                     {actionNotice}
                   </Chip>
                 )}
-                <div className="hidden min-[720px]:block bg-white border border-[#ECECEE] rounded-[10px] px-2.5 py-1.5 text-[11px] font-num font-semibold text-[#111111]">
+                <div className="hidden min-[720px]:block bg-white dark:bg-[#141720]/95 border border-[#ECECEE] dark:border-white/12 rounded-[10px] px-2.5 py-1.5 text-[11px] font-num font-semibold text-[#111111] dark:text-[#F3F4F6]">
                   {ownedCues.length + ownedTables.length + ownedBalls.length}/
                   {CUE_SKINS.length + nonExclusiveTables.length + BALL_SET_SKINS.length} skins
                 </div>
@@ -277,18 +277,18 @@ export const InventoryScreen: React.FC = () => {
                           soundEngine.playUiTap();
                           setSelectedItemKind(item.kind);
                         }}
-                        className={`press-feedback text-left rounded-[14px] bg-white p-2.5 h-xs:p-2 shadow-soft flex flex-col justify-between gap-1 cursor-pointer min-h-0 overflow-hidden ${
+                        className={`press-feedback text-left rounded-[14px] bg-white dark:bg-[#141720]/95 p-2.5 h-xs:p-2 shadow-soft flex flex-col justify-between gap-1 cursor-pointer min-h-0 overflow-hidden ${
                           selected
-                            ? 'border-[1.5px] border-[#111111]'
-                            : 'border border-[#ECECEE]'
+                            ? 'border-[1.5px] border-[#111111] dark:border-[#F05A1A] dark:bg-[#1A1F2E]'
+                            : 'border border-[#ECECEE] dark:border-white/12'
                         }`}
                       >
                         <div className="flex items-center justify-between gap-1.5 shrink-0">
                           <div
                             className={`w-7 h-7 sm:w-8 sm:h-8 rounded-full flex items-center justify-center shrink-0 ${
                               item.highlight
-                                ? 'bg-[#FFF1EA] text-[#F05A1A]'
-                                : 'bg-[#F4F4F6] text-[#8A8A8E]'
+                                ? 'bg-[#FFF1EA] dark:bg-[#F05A1A]/18 text-[#F05A1A] dark:text-[#FF8547]'
+                                : 'bg-[#F4F4F6] dark:bg-white/8 text-[#8A8A8E] dark:text-[#9CA3AF]'
                             }`}
                           >
                             <Icon className="w-3.5 h-3.5 sm:w-4 sm:h-4" strokeWidth={1.75} />
@@ -298,10 +298,10 @@ export const InventoryScreen: React.FC = () => {
                           </Chip>
                         </div>
                         <div className="min-w-0">
-                          <div className="text-[12px] sm:text-[13px] font-semibold text-[#111111] truncate">
+                          <div className="text-[12px] sm:text-[13px] font-semibold text-[#111111] dark:text-[#F3F4F6] truncate">
                             {item.name}
                           </div>
-                          <div className="text-[10px] sm:text-[11px] text-[#8A8A8E] truncate">
+                          <div className="text-[10px] sm:text-[11px] text-[#8A8A8E] dark:text-[#9CA3AF] truncate">
                             {item.subtitle}
                           </div>
                         </div>
@@ -312,7 +312,7 @@ export const InventoryScreen: React.FC = () => {
               </>
             ) : (
               <>
-                <div className="bg-white border border-[#ECECEE] rounded-[14px] p-1.5 shrink-0 shadow-soft h-[clamp(52px,20dvh,98px)] flex items-center justify-center overflow-hidden">
+                <div className="bg-white dark:bg-[#141720]/95 border border-[#ECECEE] dark:border-white/12 rounded-[14px] p-1.5 shrink-0 shadow-soft h-[clamp(52px,20dvh,98px)] flex items-center justify-center overflow-hidden">
                   {tab === 'cues' && <CuePreviewCanvas cue={activeCue} />}
                   {tab === 'tables' && (
                     <div className="w-full max-w-[200px]">
@@ -344,13 +344,13 @@ export const InventoryScreen: React.FC = () => {
                             soundEngine.playUiTap();
                             setSelectedSkinIds((p) => ({ ...p, cues: cue.id }));
                           }}
-                          className={`press-feedback w-full h-full text-left bg-white rounded-[13px] p-2 shadow-soft flex flex-col justify-between gap-1 cursor-pointer overflow-hidden ${
-                            selected ? 'border-[1.5px] border-[#111111]' : 'border border-[#ECECEE]'
+                          className={`press-feedback w-full h-full text-left bg-white dark:bg-[#141720]/95 rounded-[13px] p-2 shadow-soft flex flex-col justify-between gap-1 cursor-pointer overflow-hidden ${
+                            selected ? 'border-[1.5px] border-[#111111] dark:border-[#F05A1A] dark:bg-[#1A1F2E]' : 'border border-[#ECECEE] dark:border-white/12'
                           }`}
                         >
                           <div className="flex items-center justify-between gap-1">
                             <span
-                              className="w-5 h-2 rounded-full border border-black/10"
+                              className="w-5 h-2 rounded-full border border-black/10 dark:border-white/20"
                               style={{ backgroundColor: cue.buttColor }}
                             />
                             <Chip variant={equipped ? 'accent' : 'neutral'} className="!px-1.5 !py-0.5 text-[10px]">
@@ -358,7 +358,7 @@ export const InventoryScreen: React.FC = () => {
                             </Chip>
                           </div>
                           <div className="min-w-0">
-                            <div className="text-[11px] sm:text-[12px] font-semibold text-[#111111] truncate">
+                            <div className="text-[11px] sm:text-[12px] font-semibold text-[#111111] dark:text-[#F3F4F6] truncate">
                               {cue.name}
                             </div>
                           </div>
@@ -390,13 +390,13 @@ export const InventoryScreen: React.FC = () => {
                             soundEngine.playUiTap();
                             setSelectedSkinIds((p) => ({ ...p, tables: tbl.id }));
                           }}
-                          className={`press-feedback w-full h-full text-left bg-white rounded-[13px] p-2 shadow-soft flex flex-col justify-between gap-1 cursor-pointer overflow-hidden ${
-                            selected ? 'border-[1.5px] border-[#111111]' : 'border border-[#ECECEE]'
+                          className={`press-feedback w-full h-full text-left bg-white dark:bg-[#141720]/95 rounded-[13px] p-2 shadow-soft flex flex-col justify-between gap-1 cursor-pointer overflow-hidden ${
+                            selected ? 'border-[1.5px] border-[#111111] dark:border-[#F05A1A] dark:bg-[#1A1F2E]' : 'border border-[#ECECEE] dark:border-white/12'
                           }`}
                         >
                           <div className="flex items-center justify-between gap-1">
                             <span
-                              className="w-4 h-4 rounded-full border border-black/15"
+                              className="w-4 h-4 rounded-full border border-black/15 dark:border-white/20"
                               style={{ backgroundColor: tbl.feltPrimary }}
                             />
                             <Chip variant={equipped ? 'accent' : 'neutral'} className="!px-1.5 !py-0.5 text-[10px]">
@@ -404,7 +404,7 @@ export const InventoryScreen: React.FC = () => {
                             </Chip>
                           </div>
                           <div className="min-w-0">
-                            <div className="text-[11px] sm:text-[12px] font-semibold text-[#111111] truncate">
+                            <div className="text-[11px] sm:text-[12px] font-semibold text-[#111111] dark:text-[#F3F4F6] truncate">
                               {tbl.name}
                             </div>
                           </div>
@@ -436,8 +436,8 @@ export const InventoryScreen: React.FC = () => {
                             soundEngine.playUiTap();
                             setSelectedSkinIds((p) => ({ ...p, balls: bs.id }));
                           }}
-                          className={`press-feedback w-full h-full text-left bg-white rounded-[13px] p-2 shadow-soft flex flex-col justify-between gap-1 cursor-pointer overflow-hidden ${
-                            selected ? 'border-[1.5px] border-[#111111]' : 'border border-[#ECECEE]'
+                          className={`press-feedback w-full h-full text-left bg-white dark:bg-[#141720]/95 rounded-[13px] p-2 shadow-soft flex flex-col justify-between gap-1 cursor-pointer overflow-hidden ${
+                            selected ? 'border-[1.5px] border-[#111111] dark:border-[#F05A1A] dark:bg-[#1A1F2E]' : 'border border-[#ECECEE] dark:border-white/12'
                           }`}
                         >
                           <div className="flex items-center justify-between gap-1">
@@ -445,7 +445,7 @@ export const InventoryScreen: React.FC = () => {
                               {[1, 2, 3].map((idx) => (
                                 <span
                                   key={idx}
-                                  className="w-3.5 h-3.5 rounded-full border border-white"
+                                  className="w-3.5 h-3.5 rounded-full border border-white dark:border-[#141720]"
                                   style={{ backgroundColor: bs.colors[idx] }}
                                 />
                               ))}
@@ -455,7 +455,7 @@ export const InventoryScreen: React.FC = () => {
                             </Chip>
                           </div>
                           <div className="min-w-0">
-                            <div className="text-[11px] sm:text-[12px] font-semibold text-[#111111] truncate">
+                            <div className="text-[11px] sm:text-[12px] font-semibold text-[#111111] dark:text-[#F3F4F6] truncate">
                               {bs.name}
                             </div>
                           </div>
@@ -469,7 +469,7 @@ export const InventoryScreen: React.FC = () => {
           </div>
 
           {/* Right Inspector Panel (Zero Scroll) */}
-          <aside className="w-[clamp(190px,35dvw,285px)] shrink-0 h-full bg-white border border-[#ECECEE] rounded-[18px] p-2.5 h-xs:p-2 shadow-soft flex flex-col justify-between gap-1.5 overflow-hidden">
+          <aside className="w-[clamp(190px,35dvw,285px)] shrink-0 h-full bg-white dark:bg-[#141720]/95 border border-[#ECECEE] dark:border-white/12 rounded-[18px] p-2.5 h-xs:p-2 shadow-soft flex flex-col justify-between gap-1.5 overflow-hidden">
             {tab === 'items' ? (
               <>
                 <div className="flex-1 min-h-0 flex flex-col gap-1.5 overflow-hidden">
@@ -480,22 +480,22 @@ export const InventoryScreen: React.FC = () => {
                   {selectedItemKind === 'boost_2x' && (
                     <>
                       <div>
-                        <h2 className="text-[14px] sm:text-[16px] font-semibold text-[#111111] truncate">
+                        <h2 className="text-[14px] sm:text-[16px] font-semibold text-[#111111] dark:text-[#F3F4F6] truncate">
                           2x Cash Boost Pack
                         </h2>
-                        <p className="text-[11px] text-[#8A8A8E] mt-0.5 leading-snug line-clamp-2">
+                        <p className="text-[11px] text-[#8A8A8E] dark:text-[#9CA3AF] mt-0.5 leading-snug line-clamp-2">
                           Doubles cash payouts on your next 3 wins across all modes.
                         </p>
                       </div>
-                      <div className="rounded-[10px] bg-[#F4F4F6] p-2 text-[11px] sm:text-[12px] space-y-1">
+                      <div className="rounded-[10px] bg-[#F4F4F6] dark:bg-[#1C202C] p-2 text-[11px] sm:text-[12px] space-y-1">
                         <div className="flex justify-between">
-                          <span className="text-[#8A8A8E]">Owned packs</span>
-                          <span className="font-num font-semibold text-[#111111]">
+                          <span className="text-[#8A8A8E] dark:text-[#9CA3AF]">Owned packs</span>
+                          <span className="font-num font-semibold text-[#111111] dark:text-[#F3F4F6]">
                             {formatNumber(prog.inventory.coinBoostPacks)}
                           </span>
                         </div>
                         <div className="flex justify-between">
-                          <span className="text-[#8A8A8E]">Active wins left</span>
+                          <span className="text-[#8A8A8E] dark:text-[#9CA3AF]">Active wins left</span>
                           <span className="font-num font-semibold text-[#F05A1A]">
                             {formatNumber(prog.inventory.coinBoostWinsRemaining)}
                           </span>
@@ -507,16 +507,16 @@ export const InventoryScreen: React.FC = () => {
                   {selectedItemKind === 'spin_token' && (
                     <>
                       <div>
-                        <h2 className="text-[14px] sm:text-[16px] font-semibold text-[#111111] truncate">
+                        <h2 className="text-[14px] sm:text-[16px] font-semibold text-[#111111] dark:text-[#F3F4F6] truncate">
                           Lucky Spin Token
                         </h2>
-                        <p className="text-[11px] text-[#8A8A8E] mt-0.5 leading-snug line-clamp-2">
+                        <p className="text-[11px] text-[#8A8A8E] dark:text-[#9CA3AF] mt-0.5 leading-snug line-clamp-2">
                           Extra spins on the Daily Lucky Wheel after your free daily spin.
                         </p>
                       </div>
-                      <div className="rounded-[10px] bg-[#F4F4F6] p-2 text-[11px] sm:text-[12px] flex justify-between">
-                        <span className="text-[#8A8A8E]">Tokens ready</span>
-                        <span className="font-num font-semibold text-[#111111]">
+                      <div className="rounded-[10px] bg-[#F4F4F6] dark:bg-[#1C202C] p-2 text-[11px] sm:text-[12px] flex justify-between">
+                        <span className="text-[#8A8A8E] dark:text-[#9CA3AF]">Tokens ready</span>
+                        <span className="font-num font-semibold text-[#111111] dark:text-[#F3F4F6]">
                           {formatNumber(prog.inventory.spinTokens)}
                         </span>
                       </div>
@@ -526,16 +526,16 @@ export const InventoryScreen: React.FC = () => {
                   {selectedItemKind === 'mystery_crate' && (
                     <>
                       <div>
-                        <h2 className="text-[14px] sm:text-[16px] font-semibold text-[#111111] truncate">
+                        <h2 className="text-[14px] sm:text-[16px] font-semibold text-[#111111] dark:text-[#F3F4F6] truncate">
                           Mystery Skin Crate
                         </h2>
-                        <p className="text-[11px] text-[#8A8A8E] mt-0.5 leading-snug line-clamp-2">
+                        <p className="text-[11px] text-[#8A8A8E] dark:text-[#9CA3AF] mt-0.5 leading-snug line-clamp-2">
                           Drops a guaranteed unowned Pro Shop skin, or $350 if maxed.
                         </p>
                       </div>
-                      <div className="rounded-[10px] bg-[#F4F4F6] p-2 text-[11px] sm:text-[12px] flex justify-between">
-                        <span className="text-[#8A8A8E]">Unopened crates</span>
-                        <span className="font-num font-semibold text-[#111111]">
+                      <div className="rounded-[10px] bg-[#F4F4F6] dark:bg-[#1C202C] p-2 text-[11px] sm:text-[12px] flex justify-between">
+                        <span className="text-[#8A8A8E] dark:text-[#9CA3AF]">Unopened crates</span>
+                        <span className="font-num font-semibold text-[#111111] dark:text-[#F3F4F6]">
                           {formatNumber(prog.inventory.mysteryCrates)}
                         </span>
                       </div>
@@ -544,7 +544,7 @@ export const InventoryScreen: React.FC = () => {
 
                   {selectedItemKind === 'trophies' && (
                     <div className="flex-1 min-h-0 flex flex-col gap-1 overflow-hidden">
-                      <h2 className="text-[14px] sm:text-[15px] font-semibold text-[#111111] truncate shrink-0">
+                      <h2 className="text-[14px] sm:text-[15px] font-semibold text-[#111111] dark:text-[#F3F4F6] truncate shrink-0">
                         Trophies &amp; Cups
                       </h2>
                       <PagedGrid
@@ -558,13 +558,13 @@ export const InventoryScreen: React.FC = () => {
                         minItemHeight={40}
                         gap={5}
                         emptyState={
-                          <div className="rounded-[10px] bg-[#F4F4F6] p-2 text-[11px] text-[#8A8A8E] text-center">
+                          <div className="rounded-[10px] bg-[#F4F4F6] dark:bg-[#1C202C] p-2 text-[11px] text-[#8A8A8E] dark:text-[#9CA3AF] text-center">
                             Win a Tournament Cup or Live Event to earn trophies.
                           </div>
                         }
                         renderItem={(tr) =>
                           tr.kind === 'tournament' ? (
-                            <div className="w-full h-full rounded-[10px] bg-[#111111] text-white px-2 py-1 flex items-center gap-2 overflow-hidden">
+                            <div className="w-full h-full rounded-[10px] bg-[#111111] dark:bg-[#1E2333] border border-transparent dark:border-white/10 text-white px-2 py-1 flex items-center gap-2 overflow-hidden">
                               <TournamentTrophySvg
                                 motif={tr.motif}
                                 primary={tr.primary}
@@ -578,7 +578,7 @@ export const InventoryScreen: React.FC = () => {
                               </div>
                             </div>
                           ) : (
-                            <div className="w-full h-full rounded-[10px] bg-[#FFF1EA] px-2 py-1 text-[11px] font-semibold text-[#F05A1A] flex items-center gap-1.5 overflow-hidden">
+                            <div className="w-full h-full rounded-[10px] bg-[#FFF1EA] dark:bg-[#F05A1A]/18 px-2 py-1 text-[11px] font-semibold text-[#F05A1A] dark:text-[#FF8547] flex items-center gap-1.5 overflow-hidden">
                               <Trophy className="w-3.5 h-3.5 shrink-0" strokeWidth={1.75} />
                               <span className="truncate">{tr.name}</span>
                             </div>
@@ -676,10 +676,10 @@ export const InventoryScreen: React.FC = () => {
                         <RarityChip rarity={activeCue.rarity} />
                       </div>
                       <div className="min-w-0">
-                        <h2 className="text-[14px] sm:text-[16px] font-semibold text-[#111111] truncate">
+                        <h2 className="text-[14px] sm:text-[16px] font-semibold text-[#111111] dark:text-[#F3F4F6] truncate">
                           {activeCue.name}
                         </h2>
-                        <p className="text-[11px] text-[#8A8A8E] mt-0.5 truncate h-short:hidden">
+                        <p className="text-[11px] text-[#8A8A8E] dark:text-[#9CA3AF] mt-0.5 truncate h-short:hidden">
                           {activeCue.description}
                         </p>
                       </div>
@@ -692,23 +692,23 @@ export const InventoryScreen: React.FC = () => {
                         <RarityChip rarity={activeTable.rarity} />
                       </div>
                       <div className="min-w-0">
-                        <h2 className="text-[14px] sm:text-[16px] font-semibold text-[#111111] truncate">
+                        <h2 className="text-[14px] sm:text-[16px] font-semibold text-[#111111] dark:text-[#F3F4F6] truncate">
                           {activeTable.name}
                         </h2>
-                        <p className="text-[11px] text-[#8A8A8E] mt-0.5 line-clamp-2 h-xs:hidden">
+                        <p className="text-[11px] text-[#8A8A8E] dark:text-[#9CA3AF] mt-0.5 line-clamp-2 h-xs:hidden">
                           {activeTable.description}
                         </p>
                       </div>
-                      <div className="rounded-[10px] bg-[#F4F4F6] p-2 space-y-1 text-[11px] sm:text-[12px]">
+                      <div className="rounded-[10px] bg-[#F4F4F6] dark:bg-[#1C202C] p-2 space-y-1 text-[11px] sm:text-[12px]">
                         <div className="flex justify-between gap-2">
-                          <span className="text-[#8A8A8E]">Pockets</span>
-                          <span className="font-medium text-[#111111] capitalize">
+                          <span className="text-[#8A8A8E] dark:text-[#9CA3AF]">Pockets</span>
+                          <span className="font-medium text-[#111111] dark:text-[#F3F4F6] capitalize">
                             {activeTable.pocketType}
                           </span>
                         </div>
                         <div className="flex justify-between gap-2">
-                          <span className="text-[#8A8A8E]">Center</span>
-                          <span className="font-medium text-[#111111] truncate">
+                          <span className="text-[#8A8A8E] dark:text-[#9CA3AF]">Center</span>
+                          <span className="font-medium text-[#111111] dark:text-[#F3F4F6] truncate">
                             {activeTable.centerLogo ?? 'Clean felt'}
                           </span>
                         </div>
@@ -721,23 +721,23 @@ export const InventoryScreen: React.FC = () => {
                         <RarityChip rarity={activeBalls.rarity} />
                       </div>
                       <div className="min-w-0">
-                        <h2 className="text-[14px] sm:text-[16px] font-semibold text-[#111111] truncate">
+                        <h2 className="text-[14px] sm:text-[16px] font-semibold text-[#111111] dark:text-[#F3F4F6] truncate">
                           {activeBalls.name}
                         </h2>
-                        <p className="text-[11px] text-[#8A8A8E] mt-0.5 line-clamp-2 h-xs:hidden">
+                        <p className="text-[11px] text-[#8A8A8E] dark:text-[#9CA3AF] mt-0.5 line-clamp-2 h-xs:hidden">
                           {activeBalls.description}
                         </p>
                       </div>
-                      <div className="rounded-[10px] bg-[#F4F4F6] p-2 space-y-1 text-[11px] sm:text-[12px]">
+                      <div className="rounded-[10px] bg-[#F4F4F6] dark:bg-[#1C202C] p-2 space-y-1 text-[11px] sm:text-[12px]">
                         <div className="flex justify-between gap-2">
-                          <span className="text-[#8A8A8E]">Finish</span>
-                          <span className="font-medium text-[#111111] capitalize">
+                          <span className="text-[#8A8A8E] dark:text-[#9CA3AF]">Finish</span>
+                          <span className="font-medium text-[#111111] dark:text-[#F3F4F6] capitalize">
                             {activeBalls.finish}
                           </span>
                         </div>
                         <div className="flex justify-between gap-2">
-                          <span className="text-[#8A8A8E]">Cue ball</span>
-                          <span className="font-medium text-[#111111]">
+                          <span className="text-[#8A8A8E] dark:text-[#9CA3AF]">Cue ball</span>
+                          <span className="font-medium text-[#111111] dark:text-[#F3F4F6]">
                             {activeBalls.cueBallMark === 'red-dot' ? 'Pro red dot' : 'Classic'}
                           </span>
                         </div>
@@ -801,11 +801,11 @@ export const InventoryScreen: React.FC = () => {
         }
       >
         <div className="text-center space-y-2 py-1">
-          <div className="w-11 h-11 rounded-full bg-[#FFF1EA] text-[#F05A1A] flex items-center justify-center mx-auto">
+          <div className="w-11 h-11 rounded-full bg-[#FFF1EA] dark:bg-[#F05A1A]/18 text-[#F05A1A] dark:text-[#FF8547] flex items-center justify-center mx-auto">
             <Sparkles className="w-5 h-5" strokeWidth={1.75} />
           </div>
           {crateModal && (
-            <p className="text-[12px] sm:text-[13px] text-[#8A8A8E] leading-snug">{crateModal.detail}</p>
+            <p className="text-[12px] sm:text-[13px] text-[#8A8A8E] dark:text-[#9CA3AF] leading-snug">{crateModal.detail}</p>
           )}
         </div>
       </Modal>

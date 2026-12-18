@@ -49,7 +49,7 @@ export const WalletHistoryScreen: React.FC = () => {
             navigate('settings');
           }}
           rightContent={
-            <Chip variant="neutral" className="py-1.5 px-3 rounded-full bg-white border border-[#ECECEE]">
+            <Chip variant="neutral" className="py-1.5 px-3 rounded-full bg-white dark:bg-[#141720]/90 border border-[#ECECEE] dark:border-white/14 text-[#111111] dark:text-[#F3F4F6]">
               <CurrencyIcon className="w-4 h-4" strokeWidth={2.4} />
               <span className="font-num font-semibold text-[13px]">{formatNumber(coins)}</span>
             </Chip>
@@ -60,20 +60,20 @@ export const WalletHistoryScreen: React.FC = () => {
           {/* Left Summary Column */}
           <div className="col-span-4 h-full min-h-0 flex flex-col gap-1.5 overflow-hidden">
             <Card padding="sm" className="flex-1 min-h-0 flex flex-col justify-center">
-              <div className="text-[11px] text-[#8A8A8E] truncate">Balance</div>
-              <div className="text-[clamp(16px,2.8dvw,26px)] font-bold font-num text-[#16A34A] truncate leading-tight">
+              <div className="text-[11px] text-[#8A8A8E] dark:text-[#9CA3AF] truncate">Balance</div>
+              <div className="text-[clamp(16px,2.8dvw,26px)] font-bold font-num text-[#16A34A] dark:text-[#4ADE80] truncate leading-tight">
                 {formatDollar(coins)}
               </div>
             </Card>
             <Card padding="sm" className="flex-1 min-h-0 flex flex-col justify-center">
-              <div className="text-[11px] text-[#8A8A8E] truncate">Daily streak</div>
+              <div className="text-[11px] text-[#8A8A8E] dark:text-[#9CA3AF] truncate">Daily streak</div>
               <div className="text-[clamp(16px,2.6dvw,24px)] font-bold font-num text-[#F05A1A] leading-tight">
                 {dailyStreak}d
               </div>
             </Card>
             <Card padding="sm" className="flex-1 min-h-0 flex flex-col justify-center">
-              <div className="text-[11px] text-[#8A8A8E] truncate">Practice cap</div>
-              <div className="text-[clamp(16px,2.6dvw,24px)] font-bold font-num text-[#111111] leading-tight">
+              <div className="text-[11px] text-[#8A8A8E] dark:text-[#9CA3AF] truncate">Practice cap</div>
+              <div className="text-[clamp(16px,2.6dvw,24px)] font-bold font-num text-[#111111] dark:text-[#F3F4F6] leading-tight">
                 {formatDollar(practiceRemaining)}/{formatDollar(ECONOMY_CONFIG.practiceDailyCap)}
               </div>
             </Card>
@@ -81,9 +81,9 @@ export const WalletHistoryScreen: React.FC = () => {
 
           {/* Right Paged Transactions */}
           <Card padding="none" className="col-span-8 h-full min-h-0 flex flex-col overflow-hidden">
-            <div className="px-3 py-2 border-b border-[#ECECEE] flex items-center justify-between shrink-0">
-              <h2 className="text-[13px] sm:text-[15px] font-semibold text-[#111111]">Recent transactions</h2>
-              <span className="text-[11px] font-num text-[#8A8A8E]">
+            <div className="px-3 py-2 border-b border-[#ECECEE] dark:border-white/10 flex items-center justify-between shrink-0">
+              <h2 className="text-[13px] sm:text-[15px] font-semibold text-[#111111] dark:text-[#F3F4F6]">Recent transactions</h2>
+              <span className="text-[11px] font-num text-[#8A8A8E] dark:text-[#9CA3AF]">
                 {formatNumber(transactions.length)} entries
               </span>
             </div>
@@ -99,7 +99,7 @@ export const WalletHistoryScreen: React.FC = () => {
                 minItemHeight={44}
                 gap={5}
                 emptyState={
-                  <div className="text-center text-[13px] text-[#8A8A8E]">
+                  <div className="text-center text-[13px] text-[#8A8A8E] dark:text-[#9CA3AF]">
                     No wallet activity recorded yet.
                   </div>
                 }
@@ -117,22 +117,22 @@ export const WalletHistoryScreen: React.FC = () => {
                       : ArrowUpRight;
 
                   return (
-                    <div className="w-full h-full px-2.5 py-1 rounded-[10px] bg-[#F8F8FA] border border-[#ECECEE] flex items-center justify-between gap-2 overflow-hidden">
+                    <div className="w-full h-full px-2.5 py-1 rounded-[10px] bg-[#F8F8FA] dark:bg-[#1C202C] border border-[#ECECEE] dark:border-white/8 flex items-center justify-between gap-2 overflow-hidden">
                       <div className="flex items-center gap-2.5 min-w-0">
                         <div
                           className={`w-7 h-7 rounded-full flex items-center justify-center shrink-0 ${
                             isPositive
-                              ? 'bg-[#FFF1EA] text-[#F05A1A]'
-                              : 'bg-white text-[#111111] border border-[#ECECEE]'
+                              ? 'bg-[#FFF1EA] dark:bg-[#F05A1A]/18 text-[#F05A1A] dark:text-[#FF8547]'
+                              : 'bg-white dark:bg-white/8 text-[#111111] dark:text-[#D1D5DB] border border-[#ECECEE] dark:border-white/10'
                           }`}
                         >
                           <Icon className="w-3.5 h-3.5" strokeWidth={1.75} />
                         </div>
                         <div className="min-w-0">
-                          <div className="text-[12px] font-medium text-[#111111] truncate leading-tight">
+                          <div className="text-[12px] font-medium text-[#111111] dark:text-[#F3F4F6] truncate leading-tight">
                             {tx.reason}
                           </div>
-                          <div className="text-[10px] text-[#8A8A8E] truncate">
+                          <div className="text-[10px] text-[#8A8A8E] dark:text-[#9CA3AF] truncate">
                             {TYPE_LABELS[tx.type]} · {formatTimestamp(tx.timestamp)}
                           </div>
                         </div>
@@ -140,7 +140,7 @@ export const WalletHistoryScreen: React.FC = () => {
 
                       <div
                         className={`text-[12px] sm:text-[13px] font-semibold font-num shrink-0 ${
-                          isPositive ? 'text-[#16A34A]' : 'text-[#111111]'
+                          isPositive ? 'text-[#16A34A] dark:text-[#4ADE80]' : 'text-[#111111] dark:text-[#F3F4F6]'
                         }`}
                       >
                         {formatDollar(tx.amount, { signed: true })}

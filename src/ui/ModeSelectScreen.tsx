@@ -153,7 +153,7 @@ export const ModeSelectScreen: React.FC = () => {
             navigate('menu');
           }}
           rightContent={
-            <Chip variant="neutral" className="py-1.5 px-2.5 sm:px-3 rounded-full bg-white border border-[#ECECEE]">
+            <Chip variant="neutral" className="py-1.5 px-2.5 sm:px-3 rounded-full bg-white dark:bg-[#141720]/90 border border-[#ECECEE] dark:border-white/14">
               <CurrencyIcon className="w-3.5 h-3.5 sm:w-4 sm:h-4" strokeWidth={2.4} />
               <span className="font-num font-semibold text-[12px] sm:text-[13px]">{formatNumber(coins)}</span>
             </Chip>
@@ -169,18 +169,18 @@ export const ModeSelectScreen: React.FC = () => {
                 soundEngine.playUiTap();
                 setMode('vs_bot');
               }}
-              className={`press-feedback min-h-[44px] h-xs:min-h-[44px] min-w-0 text-left bg-white rounded-[14px] px-2.5 py-1.5 sm:p-2.5 shadow-soft cursor-pointer transition-colors ${
+              className={`press-feedback min-h-[44px] h-xs:min-h-[44px] min-w-0 text-left bg-white dark:bg-[#141720] rounded-[14px] px-2.5 py-1.5 sm:p-2.5 shadow-soft cursor-pointer transition-colors ${
                 mode === 'vs_bot'
-                  ? 'border-[1.5px] border-[#111111]'
-                  : 'border border-[#ECECEE]'
+                  ? 'border-[1.5px] border-[#111111] dark:border-[#F05A1A]'
+                  : 'border border-[#ECECEE] dark:border-white/10'
               }`}
             >
               <div className="flex items-center justify-between gap-1.5 min-w-0">
                 <div className="flex items-center gap-1.5 min-w-0">
-                  <div className="w-7 h-7 rounded-full bg-[#FFF1EA] text-[#F05A1A] flex items-center justify-center shrink-0">
+                  <div className="w-7 h-7 rounded-full bg-[#FFF1EA] dark:bg-[#F05A1A]/18 text-[#F05A1A] flex items-center justify-center shrink-0">
                     <Bot className="w-3.5 h-3.5" strokeWidth={1.85} />
                   </div>
-                  <span className="text-[clamp(12px,1.7dvw,14px)] font-semibold text-[#111111] truncate">
+                  <span className="text-[clamp(12px,1.7dvw,14px)] font-semibold text-[#111111] dark:text-[#F3F4F6] truncate">
                     vs Bot
                   </span>
                 </div>
@@ -188,7 +188,7 @@ export const ModeSelectScreen: React.FC = () => {
                   +{formatDollar(activeTierPrize)}
                 </Chip>
               </div>
-              <p className="text-[11px] text-[#8A8A8E] mt-1 truncate h-short:hidden">
+              <p className="text-[11px] text-[#8A8A8E] dark:text-[#9CA3AF] mt-1 truncate h-short:hidden">
                 {poolMode.shortLabel} · Fee {formatDollar(activeTierFee)}
               </p>
             </button>
@@ -199,18 +199,18 @@ export const ModeSelectScreen: React.FC = () => {
                 soundEngine.playUiTap();
                 setMode('local_2p');
               }}
-              className={`press-feedback min-h-[44px] min-w-0 text-left bg-white rounded-[14px] px-2.5 py-1.5 sm:p-2.5 shadow-soft cursor-pointer transition-colors ${
+              className={`press-feedback min-h-[44px] min-w-0 text-left bg-white dark:bg-[#141720] rounded-[14px] px-2.5 py-1.5 sm:p-2.5 shadow-soft cursor-pointer transition-colors ${
                 mode === 'local_2p'
-                  ? 'border-[1.5px] border-[#111111]'
-                  : 'border border-[#ECECEE]'
+                  ? 'border-[1.5px] border-[#111111] dark:border-[#F05A1A]'
+                  : 'border border-[#ECECEE] dark:border-white/10'
               }`}
             >
               <div className="flex items-center justify-between gap-1.5 min-w-0">
                 <div className="flex items-center gap-1.5 min-w-0">
-                  <div className="w-7 h-7 rounded-full bg-[#F4F4F6] text-[#111111] flex items-center justify-center shrink-0">
+                  <div className="w-7 h-7 rounded-full bg-[#F4F4F6] dark:bg-white/10 text-[#111111] dark:text-[#F3F4F6] flex items-center justify-center shrink-0">
                     <Users className="w-3.5 h-3.5" strokeWidth={1.85} />
                   </div>
-                  <span className="text-[clamp(12px,1.7dvw,14px)] font-semibold text-[#111111] truncate">
+                  <span className="text-[clamp(12px,1.7dvw,14px)] font-semibold text-[#111111] dark:text-[#F3F4F6] truncate">
                     2-Player
                   </span>
                 </div>
@@ -218,7 +218,7 @@ export const ModeSelectScreen: React.FC = () => {
                   Local
                 </Chip>
               </div>
-              <p className="text-[11px] text-[#8A8A8E] mt-1 truncate h-short:hidden">
+              <p className="text-[11px] text-[#8A8A8E] dark:text-[#9CA3AF] mt-1 truncate h-short:hidden">
                 {poolMode.shortLabel} · Pass &amp; play
               </p>
             </button>
@@ -229,18 +229,18 @@ export const ModeSelectScreen: React.FC = () => {
                 soundEngine.playUiTap();
                 setMode('practice');
               }}
-              className={`press-feedback min-h-[44px] min-w-0 text-left bg-white rounded-[14px] px-2.5 py-1.5 sm:p-2.5 shadow-soft cursor-pointer transition-colors ${
+              className={`press-feedback min-h-[44px] min-w-0 text-left bg-white dark:bg-[#141720] rounded-[14px] px-2.5 py-1.5 sm:p-2.5 shadow-soft cursor-pointer transition-colors ${
                 mode === 'practice'
-                  ? 'border-[1.5px] border-[#111111]'
-                  : 'border border-[#ECECEE]'
+                  ? 'border-[1.5px] border-[#111111] dark:border-[#F05A1A]'
+                  : 'border border-[#ECECEE] dark:border-white/10'
               }`}
             >
               <div className="flex items-center justify-between gap-1.5 min-w-0">
                 <div className="flex items-center gap-1.5 min-w-0">
-                  <div className="w-7 h-7 rounded-full bg-[#F4F4F6] text-[#111111] flex items-center justify-center shrink-0">
+                  <div className="w-7 h-7 rounded-full bg-[#F4F4F6] dark:bg-white/10 text-[#111111] dark:text-[#F3F4F6] flex items-center justify-center shrink-0">
                     <Compass className="w-3.5 h-3.5" strokeWidth={1.85} />
                   </div>
-                  <span className="text-[clamp(12px,1.7dvw,14px)] font-semibold text-[#111111] truncate">
+                  <span className="text-[clamp(12px,1.7dvw,14px)] font-semibold text-[#111111] dark:text-[#F3F4F6] truncate">
                     Practice
                   </span>
                 </div>
@@ -248,7 +248,7 @@ export const ModeSelectScreen: React.FC = () => {
                   {practiceRewarded ? `+${formatDollar(ECONOMY_CONFIG.practiceReward)}` : 'Free'}
                 </Chip>
               </div>
-              <p className="text-[11px] text-[#8A8A8E] mt-1 truncate h-short:hidden">
+              <p className="text-[11px] text-[#8A8A8E] dark:text-[#9CA3AF] mt-1 truncate h-short:hidden">
                 {formatNumber(practiceRemaining)}/{formatNumber(ECONOMY_CONFIG.practiceDailyCap)} racks left
               </p>
             </button>
@@ -275,8 +275,8 @@ export const ModeSelectScreen: React.FC = () => {
                     setMode('vs_bot');
                     setTier(t.id);
                   }}
-                  className={`press-feedback min-w-0 min-h-0 h-full text-left bg-white rounded-[16px] p-1.5 shadow-soft flex flex-col gap-1 border-[1.5px] transition-colors overflow-hidden ${
-                    selected ? 'border-[#111111]' : 'border-[#ECECEE]'
+                  className={`press-feedback min-w-0 min-h-0 h-full text-left bg-white dark:bg-[#141720] rounded-[16px] p-1.5 shadow-soft flex flex-col gap-1 border-[1.5px] transition-colors overflow-hidden ${
+                    selected ? 'border-[#111111] dark:border-[#F05A1A]' : 'border-[#ECECEE] dark:border-white/10'
                   } ${locked ? 'cursor-not-allowed' : 'cursor-pointer'}`}
                 >
                   <div className="relative w-full flex-1 min-h-[38px] rounded-[11px] overflow-hidden">
@@ -284,12 +284,12 @@ export const ModeSelectScreen: React.FC = () => {
                       <TierArt tier={t.id} />
                     </div>
                     {locked ? (
-                      <span className="absolute inset-0 m-auto w-7 h-7 rounded-full bg-white shadow-soft flex items-center justify-center">
-                        <Lock className="w-3.5 h-3.5 text-[#111111]" strokeWidth={2} />
+                      <span className="absolute inset-0 m-auto w-7 h-7 rounded-full bg-white dark:bg-[#141720]/90 border border-transparent dark:border-white/15 shadow-soft flex items-center justify-center">
+                        <Lock className="w-3.5 h-3.5 text-[#111111] dark:text-white" strokeWidth={2} />
                       </span>
                     ) : (
                       t.tag && (
-                        <span className="absolute top-1 right-1 rounded-full bg-white px-1.5 py-0.5 text-[10px] font-semibold text-[#F05A1A]">
+                        <span className="absolute top-1 right-1 rounded-full bg-white dark:bg-[#141720]/92 border border-transparent dark:border-white/15 px-1.5 py-0.5 text-[10px] font-semibold text-[#F05A1A] dark:text-[#FF8547]">
                           {t.tag}
                         </span>
                       )
@@ -298,10 +298,10 @@ export const ModeSelectScreen: React.FC = () => {
 
                   <div className="shrink-0 w-full px-1 pb-0.5 space-y-0.5">
                     <div className="flex items-baseline justify-between gap-1">
-                      <span className="text-[clamp(12px,1.7dvw,14px)] font-semibold text-[#111111] truncate">{t.label}</span>
-                      <span className="text-[clamp(12px,1.7dvw,15px)] font-bold font-num text-[#16A34A] shrink-0">+{formatDollar(prize)}</span>
+                      <span className="text-[clamp(12px,1.7dvw,14px)] font-semibold text-[#111111] dark:text-[#F3F4F6] truncate">{t.label}</span>
+                      <span className="text-[clamp(12px,1.7dvw,15px)] font-bold font-num text-[#16A34A] dark:text-[#4ADE80] shrink-0">+{formatDollar(prize)}</span>
                     </div>
-                    <div className="flex items-center justify-between gap-1 text-[10px] sm:text-[11px] text-[#8A8A8E] font-num">
+                    <div className="flex items-center justify-between gap-1 text-[10px] sm:text-[11px] text-[#8A8A8E] dark:text-[#9CA3AF] font-num">
                       <span className="truncate">
                         {locked ? `Need ${formatDollar(!unlocked ? unlockAt : fee)}` : `Fee ${formatDollar(fee)}`}
                       </span>
@@ -310,7 +310,7 @@ export const ModeSelectScreen: React.FC = () => {
                         {poolMode.getQuickPlayShotTime(t.id)}s
                       </span>
                     </div>
-                    <div className="text-[11px] text-[#8A8A8E] truncate h-short:hidden">{t.guide}</div>
+                    <div className="text-[11px] text-[#8A8A8E] dark:text-[#9CA3AF] truncate h-short:hidden">{t.guide}</div>
                   </div>
                 </button>
               );
@@ -320,7 +320,7 @@ export const ModeSelectScreen: React.FC = () => {
 
         {/* Bottom CTA bar */}
         <div className="shrink-0 flex flex-row items-center justify-between gap-2 min-h-[44px]">
-          <div className="text-[11px] sm:text-[13px] text-[#8A8A8E] truncate min-w-0">
+          <div className="text-[11px] sm:text-[13px] text-white/80 drop-shadow-[0_1px_2px_rgba(0,0,0,0.8)] truncate min-w-0">
             {blockedReason
               ? blockedReason
               : mode === 'vs_bot'

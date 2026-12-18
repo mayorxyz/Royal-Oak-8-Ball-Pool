@@ -449,17 +449,17 @@ export const MainMenu: React.FC = () => {
                     }}
                     className={`press-feedback relative min-w-[34px] min-h-[34px] w-9 h-9 min-[840px]:w-auto min-[840px]:px-2 gap-1 rounded-xl flex items-center justify-center cursor-pointer border transition-transform active:translate-y-[1px] shrink-0 ${
                       tile.highlight
-                        ? 'bg-gradient-to-b from-[#FFF6F1] to-[#FFE8DC] border-[#F05A1A]/45 shadow-[0_3px_8px_-2px_rgba(240,90,26,0.24),0_2px_0_rgba(240,90,26,0.25),inset_0_1px_0_#fff]'
-                        : 'bg-gradient-to-b from-white to-[#F7F7F9] border-[#E4E4E8] shadow-[0_3px_8px_-2px_rgba(17,17,17,0.08),0_2px_0_#DCDCE0,inset_0_1px_0_#fff]'
+                        ? 'bg-gradient-to-b from-[#FFF6F1] to-[#FFE8DC] dark:from-[#361D12] dark:to-[#24130C] border-[#F05A1A]/45 dark:border-[#F05A1A]/55 shadow-[0_3px_8px_-2px_rgba(240,90,26,0.24),0_2px_0_rgba(240,90,26,0.25),inset_0_1px_0_#fff] dark:shadow-[0_3px_8px_-2px_rgba(0,0,0,0.5)]'
+                        : 'bg-gradient-to-b from-white to-[#F7F7F9] dark:from-[#1B1F2B] dark:to-[#131620] border-[#E4E4E8] dark:border-white/14 shadow-[0_3px_8px_-2px_rgba(17,17,17,0.08),0_2px_0_#DCDCE0,inset_0_1px_0_#fff] dark:shadow-[0_3px_8px_-2px_rgba(0,0,0,0.45)]'
                     }`}
                   >
                     <Icon
                       className={`w-3.5 h-3.5 ${
-                        tile.highlight ? 'text-[#F05A1A]' : 'text-[#111111]'
+                        tile.highlight ? 'text-[#F05A1A] dark:text-[#FF8547]' : 'text-[#111111] dark:text-white'
                       }`}
                       strokeWidth={1.85}
                     />
-                    <span className="hidden min-[840px]:inline text-[10px] font-semibold text-[#111111] whitespace-nowrap">
+                    <span className="hidden min-[840px]:inline text-[10px] font-semibold text-[#111111] dark:text-[#F3F4F6] whitespace-nowrap">
                       {tile.label}
                     </span>
                     {tile.highlight && (
@@ -470,7 +470,7 @@ export const MainMenu: React.FC = () => {
               })}
               <Chip
                 variant="neutral"
-                className="font-num min-h-[32px] py-1 px-2 shadow-[0_2px_6px_rgba(0,0,0,0.06),inset_0_1px_0_rgba(255,255,255,0.8)]"
+                className="font-num min-h-[32px] py-1 px-2 border border-transparent dark:border-white/14 dark:bg-[#141720]/90 shadow-[0_2px_6px_rgba(0,0,0,0.06),inset_0_1px_0_rgba(255,255,255,0.8)] dark:shadow-[0_2px_6px_rgba(0,0,0,0.4)]"
               >
                 <CurrencyIcon className="w-3 h-3" strokeWidth={2.4} />
                 <span className="text-[11px]">{formatNumber(prog.coins)}</span>

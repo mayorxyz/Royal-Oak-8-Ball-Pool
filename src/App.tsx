@@ -49,7 +49,13 @@ export default function App() {
   const exitConfirmOpen = useGameStore((s) => s.exitConfirmOpen);
   const setExitConfirmOpen = useGameStore((s) => s.setExitConfirmOpen);
   const setOrientationBlocked = useGameStore((s) => s.setOrientationBlocked);
+  const darkMode = useProgressionStore((s) => s.settings.darkMode);
   const { isPortrait } = useViewport();
+
+  // Keep root <html> dark class synced with persisted theme preference
+  useEffect(() => {
+    document.documentElement.classList.toggle('dark', darkMode);
+  }, [darkMode]);
 
   // Pause game & timers immediately when held upright (portrait)
   useEffect(() => {

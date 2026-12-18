@@ -190,19 +190,19 @@ export const ResultsScreen: React.FC = () => {
 
         {/* RIGHT: payout tiles, achievements, actions */}
         <section className="min-h-0 flex flex-col gap-1.5">
-          <div className="flex-1 min-h-0 overflow-hidden rounded-[20px] bg-white border border-[#ECECEE] p-2 flex flex-col gap-1.5">
+          <div className="flex-1 min-h-0 overflow-hidden rounded-[20px] bg-white dark:bg-[#141720] border border-[#ECECEE] dark:border-white/10 p-2 flex flex-col gap-1.5">
             <div className="flex-1 min-h-0 grid grid-cols-2 auto-rows-fr gap-1.5">
               {payout.map((row, i) => (
                 <div
                   key={row.label}
-                  className={`rounded-[12px] bg-[#F5F5F7] px-2.5 min-w-0 flex flex-col justify-center items-center ${
+                  className={`rounded-[12px] bg-[#F5F5F7] dark:bg-[#1C202C] border border-transparent dark:border-white/6 px-2.5 min-w-0 flex flex-col justify-center items-center ${
                     payout.length % 2 === 1 && i === payout.length - 1 ? 'col-span-2' : ''
                   }`}
                 >
-                  <div className="text-[clamp(10px,2.8dvh,13px)] leading-tight text-[#8A8A8E] max-w-full truncate">{row.label}</div>
+                  <div className="text-[clamp(10px,2.8dvh,13px)] leading-tight text-[#8A8A8E] dark:text-[#9CA3AF] max-w-full truncate">{row.label}</div>
                   <div
                     className={`text-[clamp(14px,5dvh,26px)] leading-tight font-num font-black max-w-full truncate ${
-                      row.green ? 'text-[#16A34A]' : 'text-[#111111]'
+                      row.green ? 'text-[#16A34A] dark:text-[#4ADE80]' : 'text-[#111111] dark:text-[#F3F4F6]'
                     }`}
                   >
                     {row.value}
@@ -211,9 +211,9 @@ export const ResultsScreen: React.FC = () => {
               ))}
             </div>
 
-            <div className="flex justify-between items-center shrink-0 rounded-[12px] bg-[#ECFDF3] px-3 py-2">
-              <span className="text-[12px] font-bold text-[#111111]">Total credited</span>
-              <span className="text-[clamp(16px,5.5dvh,28px)] font-num font-black text-[#16A34A]">
+            <div className="flex justify-between items-center shrink-0 rounded-[12px] bg-[#ECFDF3] dark:bg-emerald-500/15 border border-transparent dark:border-emerald-400/25 px-3 py-2">
+              <span className="text-[12px] font-bold text-[#111111] dark:text-[#F3F4F6]">Total credited</span>
+              <span className="text-[clamp(16px,5.5dvh,28px)] font-num font-black text-[#16A34A] dark:text-[#4ADE80]">
                 +{formatDollar(resultSummary.coinsEarned)}
               </span>
             </div>
@@ -225,18 +225,18 @@ export const ResultsScreen: React.FC = () => {
                   return (
                     <div
                       key={id}
-                      className="flex-1 min-w-0 flex items-center gap-1 rounded-full bg-[#FFF6F1] border border-[#F05A1A]/20 px-2 py-1 text-[10px] font-bold"
+                      className="flex-1 min-w-0 flex items-center gap-1 rounded-full bg-[#FFF6F1] dark:bg-[#F05A1A]/15 border border-[#F05A1A]/20 dark:border-[#F05A1A]/35 px-2 py-1 text-[10px] font-bold"
                     >
                       <Award className="w-3.5 h-3.5 shrink-0 text-[#F05A1A]" />
-                      <span className="truncate text-[#111111]">{def?.title}</span>
-                      <span className="ml-auto shrink-0 font-num text-[#16A34A]">
+                      <span className="truncate text-[#111111] dark:text-[#F3F4F6]">{def?.title}</span>
+                      <span className="ml-auto shrink-0 font-num text-[#16A34A] dark:text-[#4ADE80]">
                         +{formatDollar(def?.rewardCoins ?? 0)}
                       </span>
                     </div>
                   );
                 })}
                 {unlocked.length > 2 && (
-                  <span className="shrink-0 text-[10px] font-bold text-[#8A8A8E]">+{unlocked.length - 2}</span>
+                  <span className="shrink-0 text-[10px] font-bold text-[#8A8A8E] dark:text-[#9CA3AF]">+{unlocked.length - 2}</span>
                 )}
               </div>
             )}

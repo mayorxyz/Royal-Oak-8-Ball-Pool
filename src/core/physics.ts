@@ -14,6 +14,7 @@ import {
   TABLE_HEIGHT,
   TABLE_WIDTH,
 } from './constants';
+import { getEffectivePowerMultiplier, getEffectiveSpinMultiplier } from './cueStats';
 import { checkPocketCapture } from './pockets';
 import { Ball, PhysicsEvent, ShotInput, ShotTelemetry } from './types';
 
@@ -36,7 +37,9 @@ export function strikeCueBall(
 
   const clampedPower = Math.max(0.03, Math.min(1, safePower));
   const curvedPower = Math.pow(clampedPower, 1.35);
-  const speed = (MIN_SHOT_SPEED + (MAX_SHOT_SPEED - MIN_SHOT_SPEED) * curvedPower) * cuePowerBonus;
+  const powerMult = getEffectivePowerMultiplier(cuePowerBonus);
+  const spinMult = getEffectiveSpinMultiplier(cueSpinBonus);
+  const speed = (MIN_SHOT_SPEED + (MAX_SHOT_SPEED - MIN_SHOT_SPEED) * curvedPower) * powerMult;
 
   const dirX = Math.cos(safeAngle);
   const dirY = Math.sin(safeAngle);
@@ -45,10 +48,10 @@ export function strikeCueBall(
   cue.vy = dirY * speed;
 
   // Centre hit starts skidding, high hit adds follow, low hit adds draw
-  const slip = speed * (1.25 * safeSpinY * cueSpinBonus - 1);
+  const slip = speed * (1.25 * safeSpinY * spinMult - 1);
   cue.spinVx = dirX * slip;
   cue.spinVy = dirY * slip;
-  cue.spinZ = Math.max(-1.4, Math.min(1.4, safeSpinX * cueSpinBonus));
+  cue.spinZ = Math.max(-2.0, Math.min(2.0, safeSpinX * spinMult));
 
   return {
     type: 'cue_strike',

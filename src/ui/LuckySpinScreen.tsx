@@ -180,7 +180,7 @@ export const LuckySpinScreen: React.FC = () => {
                   {wheel.themeTitle}
                 </h1>
                 {topCashJackpot > 0 && (
-                  <span className="hidden md:inline-flex items-center gap-0.5 px-2 py-0.5 rounded-full bg-[#ECFDF3] border border-[#16A34A]/25 text-[#15803D] font-num font-bold text-[10px] shrink-0">
+                  <span className="hidden md:inline-flex items-center gap-0.5 px-2 py-0.5 rounded-full bg-[#ECFDF3] dark:bg-emerald-500/18 border border-[#16A34A]/25 dark:border-emerald-400/30 text-[#15803D] dark:text-emerald-300 font-num font-bold text-[10px] shrink-0">
                     <Trophy className="w-2.5 h-2.5" />
                     Top {formatDollar(topCashJackpot)}
                   </span>
@@ -195,7 +195,7 @@ export const LuckySpinScreen: React.FC = () => {
           <div className="flex items-center gap-1.5 shrink-0">
             <Chip
               variant="neutral"
-              className="py-1 px-2 rounded-full bg-white border border-[#E2E2E7]"
+              className="py-1 px-2 rounded-full bg-white dark:bg-[#141720]/90 border border-[#E2E2E7] dark:border-white/14 text-[#111111] dark:text-[#F3F4F6]"
             >
               <Disc className="w-3 h-3 text-[#F05A1A]" strokeWidth={1.85} />
               <span className="font-num font-semibold text-[11px]">
@@ -205,7 +205,7 @@ export const LuckySpinScreen: React.FC = () => {
             </Chip>
             <Chip
               variant="neutral"
-              className="py-1 px-2 rounded-full bg-white border border-[#E2E2E7]"
+              className="py-1 px-2 rounded-full bg-white dark:bg-[#141720]/90 border border-[#E2E2E7] dark:border-white/14 text-[#111111] dark:text-[#F3F4F6]"
             >
               <CurrencyIcon className="w-3 h-3" strokeWidth={2.4} />
               <span className="font-num font-semibold text-[11px]">{formatNumber(prog.coins)}</span>
@@ -216,10 +216,10 @@ export const LuckySpinScreen: React.FC = () => {
         {/* Zero-Scroll Interactive Wheel Stage */}
         <div className="flex-1 min-h-0 grid grid-cols-12 gap-2 overflow-hidden">
           {/* Left: 16-Wedge Interactive Wheel Stage */}
-          <section className="col-span-12 h-full min-h-0 rounded-[20px] bg-white border border-[#E2E2E7] p-2 h-xs:p-1.5 flex flex-col items-center justify-between gap-1 overflow-hidden">
+          <section className="col-span-12 h-full min-h-0 rounded-[20px] bg-white dark:bg-[#141720]/95 border border-[#E2E2E7] dark:border-white/12 p-2 h-xs:p-1.5 flex flex-col items-center justify-between gap-1 overflow-hidden">
             {/* Live Active Slice Readout */}
             <div className="shrink-0 w-full flex items-center justify-between gap-2 px-1">
-              <span className="inline-flex items-center gap-1 text-[10px] font-bold uppercase tracking-wide text-[#7A7A82]">
+              <span className="inline-flex items-center gap-1 text-[10px] font-bold uppercase tracking-wide text-[#7A7A82] dark:text-[#9CA3AF]">
                 <Zap className="w-3 h-3 text-[#F05A1A]" />
                 {spinning ? 'Rolling...' : 'Pointer'}
               </span>
@@ -389,11 +389,11 @@ export const LuckySpinScreen: React.FC = () => {
         }
       >
         <div className="text-center space-y-3 py-1">
-          <div className="w-12 h-12 rounded-full bg-[#FFF1EA] text-[#F05A1A] flex items-center justify-center mx-auto">
+          <div className="w-12 h-12 rounded-full bg-[#FFF1EA] dark:bg-[#F05A1A]/18 text-[#F05A1A] dark:text-[#FF8547] flex items-center justify-center mx-auto">
             <Sparkles className="w-6 h-6" strokeWidth={1.85} />
           </div>
           {spinResult && (
-            <p className="text-[13px] text-[#7A7A82] leading-snug">{spinResult.detail}</p>
+            <p className="text-[13px] text-[#7A7A82] dark:text-[#9CA3AF] leading-snug">{spinResult.detail}</p>
           )}
         </div>
       </Modal>

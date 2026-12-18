@@ -34,12 +34,12 @@ export const CueComparisonBars: React.FC<CueComparisonBarsProps> = ({ cue, equip
             key={s.label}
             className={`flex items-center ${compact ? 'gap-1.5 text-[10px] sm:text-[11px]' : 'gap-2.5 text-[12px]'}`}
           >
-            <span className={`${compact ? 'w-14' : 'w-18'} text-[#8A8A8E] shrink-0`}>{s.label}</span>
+            <span className={`${compact ? 'w-14' : 'w-18'} text-[#8A8A8E] dark:text-[#9CA3AF] shrink-0`}>{s.label}</span>
 
-            <div className={`relative flex-1 ${compact ? 'h-1.5' : 'h-2'} rounded-full bg-[#F4F4F6] overflow-hidden`}>
+            <div className={`relative flex-1 ${compact ? 'h-1.5' : 'h-2'} rounded-full bg-[#F4F4F6] dark:bg-white/10 overflow-hidden`}>
               {!isSame && (
                 <div
-                  className="absolute inset-y-0 left-0 bg-[#D9D9DD] rounded-full"
+                  className="absolute inset-y-0 left-0 bg-[#D9D9DD] dark:bg-white/25 rounded-full"
                   style={{ width: `${eqPct}%` }}
                 />
               )}
@@ -52,13 +52,13 @@ export const CueComparisonBars: React.FC<CueComparisonBarsProps> = ({ cue, equip
             <div
               className={`${compact ? 'w-14 gap-1' : 'w-20 gap-1.5'} text-right font-num flex items-center justify-end shrink-0`}
             >
-              <span className="font-semibold text-[#111111]">
+              <span className="font-semibold text-[#111111] dark:text-[#F3F4F6]">
                 {Math.round(s.value * 100)}%
               </span>
               {!isSame && deltaPct !== 0 && (
                 <span
                   className={`${compact ? 'text-[10px] sm:text-[11px]' : 'text-[12px]'} font-semibold ${
-                    deltaPct > 0 ? 'text-[#F05A1A]' : 'text-[#8A8A8E]'
+                    deltaPct > 0 ? 'text-[#F05A1A]' : 'text-[#8A8A8E] dark:text-[#9CA3AF]'
                   }`}
                 >
                   {deltaPct > 0 ? `+${deltaPct}` : deltaPct}

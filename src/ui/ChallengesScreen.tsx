@@ -105,7 +105,7 @@ export const ChallengesScreen: React.FC = () => {
   };
 
   return (
-    <div className="h-dvh w-dvw bg-[#EFEFF2] text-[#111111] flex flex-row safe-area-landscape gap-1.5 sm:gap-2 overflow-hidden">
+    <div className="h-dvh w-dvw bg-[#EFEFF2] text-[#111111] dark:text-[#F3F4F6] flex flex-row safe-area-landscape gap-1.5 sm:gap-2 overflow-hidden">
       <NavRail activeTab="play" />
 
       <div className="flex-1 min-w-0 min-h-0 flex flex-col gap-1.5 overflow-hidden">
@@ -136,7 +136,7 @@ export const ChallengesScreen: React.FC = () => {
           <div className="flex items-center gap-1 shrink-0">
             <Chip
               variant="neutral"
-              className="py-1 px-2 rounded-full bg-white border border-[#E2E2E7] text-[#111111]"
+              className="py-1 px-2 rounded-full bg-white dark:bg-[#141720]/90 border border-[#E2E2E7] dark:border-white/14 text-[#111111] dark:text-[#F3F4F6]"
             >
               <Flame className="w-3 h-3 text-[#F05A1A]" strokeWidth={2} />
               <span className="font-num font-bold text-[11px]">
@@ -145,7 +145,7 @@ export const ChallengesScreen: React.FC = () => {
             </Chip>
             <Chip
               variant="neutral"
-              className="py-1 px-2 rounded-full bg-white border border-[#E2E2E7] text-[#111111]"
+              className="py-1 px-2 rounded-full bg-white dark:bg-[#141720]/90 border border-[#E2E2E7] dark:border-white/14 text-[#111111] dark:text-[#F3F4F6]"
             >
               <CurrencyIcon className="w-3 h-3" strokeWidth={2.4} />
               <span className="font-num font-bold text-[11px]">{formatNumber(prog.coins)}</span>
@@ -157,29 +157,29 @@ export const ChallengesScreen: React.FC = () => {
         <div className="flex-1 min-h-0 grid grid-cols-12 overflow-hidden gap-2">
           {/* Left: Level Switcher + Live Pool Table Rack + 4-Challenge Picker */}
           <div className="col-span-7 h-full min-h-0 flex flex-col overflow-hidden">
-            <div className="flex-1 min-h-0 rounded-[18px] bg-white border border-[#E2E2E7] p-2 flex flex-col justify-between gap-1.5 overflow-hidden">
+            <div className="flex-1 min-h-0 rounded-[18px] bg-white dark:bg-[#141720]/95 border border-[#E2E2E7] dark:border-white/12 p-2 flex flex-col justify-between gap-1.5 overflow-hidden">
               {/* Level Switcher Strip */}
               <div className="flex items-center justify-between gap-1.5 shrink-0">
-                <div className="inline-flex items-center gap-0.5 rounded-full bg-[#F3F3F6] border border-[#E4E4EA] p-0.5">
+                <div className="inline-flex items-center gap-0.5 rounded-full bg-[#F3F3F6] dark:bg-[#0E1118] border border-[#E4E4EA] dark:border-white/10 p-0.5">
                   <button
                     type="button"
                     aria-label="Previous challenge tier"
                     disabled={selectedLevel <= 1}
                     onClick={() => stepLevel(-1)}
-                    className="press-feedback w-8 h-8 rounded-full bg-white border border-[#E4E4EA] text-[#111111] flex items-center justify-center cursor-pointer disabled:opacity-30 disabled:cursor-default"
+                    className="press-feedback w-8 h-8 rounded-full bg-white dark:bg-[#1C202C] border border-[#E4E4EA] dark:border-white/12 text-[#111111] dark:text-[#F3F4F6] flex items-center justify-center cursor-pointer disabled:opacity-30 disabled:cursor-default"
                   >
                     <ChevronLeft className="w-3.5 h-3.5" strokeWidth={2.4} />
                   </button>
-                  <span className="px-1 text-[10px] sm:text-[11px] font-num font-extrabold text-[#111111] whitespace-nowrap">
+                  <span className="px-1 text-[10px] sm:text-[11px] font-num font-extrabold text-[#111111] dark:text-[#F3F4F6] whitespace-nowrap">
                     TIER {formatNumber(selectedLevel)}
-                    <span className="text-[#78787E] font-semibold">/{formatNumber(currentLevel)}</span>
+                    <span className="text-[#78787E] dark:text-[#9CA3AF] font-semibold">/{formatNumber(currentLevel)}</span>
                   </span>
                   <button
                     type="button"
                     aria-label="Next challenge tier"
                     disabled={selectedLevel >= currentLevel}
                     onClick={() => stepLevel(1)}
-                    className="press-feedback w-8 h-8 rounded-full bg-white border border-[#E4E4EA] text-[#111111] flex items-center justify-center cursor-pointer disabled:opacity-30 disabled:cursor-default"
+                    className="press-feedback w-8 h-8 rounded-full bg-white dark:bg-[#1C202C] border border-[#E4E4EA] dark:border-white/12 text-[#111111] dark:text-[#F3F4F6] flex items-center justify-center cursor-pointer disabled:opacity-30 disabled:cursor-default"
                   >
                     <ChevronRight className="w-3.5 h-3.5" strokeWidth={2.4} />
                   </button>
@@ -193,12 +193,12 @@ export const ChallengesScreen: React.FC = () => {
                       setSelectedLevel(currentLevel);
                       setSelectedSlot(0);
                     }}
-                    className="press-feedback min-h-[44px] px-3 rounded-full bg-[#FFF1EA] border border-[#F05A1A]/30 text-[#F05A1A] text-[11px] font-bold cursor-pointer shrink-0"
+                    className="press-feedback min-h-[44px] px-3 rounded-full bg-[#FFF1EA] dark:bg-[#F05A1A]/18 border border-[#F05A1A]/30 dark:border-[#F05A1A]/40 text-[#F05A1A] dark:text-[#FF8547] text-[11px] font-bold cursor-pointer shrink-0"
                   >
                     Latest ({formatNumber(currentLevel)})
                   </button>
                 ) : (
-                  <span className="text-[10px] sm:text-[11px] font-semibold text-[#6E6E74] truncate hidden min-[640px]:inline">
+                  <span className="text-[10px] sm:text-[11px] font-semibold text-[#6E6E74] dark:text-[#9CA3AF] truncate hidden min-[640px]:inline">
                     Pick any of 4 challenges below
                   </span>
                 )}
@@ -225,8 +225,8 @@ export const ChallengesScreen: React.FC = () => {
                       }}
                       className={`press-feedback min-h-[44px] min-w-[44px] px-1.5 py-1 rounded-[11px] border text-left flex flex-col justify-center gap-0.5 cursor-pointer transition-all overflow-hidden ${
                         active
-                          ? 'bg-[#111111] text-white border-[#F05A1A] ring-1 ring-[#F05A1A]/40'
-                          : 'bg-[#F5F5F7] hover:bg-[#ECECF0] text-[#111111] border-[#E2E2E7]'
+                          ? 'bg-[#111111] dark:bg-[#23293A] text-white border-[#F05A1A] ring-1 ring-[#F05A1A]/40'
+                          : 'bg-[#F5F5F7] dark:bg-[#1C202C] hover:bg-[#ECECF0] dark:hover:bg-[#252B3B] text-[#111111] dark:text-[#F3F4F6] border-[#E2E2E7] dark:border-white/10'
                       }`}
                     >
                       <span className="text-[10px] sm:text-[11px] font-extrabold leading-tight truncate w-full">
@@ -234,7 +234,7 @@ export const ChallengesScreen: React.FC = () => {
                       </span>
                       <span
                         className={`text-[9px] sm:text-[10px] font-num font-bold leading-none inline-flex items-center gap-0.5 truncate ${
-                          active ? 'text-[#22C55E]' : 'text-[#16A34A]'
+                          active ? 'text-[#22C55E] dark:text-[#4ADE80]' : 'text-[#16A34A] dark:text-[#4ADE80]'
                         }`}
                       >
                         +${formatNumber(item.rewardCoins)}
@@ -247,37 +247,37 @@ export const ChallengesScreen: React.FC = () => {
           </div>
 
           {/* Right: Shot Brief & Launch */}
-          <aside className="col-span-5 h-full min-h-0 rounded-[18px] bg-white border border-[#E2E2E7] p-2.5 h-xs:p-2 flex flex-col justify-between gap-1.5 overflow-hidden">
+          <aside className="col-span-5 h-full min-h-0 rounded-[18px] bg-white dark:bg-[#141720]/95 border border-[#E2E2E7] dark:border-white/12 p-2.5 h-xs:p-2 flex flex-col justify-between gap-1.5 overflow-hidden">
             <div className="flex-1 min-h-0 overflow-hidden flex flex-col justify-between gap-1.5">
               <div className="flex items-center justify-between gap-1.5 shrink-0">
-                <div className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-[#111111] text-white text-[10px] sm:text-[11px] font-num font-bold uppercase tracking-wide truncate">
+                <div className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-[#111111] dark:bg-[#23293A] text-white text-[10px] sm:text-[11px] font-num font-bold uppercase tracking-wide truncate">
                   <Target className="w-3 h-3 text-[#F05A1A] shrink-0" strokeWidth={2.2} />
                   <span className="truncate">{challenge.title}</span>
                 </div>
-                <span className="px-2 py-0.5 rounded-full bg-[#DCFCE7] border border-[#16A34A]/30 text-[#15803D] text-[11px] font-extrabold font-num inline-flex items-center gap-0.5 shrink-0">
+                <span className="px-2 py-0.5 rounded-full bg-[#DCFCE7] dark:bg-emerald-500/18 border border-[#16A34A]/30 dark:border-emerald-400/30 text-[#15803D] dark:text-emerald-300 text-[11px] font-extrabold font-num inline-flex items-center gap-0.5 shrink-0">
                   +<CurrencyIcon className="w-3 h-3" strokeWidth={2.5} />
                   {formatNumber(challenge.rewardCoins)}
                 </span>
               </div>
 
-              <h2 className="text-[clamp(13px,1.8dvw,16px)] font-extrabold text-[#111111] leading-snug line-clamp-2 shrink-0">
+              <h2 className="text-[clamp(13px,1.8dvw,16px)] font-extrabold text-[#111111] dark:text-[#F3F4F6] leading-snug line-clamp-2 shrink-0">
                 {challenge.goalText}
               </h2>
 
-              <div className="rounded-[12px] bg-[#F5F5F7] border border-[#E6E6EB] px-2.5 py-1.5 space-y-1 text-[11px] sm:text-[12px] shrink-0">
+              <div className="rounded-[12px] bg-[#F5F5F7] dark:bg-[#1C202C] border border-[#E6E6EB] dark:border-white/10 px-2.5 py-1.5 space-y-1 text-[11px] sm:text-[12px] shrink-0">
                 <div className="flex items-center justify-between gap-2">
-                  <span className="text-[#6E6E74] inline-flex items-center gap-1 shrink-0">
-                    <Shield className="w-3 h-3 text-[#4A4A52]" strokeWidth={2} />
+                  <span className="text-[#6E6E74] dark:text-[#9CA3AF] inline-flex items-center gap-1 shrink-0">
+                    <Shield className="w-3 h-3 text-[#4A4A52] dark:text-[#9CA3AF]" strokeWidth={2} />
                     Rule
                   </span>
-                  <span className="font-bold text-[#111111] text-right truncate">
+                  <span className="font-bold text-[#111111] dark:text-[#F3F4F6] text-right truncate">
                     {challenge.constraintText}
                   </span>
                 </div>
 
                 <div className="flex items-center justify-between gap-2">
-                  <span className="text-[#6E6E74]">Setup</span>
-                  <span className="font-num font-bold text-[#111111] text-right truncate">
+                  <span className="text-[#6E6E74] dark:text-[#9CA3AF]">Setup</span>
+                  <span className="font-num font-bold text-[#111111] dark:text-[#F3F4F6] text-right truncate">
                     {challenge.targetBallIds.length} target
                     {challenge.forbiddenBallIds.length > 0
                       ? ` · ${challenge.forbiddenBallIds.length} hazard`
@@ -286,9 +286,9 @@ export const ChallengesScreen: React.FC = () => {
                   </span>
                 </div>
 
-                <div className="pt-1 border-t border-[#E4E4EA] flex items-center justify-between gap-2 h-xs:hidden">
-                  <span className="text-[#6E6E74]">Retries</span>
-                  <span className="font-bold text-[#146C43] inline-flex items-center gap-1">
+                <div className="pt-1 border-t border-[#E4E4EA] dark:border-white/10 flex items-center justify-between gap-2 h-xs:hidden">
+                  <span className="text-[#6E6E74] dark:text-[#9CA3AF]">Retries</span>
+                  <span className="font-bold text-[#146C43] dark:text-[#4ADE80] inline-flex items-center gap-1">
                     <RotateCcw className="w-3 h-3" strokeWidth={2.2} />
                     Unlimited
                   </span>

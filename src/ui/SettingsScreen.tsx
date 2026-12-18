@@ -12,6 +12,7 @@ import {
   Hash,
   LineChart,
   Lock,
+  Moon,
   MousePointer2,
   Percent,
   Settings2,
@@ -70,7 +71,7 @@ const Toggle: React.FC<{ checked: boolean; onChange: () => void; label: string }
       className={`relative w-11 h-6 rounded-full p-0.5 transition-all duration-200 flex items-center ${
         checked
           ? 'bg-gradient-to-r from-[#F05A1A] to-[#ff7a3d] shadow-[inset_0_1px_2px_rgba(0,0,0,0.15)]'
-          : 'bg-[#E2E2E8] shadow-[inset_0_1px_2px_rgba(0,0,0,0.08)]'
+          : 'bg-[#E2E2E8] dark:bg-white/15 shadow-[inset_0_1px_2px_rgba(0,0,0,0.08)]'
       }`}
     >
       <span
@@ -87,7 +88,7 @@ const Segmented: React.FC<{
   value: string;
   onChange: (v: string) => void;
 }> = ({ options, value, onChange }) => (
-  <div className="flex bg-[#EFEFF3] rounded-xl p-0.5 shrink-0 border border-[#E4E4EA]">
+  <div className="flex bg-[#EFEFF3] dark:bg-[#0E1118] rounded-xl p-0.5 shrink-0 border border-[#E4E4EA] dark:border-white/10">
     {options.map((opt) => (
       <button
         key={opt}
@@ -98,8 +99,8 @@ const Segmented: React.FC<{
         }}
         className={`min-h-[44px] min-w-[48px] px-2.5 rounded-[10px] text-[10px] sm:text-[11px] font-bold uppercase tracking-wide transition-all cursor-pointer ${
           value === opt
-            ? 'bg-white text-[#111111] shadow-sm'
-            : 'text-[#76767C] hover:text-[#111111]'
+            ? 'bg-white dark:bg-[#252B3B] text-[#111111] dark:text-white shadow-sm'
+            : 'text-[#76767C] dark:text-[#9CA3AF] hover:text-[#111111] dark:hover:text-white'
         }`}
       >
         {opt}
@@ -115,14 +116,14 @@ const PrefCard: React.FC<{
   subtitle: string;
   control: React.ReactNode;
 }> = ({ icon, iconBg, title, subtitle, control }) => (
-  <div className="rounded-2xl bg-white/85 border border-[#ECECEE] px-3 py-2 flex items-center justify-between gap-2 shadow-sm min-w-0">
+  <div className="rounded-2xl bg-white/85 dark:bg-[#1B1F2B] border border-[#ECECEE] dark:border-white/10 px-3 py-2 flex items-center justify-between gap-2 shadow-sm min-w-0">
     <div className="flex items-center gap-2.5 min-w-0">
       <div className={`w-8 h-8 sm:w-9 sm:h-9 rounded-xl flex items-center justify-center shrink-0 ${iconBg} shadow-sm`}>
         {icon}
       </div>
       <div className="min-w-0">
-        <div className="text-[12px] font-bold text-[#111111] truncate">{title}</div>
-        <div className="text-[10px] text-[#7A7A80] truncate">{subtitle}</div>
+        <div className="text-[12px] font-bold text-[#111111] dark:text-[#F3F4F6] truncate">{title}</div>
+        <div className="text-[10px] text-[#7A7A80] dark:text-[#9CA3AF] truncate">{subtitle}</div>
       </div>
     </div>
     {control}
@@ -154,43 +155,43 @@ export const SettingsScreen: React.FC = () => {
       icon: Trophy,
       label: 'Total Wins',
       value: formatNumber(prog.stats.wins),
-      iconBg: 'bg-[#F05A1A]/12 text-[#F05A1A]',
+      iconBg: 'bg-[#F05A1A]/12 dark:bg-[#F05A1A]/20 text-[#F05A1A]',
       valueColor: 'text-[#F05A1A]',
     },
     {
       icon: Percent,
       label: 'Win Rate',
       value: `${winRate}%`,
-      iconBg: 'bg-emerald-500/12 text-emerald-600',
-      valueColor: winRate >= 50 ? 'text-emerald-600' : 'text-[#111111]',
+      iconBg: 'bg-emerald-500/12 dark:bg-emerald-500/20 text-emerald-600 dark:text-emerald-400',
+      valueColor: winRate >= 50 ? 'text-emerald-600 dark:text-emerald-400' : 'text-[#111111] dark:text-[#F3F4F6]',
     },
     {
       icon: CircleDot,
       label: 'Balls Potted',
       value: formatNumber(prog.stats.ballsPocketed),
-      iconBg: 'bg-blue-500/12 text-blue-600',
-      valueColor: 'text-[#111111]',
+      iconBg: 'bg-blue-500/12 dark:bg-blue-500/20 text-blue-600 dark:text-blue-400',
+      valueColor: 'text-[#111111] dark:text-[#F3F4F6]',
     },
     {
       icon: Hash,
       label: 'Avg Shots',
       value: avgShots ? formatNumber(avgShots) : '-',
-      iconBg: 'bg-violet-500/12 text-violet-600',
-      valueColor: 'text-[#111111]',
+      iconBg: 'bg-violet-500/12 dark:bg-violet-500/20 text-violet-600 dark:text-violet-400',
+      valueColor: 'text-[#111111] dark:text-[#F3F4F6]',
     },
     {
       icon: Target,
       label: 'Est. Accuracy',
       value: `${accuracy}%`,
-      iconBg: 'bg-amber-500/12 text-amber-600',
+      iconBg: 'bg-amber-500/12 dark:bg-amber-500/20 text-amber-600 dark:text-amber-400',
       valueColor: 'text-[#F05A1A]',
     },
     {
       icon: Flame,
       label: 'Best Streak',
       value: formatNumber(prog.stats.bestStreak),
-      iconBg: 'bg-rose-500/12 text-rose-600',
-      valueColor: 'text-[#111111]',
+      iconBg: 'bg-rose-500/12 dark:bg-rose-500/20 text-rose-600 dark:text-rose-400',
+      valueColor: 'text-[#111111] dark:text-[#F3F4F6]',
     },
   ];
 
@@ -220,14 +221,14 @@ export const SettingsScreen: React.FC = () => {
                   soundEngine.playUiTap();
                   navigate('inventory');
                 }}
-                className="min-h-[44px] min-w-[44px] px-2.5 rounded-full bg-white border border-[#E2E2E7] text-[11px] font-bold text-[#111111] hover:bg-[#F7F7F9] transition-colors flex items-center gap-1.5 cursor-pointer"
+                className="min-h-[44px] min-w-[44px] px-2.5 rounded-full bg-white dark:bg-[#141720]/90 border border-[#E2E2E7] dark:border-white/14 text-[11px] font-bold text-[#111111] dark:text-[#F3F4F6] hover:bg-[#F7F7F9] dark:hover:bg-[#1C202C] transition-colors flex items-center gap-1.5 cursor-pointer"
               >
                 <Backpack className="w-3.5 h-3.5 text-[#F05A1A]" />
                 <span className="hidden sm:inline">{totalSkins} skins</span>
               </button>
               <Chip
                 variant="neutral"
-                className="bg-white border border-[#E2E2E7] text-[#111111] font-num"
+                className="bg-white dark:bg-[#141720]/90 border border-[#E2E2E7] dark:border-white/14 text-[#111111] dark:text-[#F3F4F6] font-num"
               >
                 <CurrencyIcon className="w-3.5 h-3.5" strokeWidth={2.2} />
                 <span className="font-bold text-[12px]">{formatNumber(prog.coins)}</span>
@@ -237,12 +238,12 @@ export const SettingsScreen: React.FC = () => {
         />
 
         {/* Main Zero-Scroll Tabbed Container */}
-        <div className="flex-1 min-h-0 bg-white/95 rounded-2xl shadow-[0_10px_28px_rgba(17,17,17,0.07)] overflow-hidden flex flex-col border border-[#E6E6EB]">
+        <div className="flex-1 min-h-0 bg-white/95 dark:bg-[#141720]/95 rounded-2xl shadow-[0_10px_28px_rgba(17,17,17,0.07)] dark:shadow-[0_12px_32px_rgba(0,0,0,0.45)] overflow-hidden flex flex-col border border-[#E6E6EB] dark:border-white/12">
           {/* Single-Row Tab Bar (44px+ targets) */}
           <div
             className={`shrink-0 grid ${
               DEV_MODE_ENABLED ? 'grid-cols-5' : 'grid-cols-4'
-            } gap-1 p-1.5 bg-[#F4F4F7] border-b border-[#E6E6EB]`}
+            } gap-1 p-1.5 bg-[#F4F4F7] dark:bg-[#0E1118] border-b border-[#E6E6EB] dark:border-white/10`}
           >
             {tabs.map((t) => {
               const Icon = t.icon;
@@ -257,8 +258,8 @@ export const SettingsScreen: React.FC = () => {
                   }}
                   className={`min-h-[44px] px-1.5 rounded-xl text-[11px] sm:text-[12px] font-bold flex items-center justify-center gap-1.5 transition-all cursor-pointer ${
                     active
-                      ? 'bg-[#111111] text-white shadow-sm'
-                      : 'bg-white/70 text-[#6E6E74] hover:text-[#111111]'
+                      ? 'bg-[#111111] dark:bg-[#F05A1A] text-white shadow-sm'
+                      : 'bg-white/70 dark:bg-white/6 text-[#6E6E74] dark:text-[#9CA3AF] hover:text-[#111111] dark:hover:text-white'
                   }`}
                 >
                   <Icon className="w-3.5 h-3.5 shrink-0" />
@@ -349,14 +350,14 @@ export const SettingsScreen: React.FC = () => {
                     />
                   }
                 />
-                <div className="rounded-2xl bg-white/85 border border-[#ECECEE] px-3 py-1.5 flex items-center justify-between gap-2 shadow-sm min-w-0">
+                <div className="rounded-2xl bg-white/85 dark:bg-[#1B1F2B] border border-[#ECECEE] dark:border-white/10 px-3 py-1.5 flex items-center justify-between gap-2 shadow-sm min-w-0">
                   <div className="flex items-center gap-2 min-w-0">
-                    <div className="w-8 h-8 sm:w-9 sm:h-9 rounded-xl bg-red-500/12 flex items-center justify-center shrink-0">
-                      <Trash2 className="w-4 h-4 text-red-500" strokeWidth={2} />
+                    <div className="w-8 h-8 sm:w-9 sm:h-9 rounded-xl bg-red-500/12 dark:bg-red-500/20 flex items-center justify-center shrink-0">
+                      <Trash2 className="w-4 h-4 text-red-500 dark:text-red-400" strokeWidth={2} />
                     </div>
                     <div className="min-w-0">
-                      <div className="text-[12px] font-bold text-[#111111] truncate">Reset save</div>
-                      <div className="text-[10px] text-[#7A7A80] truncate">Clear local progress</div>
+                      <div className="text-[12px] font-bold text-[#111111] dark:text-[#F3F4F6] truncate">Reset save</div>
+                      <div className="text-[10px] text-[#7A7A80] dark:text-[#9CA3AF] truncate">Clear local progress</div>
                     </div>
                   </div>
                   {!confirmReset ? (
@@ -366,7 +367,7 @@ export const SettingsScreen: React.FC = () => {
                         soundEngine.playUiTap();
                         setConfirmReset(true);
                       }}
-                      className="min-h-[44px] min-w-[54px] px-2.5 rounded-xl bg-red-500/10 border border-red-500/20 text-red-600 text-[11px] font-bold cursor-pointer shrink-0"
+                      className="min-h-[44px] min-w-[54px] px-2.5 rounded-xl bg-red-500/10 dark:bg-red-500/18 border border-red-500/20 dark:border-red-400/25 text-red-600 dark:text-red-400 text-[11px] font-bold cursor-pointer shrink-0"
                     >
                       Reset
                     </button>
@@ -375,7 +376,7 @@ export const SettingsScreen: React.FC = () => {
                       <button
                         type="button"
                         onClick={() => setConfirmReset(false)}
-                        className="min-h-[44px] min-w-[44px] px-2 rounded-xl bg-[#F4F4F6] text-[#111111] text-[11px] font-bold cursor-pointer"
+                        className="min-h-[44px] min-w-[44px] px-2 rounded-xl bg-[#F4F4F6] dark:bg-white/10 text-[#111111] dark:text-[#F3F4F6] text-[11px] font-bold cursor-pointer"
                       >
                         No
                       </button>
@@ -397,11 +398,38 @@ export const SettingsScreen: React.FC = () => {
 
             {tab === 'visuals' && (
               <div className="flex-1 min-h-0 grid grid-cols-2 gap-2 overflow-hidden">
-                <div className="flex flex-col justify-between gap-2 min-h-0">
-                  <div className="flex-1 rounded-2xl bg-white/85 border border-[#ECECEE] px-3 py-2 flex items-center justify-between gap-2 shadow-sm">
+                <div className="flex flex-col justify-between gap-1.5 min-h-0">
+                  <div className="flex-1 rounded-2xl bg-white/85 dark:bg-[#1B1F2B] border border-[#ECECEE] dark:border-white/10 px-3 py-1.5 flex items-center justify-between gap-2 shadow-sm min-h-0">
+                    <div className="flex items-center gap-2 min-w-0">
+                      <div className="w-7 h-7 sm:w-8 sm:h-8 rounded-xl bg-gradient-to-br from-slate-700 to-indigo-700 flex items-center justify-center shrink-0 shadow-sm">
+                        <Moon className="w-3.5 h-3.5 text-white" strokeWidth={2} />
+                      </div>
+                      <div className="min-w-0">
+                        <div className="text-[12px] font-bold text-[#111111] dark:text-[#F3F4F6] truncate">
+                          Dark mode
+                        </div>
+                        <div className="text-[10px] text-[#7A7A80] dark:text-[#9CA3AF] truncate">
+                          Dark panels &amp; low-glare UI
+                        </div>
+                      </div>
+                    </div>
+                    <Toggle
+                      checked={prog.settings.darkMode}
+                      onChange={() => {
+                        soundEngine.playUiTap();
+                        prog.updateSettings({ darkMode: !prog.settings.darkMode });
+                      }}
+                      label="Toggle dark mode"
+                    />
+                  </div>
+                  <div className="flex-1 rounded-2xl bg-white/85 dark:bg-[#1B1F2B] border border-[#ECECEE] dark:border-white/10 px-3 py-1.5 flex items-center justify-between gap-2 shadow-sm min-h-0">
                     <div className="min-w-0">
-                      <div className="text-[12px] font-bold text-[#111111] truncate">Aiming guideline</div>
-                      <div className="text-[10px] text-[#7A7A80] truncate">Pro shortens sightlines</div>
+                      <div className="text-[12px] font-bold text-[#111111] dark:text-[#F3F4F6] truncate">
+                        Aiming guideline
+                      </div>
+                      <div className="text-[10px] text-[#7A7A80] dark:text-[#9CA3AF] truncate">
+                        Pro shortens sightlines
+                      </div>
                     </div>
                     <Segmented
                       options={['standard', 'pro'] as const}
@@ -409,10 +437,14 @@ export const SettingsScreen: React.FC = () => {
                       onChange={(v) => prog.updateSettings({ guideDifficulty: v as 'standard' | 'pro' })}
                     />
                   </div>
-                  <div className="flex-1 rounded-2xl bg-white/85 border border-[#ECECEE] px-3 py-2 flex items-center justify-between gap-2 shadow-sm">
+                  <div className="flex-1 rounded-2xl bg-white/85 dark:bg-[#1B1F2B] border border-[#ECECEE] dark:border-white/10 px-3 py-1.5 flex items-center justify-between gap-2 shadow-sm min-h-0">
                     <div className="min-w-0">
-                      <div className="text-[12px] font-bold text-[#111111] truncate">Graphics quality</div>
-                      <div className="text-[10px] text-[#7A7A80] truncate">3D balls & shadows</div>
+                      <div className="text-[12px] font-bold text-[#111111] dark:text-[#F3F4F6] truncate">
+                        Graphics quality
+                      </div>
+                      <div className="text-[10px] text-[#7A7A80] dark:text-[#9CA3AF] truncate">
+                        3D balls &amp; shadows
+                      </div>
                     </div>
                     <Segmented
                       options={['low', 'medium', 'high'] as const}
@@ -425,17 +457,17 @@ export const SettingsScreen: React.FC = () => {
                 </div>
 
                 <div className="flex flex-col justify-between gap-2 min-h-0">
-                  <div className="flex-1 rounded-2xl bg-white/95 border border-[#ECECEE] px-3 py-1.5 flex flex-col justify-center gap-1.5 shadow-sm">
+                  <div className="flex-1 rounded-2xl bg-white/95 dark:bg-[#1B1F2B] border border-[#ECECEE] dark:border-white/10 px-3 py-1.5 flex flex-col justify-center gap-1.5 shadow-sm">
                     <div className="flex items-center justify-between gap-2">
                       <div className="flex items-center gap-2 min-w-0">
                         <div className="w-7 h-7 rounded-lg bg-gradient-to-br from-amber-500 to-amber-600 flex items-center justify-center shrink-0">
                           <Sliders className="w-3.5 h-3.5 text-white" strokeWidth={2} />
                         </div>
                         <div className="min-w-0">
-                          <div className="text-[12px] font-bold text-[#111111] truncate">
+                          <div className="text-[12px] font-bold text-[#111111] dark:text-[#F3F4F6] truncate">
                             Aim sensitivity &amp; speed
                           </div>
-                          <div className="text-[10px] text-[#7A7A80] truncate">
+                          <div className="text-[10px] text-[#7A7A80] dark:text-[#9CA3AF] truncate">
                             Drag precision &amp; reaction speed
                           </div>
                         </div>
@@ -457,7 +489,7 @@ export const SettingsScreen: React.FC = () => {
                       className="w-full h-5 accent-[#F05A1A] cursor-pointer"
                     />
                     <div className="flex items-center justify-between gap-2">
-                      <span className="text-[10px] font-semibold text-[#6E6E74] shrink-0">
+                      <span className="text-[10px] font-semibold text-[#6E6E74] dark:text-[#9CA3AF] shrink-0">
                         Reaction speed
                       </span>
                       <Segmented
@@ -470,14 +502,14 @@ export const SettingsScreen: React.FC = () => {
                     </div>
                   </div>
 
-                  <div className="flex-1 rounded-2xl bg-white/85 border border-[#ECECEE] px-3 py-2 flex items-center justify-between gap-2 shadow-sm">
+                  <div className="flex-1 rounded-2xl bg-white/85 dark:bg-[#1B1F2B] border border-[#ECECEE] dark:border-white/10 px-3 py-2 flex items-center justify-between gap-2 shadow-sm">
                     <div className="flex items-center gap-2.5 min-w-0">
                       <div className="w-9 h-9 rounded-full bg-gradient-to-br from-[#F05A1A] to-[#ff7a3d] flex items-center justify-center font-black text-white text-xs shrink-0">
                         P1
                       </div>
                       <div className="min-w-0">
-                        <div className="text-[12px] font-bold text-[#111111] truncate">Active Loadout</div>
-                        <div className="text-[10px] text-[#7A7A80] truncate">
+                        <div className="text-[12px] font-bold text-[#111111] dark:text-[#F3F4F6] truncate">Active Loadout</div>
+                        <div className="text-[10px] text-[#7A7A80] dark:text-[#9CA3AF] truncate">
                           {cue.name} · {table.name}
                         </div>
                       </div>
@@ -488,7 +520,7 @@ export const SettingsScreen: React.FC = () => {
                         soundEngine.playUiTap();
                         navigate('inventory');
                       }}
-                      className="min-h-[44px] min-w-[44px] px-3 rounded-xl bg-[#111111] text-white text-[11px] font-bold flex items-center gap-1 shrink-0 cursor-pointer"
+                      className="min-h-[44px] min-w-[44px] px-3 rounded-xl bg-[#111111] dark:bg-[#F05A1A] hover:brightness-110 text-white text-[11px] font-bold flex items-center gap-1 shrink-0 cursor-pointer"
                     >
                       Gear
                       <ChevronRight className="w-3.5 h-3.5" />
@@ -502,10 +534,10 @@ export const SettingsScreen: React.FC = () => {
               <div className="flex-1 min-h-0 flex flex-col gap-2 overflow-hidden">
                 <div className="shrink-0 flex items-center justify-between gap-2 px-1">
                   <div className="flex items-center gap-2 min-w-0">
-                    <span className="px-2.5 py-1 rounded-full bg-[#F05A1A]/12 text-[11px] font-bold text-[#F05A1A]">
+                    <span className="px-2.5 py-1 rounded-full bg-[#F05A1A]/12 dark:bg-[#F05A1A]/20 text-[11px] font-bold text-[#F05A1A] dark:text-[#FF8547]">
                       {prog.dailyStreak}d streak
                     </span>
-                    <span className="text-[11px] font-bold font-num text-[#6E6E74] truncate">
+                    <span className="text-[11px] font-bold font-num text-[#6E6E74] dark:text-[#9CA3AF] truncate">
                       {formatNumber(prog.stats.gamesPlayed)} matches played
                     </span>
                   </div>
@@ -515,7 +547,7 @@ export const SettingsScreen: React.FC = () => {
                       soundEngine.playUiTap();
                       navigate('stats');
                     }}
-                    className="min-h-[44px] min-w-[44px] px-3 rounded-xl bg-[#F4F4F7] border border-[#E2E2E7] text-[11px] font-bold text-[#111111] flex items-center gap-1 cursor-pointer shrink-0"
+                    className="min-h-[44px] min-w-[44px] px-3 rounded-xl bg-[#F4F4F7] dark:bg-[#1C202C] border border-[#E2E2E7] dark:border-white/12 text-[11px] font-bold text-[#111111] dark:text-[#F3F4F6] flex items-center gap-1 cursor-pointer shrink-0"
                   >
                     Full Stats
                     <ChevronRight className="w-3.5 h-3.5" />
@@ -526,7 +558,7 @@ export const SettingsScreen: React.FC = () => {
                   {performanceMetrics.map((stat) => (
                     <div
                       key={stat.label}
-                      className="rounded-xl bg-white border border-[#ECECEE] shadow-sm p-2 sm:p-2.5 flex flex-col justify-between min-h-0"
+                      className="rounded-xl bg-white dark:bg-[#1B1F2B] border border-[#ECECEE] dark:border-white/10 shadow-sm p-2 sm:p-2.5 flex flex-col justify-between min-h-0"
                     >
                       <div className="flex items-center gap-1.5 min-w-0">
                         <span
@@ -534,7 +566,7 @@ export const SettingsScreen: React.FC = () => {
                         >
                           <stat.icon className="w-3 h-3" strokeWidth={2.2} />
                         </span>
-                        <span className="text-[10px] font-bold uppercase tracking-wide text-[#7A7A80] truncate">
+                        <span className="text-[10px] font-bold uppercase tracking-wide text-[#7A7A80] dark:text-[#9CA3AF] truncate">
                           {stat.label}
                         </span>
                       </div>
@@ -550,7 +582,7 @@ export const SettingsScreen: React.FC = () => {
             {tab === 'wallet' && (
               <div className="flex-1 min-h-0 flex flex-col gap-1.5 overflow-hidden">
                 <div className="shrink-0 flex items-center justify-between gap-2">
-                  <div className="text-[11px] text-[#6E6E74] font-num truncate">
+                  <div className="text-[11px] text-[#6E6E74] dark:text-[#9CA3AF] font-num truncate">
                     Practice cap: {formatDollar(prog.practiceRemainingToday)}/{formatDollar(ECONOMY_CONFIG.practiceDailyCap)} ·{' '}
                     {formatNumber(prog.transactions.length)} transactions
                   </div>
@@ -560,7 +592,7 @@ export const SettingsScreen: React.FC = () => {
                       soundEngine.playUiTap();
                       navigate('wallet');
                     }}
-                    className="min-h-[44px] min-w-[44px] px-3 rounded-xl bg-[#FFF1EA] border border-[#F05A1A]/25 text-[11px] font-bold text-[#F05A1A] flex items-center gap-1 cursor-pointer shrink-0"
+                    className="min-h-[44px] min-w-[44px] px-3 rounded-xl bg-[#FFF1EA] dark:bg-[#F05A1A]/18 border border-[#F05A1A]/25 dark:border-[#F05A1A]/35 text-[11px] font-bold text-[#F05A1A] dark:text-[#FF8547] flex items-center gap-1 cursor-pointer shrink-0"
                   >
                     Full History
                     <ChevronRight className="w-3.5 h-3.5" />
@@ -571,8 +603,8 @@ export const SettingsScreen: React.FC = () => {
                   {prog.transactions.length === 0 ? (
                     <div className="flex-1 flex items-center justify-center text-center">
                       <div>
-                        <Wallet className="w-7 h-7 text-[#D2D2D8] mx-auto mb-1" />
-                        <div className="text-[12px] text-[#8A8A8E]">No wallet activity yet</div>
+                        <Wallet className="w-7 h-7 text-[#D2D2D8] dark:text-white/25 mx-auto mb-1" />
+                        <div className="text-[12px] text-[#8A8A8E] dark:text-[#9CA3AF]">No wallet activity yet</div>
                       </div>
                     </div>
                   ) : (
@@ -599,29 +631,29 @@ export const SettingsScreen: React.FC = () => {
                               : ArrowDownLeft
                             : ArrowUpRight;
                         return (
-                          <div className="w-full h-full px-2.5 rounded-xl bg-white border border-[#ECECEE] flex items-center justify-between gap-2">
+                          <div className="w-full h-full px-2.5 rounded-xl bg-white dark:bg-[#1B1F2B] border border-[#ECECEE] dark:border-white/10 flex items-center justify-between gap-2">
                             <div className="flex items-center gap-2 min-w-0">
                               <div
                                 className={`w-7 h-7 rounded-lg flex items-center justify-center shrink-0 ${
                                   isPositive
-                                    ? 'bg-[#16A34A]/10 text-[#16A34A]'
-                                    : 'bg-[#F4F4F6] text-[#8A8A8E]'
+                                    ? 'bg-[#16A34A]/10 dark:bg-emerald-500/18 text-[#16A34A] dark:text-[#4ADE80]'
+                                    : 'bg-[#F4F4F6] dark:bg-white/8 text-[#8A8A8E] dark:text-[#9CA3AF]'
                                 }`}
                               >
                                 <Icon className="w-3.5 h-3.5" strokeWidth={2} />
                               </div>
                               <div className="min-w-0">
-                                <div className="text-[11px] font-bold text-[#111111] truncate">
+                                <div className="text-[11px] font-bold text-[#111111] dark:text-[#F3F4F6] truncate">
                                   {tx.reason}
                                 </div>
-                                <div className="text-[9px] text-[#8A8A8E] truncate">
+                                <div className="text-[9px] text-[#8A8A8E] dark:text-[#9CA3AF] truncate">
                                   {TYPE_LABELS[tx.type]} · {formatTxTime(tx.timestamp)}
                                 </div>
                               </div>
                             </div>
                             <span
                               className={`text-[11px] font-black font-num shrink-0 ${
-                                isPositive ? 'text-[#16A34A]' : 'text-[#111111]'
+                                isPositive ? 'text-[#16A34A] dark:text-[#4ADE80]' : 'text-[#111111] dark:text-[#F3F4F6]'
                               }`}
                             >
                               {isPositive ? `+$${formatNumber(tx.amount)}` : `-$${formatNumber(Math.abs(tx.amount))}`}
@@ -637,14 +669,14 @@ export const SettingsScreen: React.FC = () => {
 
             {DEV_MODE_ENABLED && tab === 'dev' && (
               <div className="flex-1 min-h-0 grid grid-cols-2 gap-2 content-start">
-                <div className="rounded-2xl bg-white/85 border border-[#ECECEE] px-3 py-2 flex items-center justify-between gap-2 shadow-sm">
+                <div className="rounded-2xl bg-white/85 dark:bg-[#1B1F2B] border border-[#ECECEE] dark:border-white/10 px-3 py-2 flex items-center justify-between gap-2 shadow-sm">
                   <div className="flex items-center gap-2 min-w-0">
                     <div className="w-8 h-8 rounded-xl bg-gradient-to-br from-indigo-500 to-indigo-600 flex items-center justify-center shrink-0">
                       <LineChart className="w-4 h-4 text-white" strokeWidth={2} />
                     </div>
                     <div className="min-w-0">
-                      <div className="text-[12px] font-bold text-[#111111] truncate">Economy debug</div>
-                      <div className="text-[10px] text-[#7A7A80] truncate">Pacing simulator</div>
+                      <div className="text-[12px] font-bold text-[#111111] dark:text-[#F3F4F6] truncate">Economy debug</div>
+                      <div className="text-[10px] text-[#7A7A80] dark:text-[#9CA3AF] truncate">Pacing simulator</div>
                     </div>
                   </div>
                   <div className="flex items-center gap-1 shrink-0">
@@ -655,7 +687,7 @@ export const SettingsScreen: React.FC = () => {
                           soundEngine.playUiTap();
                           navigate('simulator');
                         }}
-                        className="min-h-[44px] min-w-[44px] px-2.5 rounded-xl bg-[#FFF1EA] text-[#F05A1A] text-[11px] font-bold flex items-center gap-1 cursor-pointer"
+                        className="min-h-[44px] min-w-[44px] px-2.5 rounded-xl bg-[#FFF1EA] dark:bg-[#F05A1A]/18 text-[#F05A1A] dark:text-[#FF8547] text-[11px] font-bold flex items-center gap-1 cursor-pointer"
                       >
                         <Zap className="w-3.5 h-3.5" />
                         Sim
@@ -672,9 +704,9 @@ export const SettingsScreen: React.FC = () => {
                   </div>
                 </div>
 
-                <div className="rounded-2xl bg-white/85 border border-[#ECECEE] px-3 py-2 flex items-center justify-between gap-2 shadow-sm">
+                <div className="rounded-2xl bg-white/85 dark:bg-[#1B1F2B] border border-[#ECECEE] dark:border-white/10 px-3 py-2 flex items-center justify-between gap-2 shadow-sm">
                   <div className="min-w-0">
-                    <div className="text-[12px] font-bold text-[#111111] truncate">Unlock everything</div>
+                    <div className="text-[12px] font-bold text-[#111111] dark:text-[#F3F4F6] truncate">Unlock everything</div>
                     <div className="text-[10px] font-bold text-[#F05A1A]">
                       {prog.isDevAllUnlocked() ? 'ACTIVE' : 'LOCKED'}
                     </div>
@@ -689,7 +721,7 @@ export const SettingsScreen: React.FC = () => {
                       }}
                       className={`min-h-[44px] min-w-[44px] px-3 rounded-xl text-[11px] font-bold flex items-center justify-center gap-1 cursor-pointer ${
                         prog.isDevAllUnlocked()
-                          ? 'bg-[#F4F4F6] text-[#8A8A8E] cursor-not-allowed'
+                          ? 'bg-[#F4F4F6] dark:bg-white/8 text-[#8A8A8E] dark:text-[#6B7280] cursor-not-allowed'
                           : 'bg-[#F05A1A] text-white'
                       }`}
                     >
@@ -705,8 +737,8 @@ export const SettingsScreen: React.FC = () => {
                       }}
                       className={`min-h-[44px] min-w-[44px] px-3 rounded-xl text-[11px] font-bold flex items-center justify-center gap-1 cursor-pointer ${
                         prog.isDevAllUnlocked()
-                          ? 'bg-[#111111] text-white'
-                          : 'bg-[#F4F4F6] text-[#8A8A8E] cursor-not-allowed'
+                          ? 'bg-[#111111] dark:bg-[#252B3B] text-white'
+                          : 'bg-[#F4F4F6] dark:bg-white/8 text-[#8A8A8E] dark:text-[#6B7280] cursor-not-allowed'
                       }`}
                     >
                       <Lock className="w-3.5 h-3.5" />

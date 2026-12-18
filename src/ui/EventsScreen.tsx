@@ -173,7 +173,7 @@ export const EventsScreen: React.FC = () => {
           <div className="flex items-center gap-1 shrink-0">
             <Chip
               variant="neutral"
-              className="py-1 px-2 rounded-full bg-white border border-[#E2E2E7]"
+              className="py-1 px-2 rounded-full bg-white dark:bg-[#141720]/90 border border-[#E2E2E7] dark:border-white/14 text-[#111111] dark:text-[#F3F4F6]"
             >
               <Trophy className="w-3 h-3 text-[#F05A1A]" strokeWidth={1.85} />
               <span className="font-num font-semibold text-[11px]">
@@ -186,7 +186,7 @@ export const EventsScreen: React.FC = () => {
             </Chip>
             <Chip
               variant="neutral"
-              className="py-1 px-2 rounded-full bg-white border border-[#E2E2E7]"
+              className="py-1 px-2 rounded-full bg-white dark:bg-[#141720]/90 border border-[#E2E2E7] dark:border-white/14 text-[#111111] dark:text-[#F3F4F6]"
             >
               <CurrencyIcon className="w-3 h-3" strokeWidth={2.4} />
               <span className="font-num font-semibold text-[11px]">{formatNumber(prog.coins)}</span>
@@ -367,8 +367,8 @@ export const EventsScreen: React.FC = () => {
               key={ev.id}
               className={`h-1.5 rounded-full transition-all duration-200 ${
                 idx === selectedIdx
-                  ? 'w-5 bg-[#111111]/80'
-                  : 'w-1.5 bg-[#111111]/25'
+                  ? 'w-5 bg-[#111111]/80 dark:bg-white/85'
+                  : 'w-1.5 bg-[#111111]/25 dark:bg-white/30'
               }`}
             />
           ))}

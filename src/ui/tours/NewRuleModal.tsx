@@ -50,17 +50,17 @@ export const NewRuleModal: React.FC<NewRuleModalProps> = ({
       }
     >
       <div className="flex items-center gap-2 px-0.5">
-        <div className="w-8 h-8 rounded-full bg-[#FFF1EA] text-[#F05A1A] flex items-center justify-center shrink-0">
+        <div className="w-8 h-8 rounded-full bg-[#FFF1EA] dark:bg-[#F05A1A]/18 text-[#F05A1A] flex items-center justify-center shrink-0">
           <ShieldAlert className="w-4 h-4" strokeWidth={1.75} />
         </div>
-        <p className="text-[11px] sm:text-[12px] text-[#8A8A8E] leading-snug">
+        <p className="text-[11px] sm:text-[12px] text-[#8A8A8E] dark:text-[#9CA3AF] leading-snug">
           New tour rule active for this tier. Review before break.
         </p>
       </div>
 
-      <div className="rounded-[14px] bg-[#F4F4F6] p-2.5 sm:p-3 grid grid-cols-1 sm:grid-cols-2 gap-1.5">
+      <div className="rounded-[14px] bg-[#F4F4F6] dark:bg-[#1C202C] border border-transparent dark:border-white/8 p-2.5 sm:p-3 grid grid-cols-1 sm:grid-cols-2 gap-1.5">
         {ruleSet.bullets.map((line) => (
-          <div key={line} className="flex items-start gap-1.5 text-[11px] sm:text-[12px] text-[#111111]">
+          <div key={line} className="flex items-start gap-1.5 text-[11px] sm:text-[12px] text-[#111111] dark:text-[#F3F4F6]">
             <CheckCircle2
               className="w-3.5 h-3.5 text-[#F05A1A] shrink-0 mt-0.5"
               strokeWidth={1.75}

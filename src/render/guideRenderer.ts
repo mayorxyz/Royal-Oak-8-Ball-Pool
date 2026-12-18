@@ -19,6 +19,7 @@ export interface AimGuideOptions {
   firstContactOnly?: boolean;
   showCushionBounce?: boolean;
   hideCueBallPathGuide?: boolean;
+  objectPathLength?: number;
   bounceLength?: number;
 }
 
@@ -29,7 +30,8 @@ function traceRayInternal(
   dy: number,
   balls: Ball[],
   maxDistance: number,
-  ignoreBallId = 0
+  ignoreBallId = 0,
+  ignoreBallId2 = -1
 ): GuideRayHit {
   if (
     !Number.isFinite(ox) ||
@@ -142,7 +144,7 @@ function traceRayInternal(
   // 3. Check active object balls
   for (let i = 0; i < balls.length; i++) {
     const b = balls[i];
-    if (b.id === ignoreBallId || b.pocketed || b.sinking) continue;
+    if (b.id === ignoreBallId || b.id === ignoreBallId2 || b.pocketed || b.sinking) continue;
 
     const ocx = ox - b.x;
     const ocy = oy - b.y;
@@ -252,13 +254,15 @@ export function drawAimGuidelines(
   }
 
   const safeSpinY = Number.isFinite(spinY) ? spinY : 0;
-  const safeDeflectionLen = Number.isFinite(deflectionLength) ? deflectionLength : 0;
+  const safeDeflectionLen = Number.isFinite(deflectionLength) ? Math.max(0, deflectionLength) : 0;
+  const rawObjectPathLen = options.objectPathLength ?? safeDeflectionLen;
+  const safeObjectPathLen = Number.isFinite(rawObjectPathLen) ? Math.max(0, rawObjectPathLen) : 0;
   const spinX = Number.isFinite(options.spinX) ? (options.spinX as number) : 0;
   const hideCueBallPathGuide = options.hideCueBallPathGuide ?? false;
   const showCushionBounce = !hideCueBallPathGuide && (options.showCushionBounce ?? true);
-  
+
   const rawBounceLen = options.bounceLength ?? maxGuideDistance;
-  const bounceMaxLen = Number.isFinite(rawBounceLen) ? rawBounceLen : 2000;
+  const bounceMaxLen = Number.isFinite(rawBounceLen) ? Math.max(0, rawBounceLen) : 2000;
 
   const hit = traceAimRay(cueBall, angle, balls, maxGuideDistance);
   if (!Number.isFinite(hit.ghostX) || !Number.isFinite(hit.ghostY)) return;
@@ -295,7 +299,7 @@ export function drawAimGuidelines(
     ctx.fillStyle = isLegalTarget ? 'rgba(255, 255, 255, 0.25)' : 'rgba(239, 68, 68, 0.30)';
     ctx.fill();
 
-    if (isLegalTarget && !firstContactOnly && safeDeflectionLen > 8) {
+    if (isLegalTarget && !firstContactOnly && (safeObjectPathLen > 8 || safeDeflectionLen > 8)) {
       const nx = hit.hitBall.x - hit.ghostX;
       const ny = hit.hitBall.y - hit.ghostY;
       const nLen = Math.hypot(nx, ny) || 1;
@@ -305,56 +309,71 @@ export function drawAimGuidelines(
       const dx = Math.cos(angle);
       const dy = Math.sin(angle);
 
-      // ==========================================================
-      // 3. Object-ball predicted path: REDUCED LENGTH
-      // Adjust the '0.4' (40%) or '200' (max pixels) below to make it shorter/longer
-      // ==========================================================
-      const targetLineLen = Math.min(safeDeflectionLen * 0.4, 200);
-      const objEndX = hit.hitBall.x + ux * targetLineLen;
-      const objEndY = hit.hitBall.y + uy * targetLineLen;
-      
-      strokeBoldSolidLine(
-        ctx,
-        hit.hitBall.x,
-        hit.hitBall.y,
-        objEndX,
-        objEndY,
-        '250, 204, 21', // Bright gold
-        0.90,
-        4.0
-      );
+      // 3. Object-ball predicted path: scales directly with cue Aim rating and stops at pockets/rails/balls
+      if (safeObjectPathLen > 8) {
+        const objHit = traceRayInternal(
+          hit.hitBall.x,
+          hit.hitBall.y,
+          ux,
+          uy,
+          balls,
+          safeObjectPathLen,
+          hit.hitBall.id,
+          cueBall.id
+        );
 
-      if (!hideCueBallPathGuide) {
-        // ==========================================================
-        // 4. Cue ball deflection tangent: REDUCED LENGTH (matches object ball)
-        // ==========================================================
+        strokeBoldSolidLine(
+          ctx,
+          hit.hitBall.x,
+          hit.hitBall.y,
+          objHit.ghostX,
+          objHit.ghostY,
+          '250, 204, 21', // Bright gold
+          0.92,
+          4.0
+        );
+      }
+
+      if (!hideCueBallPathGuide && safeDeflectionLen > 8) {
+        // 4. Cue-ball post-impact deflection path: scales with cue Aim + Spin ratings
         const tx = -uy;
         const ty = ux;
         const sign = dx * tx + dy * ty >= 0 ? 1 : -1;
         const tangentX = tx * sign;
         const tangentY = ty * sign;
 
-        // Use the same reduced length for visual balance
-        const baseDefLen = Math.min(safeDeflectionLen * 0.4, 200);
-
+        const tangentWeight = Math.max(0.25, 1 - Math.min(0.75, Math.abs(safeSpinY) * 0.38));
         const perpX = -dy;
         const perpY = dx;
         const cueDefX =
-          tangentX * (1 - Math.abs(safeSpinY) * 0.35) +
-          dx * (safeSpinY * 0.58) +
-          perpX * (spinX * 0.14);
+          tangentX * tangentWeight +
+          dx * (safeSpinY * 0.62) +
+          perpX * (spinX * 0.18);
         const cueDefY =
-          tangentY * (1 - Math.abs(safeSpinY) * 0.35) +
-          dy * (safeSpinY * 0.58) +
-          perpY * (spinX * 0.14);
+          tangentY * tangentWeight +
+          dy * (safeSpinY * 0.62) +
+          perpY * (spinX * 0.18);
         const cueDefNorm = Math.hypot(cueDefX, cueDefNormOrOne(cueDefY)) || 1;
+        const defUx = cueDefX / cueDefNorm;
+        const defUy = cueDefY / cueDefNorm;
+
+        const defHit = traceRayInternal(
+          hit.ghostX,
+          hit.ghostY,
+          defUx,
+          defUy,
+          balls,
+          safeDeflectionLen,
+          cueBall.id,
+          hit.hitBall.id
+        );
 
         strokeBoldSolidLine(
           ctx,
           hit.ghostX,
           hit.ghostY,
-          hit.ghostX + (cueDefX / cueDefNorm) * baseDefLen,
-          hit.ghostY + (cueDefY / cueDefNorm) * baseDefLen,
+          defHit.ghostX,
+          defHit.ghostY,
           '255, 255, 255',
           0.85,
           3.5
@@ -390,13 +409,16 @@ export function drawAimGuidelines(
     ctx.fillStyle = 'rgba(255, 255, 255, 0.95)';
     ctx.fill();
 
-    // 8. Cushion bounce segment: Bold, solid reflection line
+    // 8. Cushion bounce segment: scales with cue Aim rating and bends with side English
     if (showCushionBounce && !firstContactOnly && bounceMaxLen > 12) {
       const dx = Math.cos(angle);
       const dy = Math.sin(angle);
       const dot = dx * hit.wallNx + dy * hit.wallNy;
-      const rx = dx - 2 * dot * hit.wallNx;
-      const ry = dy - 2 * dot * hit.wallNy;
+      const wallTx = -hit.wallNy;
+      const wallTy = hit.wallNx;
+      const englishShift = Math.max(-0.35, Math.min(0.35, spinX * 0.15));
+      const rx = dx - 2 * dot * hit.wallNx + wallTx * englishShift;
+      const ry = dy - 2 * dot * hit.wallNy + wallTy * englishShift;
       const rLen = Math.hypot(rx, ry) || 1;
       const ux = rx / rLen;
       const uy = ry / rLen;

@@ -168,12 +168,12 @@ export function PagedGrid<T>({
   const btnClasses =
     theme === 'dark'
       ? 'bg-white/10 hover:bg-white/18 border border-white/15 text-white disabled:opacity-30'
-      : 'bg-white hover:bg-[#F4F4F6] border border-[#E5E5E8] text-[#111111] disabled:opacity-35';
+      : 'bg-white dark:bg-[#1E2330] hover:bg-[#F4F4F6] dark:hover:bg-[#272D3D] border border-[#E5E5E8] dark:border-white/14 text-[#111111] dark:text-white disabled:opacity-35';
 
   const pillClasses =
     theme === 'dark'
       ? 'bg-white/10 text-white/90 border border-white/12'
-      : 'bg-[#F4F4F6] text-[#111111] border border-[#E5E5E8]';
+      : 'bg-[#F4F4F6] dark:bg-[#1C202C] text-[#111111] dark:text-[#F3F4F6] border border-[#E5E5E8] dark:border-white/12';
 
   const showFooter = totalPages > 1 || Boolean(footerLeft);
 
@@ -217,7 +217,7 @@ export function PagedGrid<T>({
               pageLabel ? (
                 <span
                   className={`text-[11px] font-medium truncate ${
-                    theme === 'dark' ? 'text-white/65' : 'text-[#8A8A8E]'
+                    theme === 'dark' ? 'text-white/65' : 'text-[#8A8A8E] dark:text-[#9CA3AF]'
                   }`}
                 >
                   {pageLabel}

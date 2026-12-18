@@ -42,7 +42,9 @@ export interface RenderTableState {
   spinX: number;
   spinY: number;
   maxGuideDistance: number;
+  objectPathLength?: number;
   deflectionLength: number;
+  bounceLength?: number;
   isBreak: boolean;
   ballInHand: boolean;
   kitchenOnly: boolean;
@@ -328,6 +330,8 @@ export function renderPoolTable(
           firstContactOnly: Boolean(state.firstContactOnly),
           showCushionBounce: state.showCushionBounce ?? true,
           hideCueBallPathGuide: Boolean(state.hideCueBallPathGuide),
+          objectPathLength: state.objectPathLength,
+          bounceLength: state.bounceLength,
         }
       );
     }

@@ -94,7 +94,7 @@ export const CuePreviewCanvas: React.FC<{
   cue: CueSkin;
   heightClass?: string;
 }> = ({ cue, heightClass = '' }) => (
-  <div className={`px-3 py-2.5 rounded-[12px] bg-[#F4F4F6] ${heightClass}`}>
+  <div className={`px-3 py-2.5 rounded-[12px] bg-[#F4F4F6] dark:bg-[#1C202C] border border-transparent dark:border-white/10 ${heightClass}`}>
     <CanvasPreviewBox
       logicalWidth={360}
       logicalHeight={34}
@@ -109,7 +109,7 @@ export const TablePreviewCanvas: React.FC<{
   compact?: boolean;
   fill?: boolean;
 }> = ({ table, compact = false, fill = false }) => (
-  <div className={fill ? 'w-full h-full overflow-hidden' : 'rounded-[12px] overflow-hidden bg-[#F4F4F6]'}>
+  <div className={fill ? 'w-full h-full overflow-hidden' : 'rounded-[12px] overflow-hidden bg-[#F4F4F6] dark:bg-[#1C202C] border border-transparent dark:border-white/10'}>
     <CanvasPreviewBox
       logicalWidth={compact ? 200 : 340}
       logicalHeight={compact ? 114 : 186}
@@ -124,7 +124,7 @@ export const BallSetPreviewCanvas: React.FC<{
   ballSet: BallSetSkin;
   tall?: boolean;
 }> = ({ ballSet, tall = false }) => (
-  <div className="px-2 py-2.5 rounded-[12px] bg-[#F4F4F6]">
+  <div className="px-2 py-2.5 rounded-[12px] bg-[#F4F4F6] dark:bg-[#1C202C] border border-transparent dark:border-white/10">
     <CanvasPreviewBox
       logicalWidth={360}
       logicalHeight={tall ? 54 : 44}

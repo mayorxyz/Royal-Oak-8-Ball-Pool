@@ -47,19 +47,19 @@ export const Modal: React.FC<ModalProps> = ({
       onClick={onClose}
     >
       <div
-        className={`w-full ${maxWidthClass} max-w-[calc(var(--app-w,100dvw)-16px)] max-h-[calc(var(--app-h,100dvh)-16px)] h-xs:max-h-[calc(var(--app-h,100dvh)-10px)] rounded-[18px] bg-white border border-[#ECECEE] shadow-soft flex flex-col overflow-hidden animate-card-enter`}
+        className={`w-full ${maxWidthClass} max-w-[calc(var(--app-w,100dvw)-16px)] max-h-[calc(var(--app-h,100dvh)-16px)] h-xs:max-h-[calc(var(--app-h,100dvh)-10px)] rounded-[18px] bg-white dark:bg-[#141720] border border-[#ECECEE] dark:border-white/12 text-[#111111] dark:text-[#F3F4F6] shadow-soft dark:shadow-[0_24px_48px_rgba(0,0,0,0.65)] flex flex-col overflow-hidden animate-card-enter`}
         onClick={(e) => e.stopPropagation()}
       >
         {!hideHeader && (
-          <div className="shrink-0 px-3 sm:px-4 py-1.5 sm:py-2 border-b border-[#ECECEE] flex items-center justify-between gap-2">
+          <div className="shrink-0 px-3 sm:px-4 py-1.5 sm:py-2 border-b border-[#ECECEE] dark:border-white/10 flex items-center justify-between gap-2">
             <div className="min-w-0 flex-1">
               {title && (
-                <h2 className="text-[clamp(14px,2dvw,18px)] font-semibold text-[#111111] leading-tight truncate">
+                <h2 className="text-[clamp(14px,2dvw,18px)] font-semibold text-[#111111] dark:text-[#F3F4F6] leading-tight truncate">
                   {title}
                 </h2>
               )}
               {subtitle && (
-                <p className="text-[11px] text-[#8A8A8E] truncate mt-0.5">{subtitle}</p>
+                <p className="text-[11px] text-[#8A8A8E] dark:text-[#9CA3AF] truncate mt-0.5">{subtitle}</p>
               )}
             </div>
 
@@ -69,7 +69,7 @@ export const Modal: React.FC<ModalProps> = ({
                 type="button"
                 onClick={onClose}
                 aria-label="Close modal"
-                className="press-feedback w-11 h-11 min-w-[44px] min-h-[44px] rounded-full bg-[#F4F4F6] hover:bg-[#ECECEE] flex items-center justify-center text-[#111111] cursor-pointer shrink-0"
+                className="press-feedback w-11 h-11 min-w-[44px] min-h-[44px] rounded-full bg-[#F4F4F6] dark:bg-white/10 hover:bg-[#ECECEE] dark:hover:bg-white/18 flex items-center justify-center text-[#111111] dark:text-white cursor-pointer shrink-0"
               >
                 <X className="w-5 h-5" strokeWidth={1.75} />
               </button>
@@ -82,7 +82,7 @@ export const Modal: React.FC<ModalProps> = ({
         </div>
 
         {footer && (
-          <div className="shrink-0 px-3 sm:px-4 py-2 h-xs:py-1.5 border-t border-[#ECECEE] bg-white">
+          <div className="shrink-0 px-3 sm:px-4 py-2 h-xs:py-1.5 border-t border-[#ECECEE] dark:border-white/10 bg-white dark:bg-[#141720]">
             {footer}
           </div>
         )}

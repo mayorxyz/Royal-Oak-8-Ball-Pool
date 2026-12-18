@@ -81,6 +81,7 @@ export interface PlayerSettings {
   renderQuality: 'low' | 'medium' | 'high';
   leftHanded: boolean;
   autoCallPocket: boolean;
+  darkMode: boolean;
 }
 
 export interface PlayerStats {
@@ -311,6 +312,7 @@ function getDefaultNonWalletData(): NonWalletPersistedData {
       renderQuality: 'high',
       leftHanded: false,
       autoCallPocket: true,
+      darkMode: true,
     },
     debugEconomy: false,
     autoPauseOnBlur: true,
@@ -589,6 +591,10 @@ function loadFromStorage(): NonWalletPersistedData {
           parsed.settings?.renderQuality === 'high'
             ? parsed.settings.renderQuality
             : defaults.settings.renderQuality,
+        darkMode:
+          typeof parsed.settings?.darkMode === 'boolean'
+            ? parsed.settings.darkMode
+            : defaults.settings.darkMode,
       },
       debugEconomy: DEV_MODE_ENABLED ? Boolean(parsed.debugEconomy) : false,
       autoPauseOnBlur:

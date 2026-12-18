@@ -103,23 +103,23 @@ export const ChampionshipScreen: React.FC = () => {
           <div className="flex items-center gap-1.5 sm:gap-2 shrink-0">
             <Chip
               variant="neutral"
-              className="hidden min-[420px]:inline-flex py-1 px-2 sm:py-1.5 sm:px-2.5 rounded-full bg-white border border-[#E2E2E7] text-[#111111] shadow-2xs"
+              className="hidden min-[420px]:inline-flex py-1 px-2 sm:py-1.5 sm:px-2.5 rounded-full bg-white dark:bg-[#141720]/90 border border-[#E2E2E7] dark:border-white/14 text-[#111111] dark:text-[#F3F4F6] shadow-2xs"
             >
-              <Trophy className="w-3.5 h-3.5 text-[#D9820B]" strokeWidth={2} />
+              <Trophy className="w-3.5 h-3.5 text-[#D9820B] dark:text-[#FBBF24]" strokeWidth={2} />
               <span className="font-num font-bold text-[12px]">
                 {unlockedCount}/{championships.length}
               </span>
             </Chip>
             <Chip
               variant="neutral"
-              className="py-1 px-2 sm:py-1.5 sm:px-2.5 rounded-full bg-white border border-[#E2E2E7] text-[#111111] shadow-2xs"
+              className="py-1 px-2 sm:py-1.5 sm:px-2.5 rounded-full bg-white dark:bg-[#141720]/90 border border-[#E2E2E7] dark:border-white/14 text-[#111111] dark:text-[#F3F4F6] shadow-2xs"
             >
               <Star className="w-3.5 h-3.5 text-[#F05A1A] fill-[#F05A1A]" strokeWidth={2} />
               <span className="font-num font-bold text-[12px]">{formatNumber(totalStars)}</span>
             </Chip>
             <Chip
               variant="neutral"
-              className="py-1 px-2 sm:py-1.5 sm:px-2.5 rounded-full bg-white border border-[#E2E2E7] text-[#111111] shadow-2xs"
+              className="py-1 px-2 sm:py-1.5 sm:px-2.5 rounded-full bg-white dark:bg-[#141720]/90 border border-[#E2E2E7] dark:border-white/14 text-[#111111] dark:text-[#F3F4F6] shadow-2xs"
             >
               <CurrencyIcon className="w-3.5 h-3.5" strokeWidth={2.4} />
               <span className="font-num font-bold text-[12px]">{formatNumber(prog.coins)}</span>

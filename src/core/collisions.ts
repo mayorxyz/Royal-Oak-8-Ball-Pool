@@ -10,7 +10,7 @@ import { CUSHION_SEGMENTS } from './pockets';
 import { Ball, PhysicsEvent } from './types';
 
 // Tuning values (move to constants.ts once they feel right)
-const SIDE_SPIN_SPEED = 100; // surface speed represented by spinZ = 1
+const SIDE_SPIN_SPEED = 300; // surface speed represented by spinZ = 1
 export const BALL_FRICTION = 0.06; // ball-to-ball, controls throw
 const CUSHION_FRICTION = 0.2; // rail grip, controls english
 const CUSHION_SPEED_LOSS = 0.12; // extra bounce lost on hard hits

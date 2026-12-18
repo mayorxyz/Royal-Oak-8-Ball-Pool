@@ -16,7 +16,10 @@ export const CurrencyIcon: React.FC<CurrencyIconProps> = ({
   strokeWidth = 2.4,
   tone = 'default',
 }) => {
-  const colorClass = tone === 'bright' ? 'text-[#22C55E]' : 'text-[#16A34A]';
+  const colorClass =
+    tone === 'bright'
+      ? 'text-[#22C55E] dark:text-[#4ADE80]'
+      : 'text-[#16A34A] dark:text-[#4ADE80]';
   return (
     <DollarSign
       aria-hidden="true"

@@ -33,10 +33,10 @@ export const ExitConfirmModal: React.FC<ExitConfirmModalProps> = ({
       }
     >
       <div className="flex items-start gap-3">
-        <div className="w-11 h-11 rounded-full bg-[#FFF1EA] text-[#F05A1A] flex items-center justify-center shrink-0">
+        <div className="w-11 h-11 rounded-full bg-[#FFF1EA] dark:bg-[#F05A1A]/18 text-[#F05A1A] flex items-center justify-center shrink-0">
           <LogOut className="w-5 h-5" strokeWidth={1.75} />
         </div>
-        <p className="text-[13px] text-[#8A8A8E] leading-relaxed">
+        <p className="text-[13px] text-[#8A8A8E] dark:text-[#9CA3AF] leading-relaxed">
           Your balance, skins, and tour progress are saved automatically.
         </p>
       </div>
